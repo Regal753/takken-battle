@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20261014-reform-reading-7c0d4b13a868",
-  "digest": "sha256:7c0d4b13a8680cebbb3007417c83f18da825bfe7f95b83c045131498f288d0a4",
+  "version": "20261208-study-archive-bbd9837a1f19",
+  "digest": "sha256:bbd9837a1f19f15bab8802e525d5488f6f54af0561e3af69d63f4e51bb6766a4",
   "assetCount": 72,
   "assets": [
     {
@@ -166,7 +166,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "9e9f6796061aa197303132c118d9fc913dfbcdfb47feb09e428382f92119e3b0"
+      "sha256": "f34b885a6f9d26d7fce1c2a812cb20cd22b255ae450b2449f1710fba090a85e4"
     },
     {
       "path": "manifest.webmanifest",
@@ -270,7 +270,7 @@
     },
     {
       "path": "styles.css",
-      "sha256": "594becba68f28e29c491f0db13e3bfdecb3d3f518acabff6f3190cfa6f9f75f6"
+      "sha256": "c7b659d9f82d8d1f0f8301ac525f2d6caa2bc06627c2e1092e3884562cd1bbb0"
     },
     {
       "path": "subject-sprint-bank.js",

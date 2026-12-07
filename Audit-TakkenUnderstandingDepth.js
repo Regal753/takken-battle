@@ -39,7 +39,7 @@ requireText(app, 'confidence: isCorrect ? "clear" : "wrong"', "answer confidence
 requireText(app, "lastExplanationShownAt: state.answered.at", "explanation display timestamp is missing");
 requireText(app, "CLEAR_RECALL_MIN_INTERVAL_MS = 12 * 60 * 60 * 1000", "cross-day recall spacing guard is missing");
 requireText(app, "retentionSpacingSatisfied(stats)", "retention does not require time-spaced recall evidence");
-requireText(html, "解答ごとにこの端末へ自動保存", "autosave header copy is missing");
+requireText(html, "このブラウザに自動保存", "autosave header copy is missing");
 
 [
   "TEACHBACK_MIN_LENGTH",

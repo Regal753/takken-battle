@@ -483,11 +483,15 @@ button {
   letter-spacing: 0;
 }
 
-.brand p {
-  margin: 6px 0 0;
+.archive-scope {
+  margin: 0;
   color: var(--muted);
   font-weight: 700;
   font-size: 13px;
+}
+
+.archive-scope span {
+  display: inline-block;
 }
 
 .ghost-button,
@@ -2854,10 +2858,6 @@ body.has-answer-dock {
     font-size: 24px;
   }
 
-  .brand p {
-    display: none;
-  }
-
   .ghost-button {
     min-height: 44px;
     padding: 0 8px;
@@ -5120,6 +5120,7 @@ body {
 
 .save-transfer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-left: auto;
@@ -5229,7 +5230,6 @@ body.is-save-read-only .save-protection-status {
 
   .save-transfer-actions {
     flex: 1 0 100%;
-    flex-wrap: wrap;
     margin-left: 0;
   }
 
