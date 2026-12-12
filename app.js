@@ -62,6 +62,9 @@
     ? String(URL_PARAMS.get("review") || URL_PARAMS.get("sandbox") || "default").replace(/[^a-z0-9-]/gi, "").slice(0, 24)
     : "";
   const STORAGE_ID = `takken-battle-study-clean-v2-hard${REVIEW_MODE ? `-review-${REVIEW_NAMESPACE || "default"}` : ""}`;
+  const STORAGE_NOTICE_ID = `takken-storage-notice:${STORAGE_ID}`;
+  const STORAGE_PERSIST_ATTEMPT_ID = `takken-storage-persist-attempt:${STORAGE_ID}`;
+  const BACKUP_REMINDER_AGE_MS = 7 * 86400000;
   const EVENT_OUTBOX_ID = `${STORAGE_ID}-event-outbox`;
   const CLEAR_RECALL_MIN_INTERVAL_MS = 12 * 60 * 60 * 1000;
   const SAVE_STORE = window.TAKKEN_SAVE_STORE;
@@ -1157,6 +1160,10 @@
     studyModeNav: $("#studyModeNav"),
     studyModeNavStatus: $("#studyModeNavStatus"),
     subjectNavigator: $("#subjectNavigator"),
+    storageNotice: $("#storageNotice"),
+    storageNoticeMessage: $("#storageNoticeMessage"),
+    storageNoticeOpenBackup: $("#storageNoticeOpenBackup"),
+    storageNoticeDismiss: $("#storageNoticeDismiss"),
     publicModeNote: $(".public-mode-note"),
     attemptLabel: $("#attemptLabel"),
     attemptCount: $("#attemptCount"),
@@ -3737,6 +3744,7 @@
       );
       return false;
     }
+    if (elements.storageNotice) elements.storageNotice.hidden = true;
     setSaveTransferStatus(
       `${actionLabel}：${savePackageSummary(savePackage)}（照合 ${state.saveMeta.lastExportHash || "なし"}）。`
     );
@@ -4317,10 +4325,14 @@
     void loadTodayQuest().then(() => renderCurrentView());
   }
 
-  function backupAgeLabel(value) {
+  function backupAgeMs(value) {
     const timestamp = Date.parse(value);
-    if (!Number.isFinite(timestamp)) return "JSONバックアップ未作成";
-    const elapsed = Math.max(0, Date.now() - timestamp);
+    return Number.isFinite(timestamp) ? Math.max(0, Date.now() - timestamp) : NaN;
+  }
+
+  function backupAgeLabel(value) {
+    const elapsed = backupAgeMs(value);
+    if (!Number.isFinite(elapsed)) return "JSONバックアップ未作成";
     const days = Math.floor(elapsed / 86400000);
     if (days >= 1) return `JSONバックアップ${days}日前`;
     const hours = Math.floor(elapsed / 3600000);
@@ -4328,11 +4340,58 @@
     return "JSONバックアップ1時間以内";
   }
 
+  function showStorageNotice() {
+    if (!elements.storageNotice || !elements.storageNoticeMessage || saveStoreSession.writeBlocked) return;
+    const exportedAt = state.saveMeta?.lastExportedAt || "";
+    let firstRun;
+    let overdue;
+    try {
+      const lastShownExport = localStorage.getItem(STORAGE_NOTICE_ID);
+      firstRun = lastShownExport === null;
+      overdue = backupAgeMs(exportedAt) >= BACKUP_REMINDER_AGE_MS && exportedAt !== lastShownExport;
+      if (!firstRun && !overdue) return;
+      // Record the display separately from progress so it needs no save migration.
+      localStorage.setItem(STORAGE_NOTICE_ID, overdue ? exportedAt : "");
+    } catch {
+      return;
+    }
+    const intro = "進捗はこの端末のブラウザに自動保存されます。";
+    const reminder = overdue ? `${backupAgeLabel(exportedAt)}。` : "";
+    elements.storageNoticeMessage.textContent =
+      `${firstRun ? intro : ""}${reminder}「JSON保存・共有」で進捗をファイルに保管できます。`;
+    elements.storageNotice.hidden = false;
+  }
+
+  async function requestPersistentStorage() {
+    try {
+      const storage = navigator.storage;
+      if (typeof storage?.persist !== "function") return;
+      try {
+        // A browser may show a permission prompt. Try once in this tab session.
+        if (sessionStorage.getItem(STORAGE_PERSIST_ATTEMPT_ID)) return;
+        sessionStorage.setItem(STORAGE_PERSIST_ATTEMPT_ID, "1");
+      } catch {
+        // A blocked session store still allows a best-effort request.
+      }
+      await storage.persist();
+    } catch {
+      // The browser can refuse persistence. Keep the normal save path usable.
+    }
+  }
+
+  function requestStorageOnFirstClick(event) {
+    if (!event.isTrusted) return;
+    document.removeEventListener("click", requestStorageOnFirstClick, true);
+    if (!saveStoreSession.writeBlocked) void requestPersistentStorage();
+  }
+
   async function refreshStorageEstimate() {
-    if (storageEstimatePending || !navigator.storage?.estimate) return;
+    if (storageEstimatePending) return;
     storageEstimatePending = true;
     try {
-      const estimate = await navigator.storage.estimate();
+      const storage = navigator.storage;
+      if (typeof storage?.estimate !== "function") return;
+      const estimate = await storage.estimate();
       const usage = Math.max(0, Number(estimate?.usage) || 0);
       const quota = Math.max(0, Number(estimate?.quota) || 0);
       storageEstimate = quota > 0
@@ -7642,7 +7701,7 @@
   }
 
   function renderPassReadinessCard(snapshot = passReadinessSnapshot()) {
-    if (!elements.passReadinessCard || !snapshot?.valid) return;
+    if (!elements.passReadinessCard || !snapshot) return;
     if (elements.examProfileSelect && document.activeElement !== elements.examProfileSelect) {
       elements.examProfileSelect.value = state.examProfile;
     }
@@ -7654,6 +7713,13 @@
     if (elements.passTimeAllocation) {
       elements.passTimeAllocation.textContent = examProfileTimeAllocation(state.examProfile);
     }
+    if (snapshot.reason === "exam-window-closed") {
+      elements.passReadinessKicker.textContent = "2026年の合格準備";
+      elements.passReadinessTitle.textContent = "2026年の判定期間は終了";
+      elements.passReadinessPace.textContent = "科目別目標は参考";
+      elements.passReadinessNote.textContent = "2027年に向けた学習では、科目別の演習や本番形式で弱点を確認できます。";
+    }
+    if (!snapshot.valid) return;
     const metrics = passSubjectMetrics();
     const latestMock = latestMockAttempt();
     const targetByKey = Object.fromEntries(snapshot.targets.subjects.map((subject) => [subject.key, subject]));
@@ -7828,8 +7894,10 @@
     const minutesDone = mission.minutes >= PASS_MIN_DAILY_MINUTES;
     const missionCount = [battleDone, officialDone, reviewDone, minutesDone].filter(Boolean).length;
 
-    elements.passPhaseTitle.textContent = phase.title;
-    elements.passPhaseText.textContent = phase.text;
+    elements.passPhaseTitle.textContent = examDays < 0 ? "本番形式で現在地を測る" : phase.title;
+    elements.passPhaseText.textContent = examDays < 0
+      ? "事例実戦で弱点を見つけ、公式過去問で時間配分と得点を測ります。"
+      : phase.text;
     elements.examCountdown.textContent = examDays > 0
       ? `D-${examDays}`
       : examDays === 0
@@ -7842,6 +7910,8 @@
     elements.foundationGateStatus.textContent = `単元 ${completedTextbookUnits} / ${foundation.totalUnits}`;
     elements.foundationGateStatus.title = foundationComplete
       ? `高速一周の接触完了。${examProfileQuestionCount()}問測定と不足点補強へ進めます。`
+      : examDays < 0
+      ? `一周まで残り${foundation.totalUnits - completedTextbookUnits}単元。`
       : `8/31まで残り${foundation.totalUnits - completedTextbookUnits}単元。令和実戦${examProfileSummary()}は現在地診断として利用できます。`;
     elements.textbookCoverageStatus.textContent =
       `接触 ${foundation.contactedQuestions} / ${foundation.totalQuestions}`;
@@ -7911,7 +7981,7 @@
       `再試験 ${readiness.retests.length} / ${OFFICIAL_RETEST_TARGET}`;
     elements.passPlanPanel
       .querySelectorAll("[data-pass-phase]")
-      .forEach((item) => item.classList.toggle("is-current", item.dataset.passPhase === phase.id));
+      .forEach((item) => item.classList.toggle("is-current", examDays >= 0 && item.dataset.passPhase === phase.id));
     renderOfficialExamYearOptions();
     renderOfficialExamSession();
     renderOfficialExamHistory();
@@ -12294,7 +12364,7 @@
     elements.sourceLabel.textContent = isMockMode() && !state.mock.finalized
       ? "時間演習中・根拠条文と解説は終了後に表示"
       : sourceLocator
-      ? `令和8年度 / ${sourceLocator} / ${chapterText} / 基準日 ${question.legalBaseline}`
+      ? `${sourceLocator} / ${chapterText} / 法令基準日 ${question.legalBaseline}`
       : `旧問題アーカイブ / 参考用・現行の定着判定外 / ${chapterText}`;
     elements.enemyStateLabel.textContent = isMockMode() && answered
       ? "ANSWER LOCKED"
@@ -15833,6 +15903,14 @@
     elements.sprintButton?.addEventListener("click", toggleSprint);
     elements.codexBriefButton?.addEventListener("click", requestCodexBrief);
     elements.armoryButton?.addEventListener("click", forgeNextArmoryRank);
+    elements.storageNoticeOpenBackup?.addEventListener("click", () => {
+      elements.storageNotice.hidden = true;
+      focusStudyNavigationTarget(elements.publicModeNote, { focusSelector: "#saveExportButton" });
+    });
+    elements.storageNoticeDismiss?.addEventListener("click", () => {
+      elements.storageNotice.hidden = true;
+      elements.publicModeNote?.querySelector("summary")?.focus({ preventScroll: true });
+    });
     elements.saveExportButton?.addEventListener("click", exportSaveBackup);
     elements.saveShareButton?.addEventListener("click", shareSaveTransfer);
     elements.saveRestorePreviousButton?.addEventListener("click", restorePreviousSave);
@@ -16017,6 +16095,8 @@
     saveState();
   }
   renderCurrentView();
+  showStorageNotice();
+  document.addEventListener("click", requestStorageOnFirstClick, true);
   focusCurrentPracticalContext();
   applySaveWriteProtection();
   void (async () => {

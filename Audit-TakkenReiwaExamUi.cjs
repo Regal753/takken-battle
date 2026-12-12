@@ -19,6 +19,7 @@ async function main() {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ja-JP" });
+    await context.clock.setSystemTime("2026-10-14T13:00:00+09:00");
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error)));

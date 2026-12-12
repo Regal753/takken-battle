@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261014-reform-reading-7c0d4b13a868";
+  const VERSION = "20261212-2027-storage-e7ad490ab280";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;
   let reloadRequested = false;
