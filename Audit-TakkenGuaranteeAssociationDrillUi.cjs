@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const { chromium } = require("playwright");
+const EXAM_PREPARATION_TIME = "2026-10-14T13:00:00+09:00";
 
 function startStaticServer(root) {
   const types = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".webp": "image/webp" };
@@ -187,6 +188,7 @@ async function assertFocusedInViewport(page, expectedSelector) {
   const local = await startStaticServer(process.cwd());
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
+  await context.clock.setSystemTime(EXAM_PREPARATION_TIME);
   const page = await context.newPage();
   await page.addInitScript(() => {
     window.__guaranteeFocusTrace = [];
@@ -468,6 +470,7 @@ async function assertFocusedInViewport(page, expectedSelector) {
     // A user who reports all 33 questions complete gets an honest post-training
     // route: law catch-up first, then business variations or an official timed exam.
     const routeContext = await browser.newContext({ viewport: { width: 320, height: 844 }, timezoneId: "Asia/Tokyo" });
+    await routeContext.clock.setSystemTime(EXAM_PREPARATION_TIME);
     const routePage = await routeContext.newPage();
     try {
       await routePage.goto(reviewUrl(local.baseUrl), { waitUntil: "networkidle", timeout: 20000 });
@@ -623,6 +626,7 @@ async function assertFocusedInViewport(page, expectedSelector) {
     // to the next JST study day because fewer than three different questions
     // can separate the two attempts.
     const deferredContext = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
+    await deferredContext.clock.setSystemTime(EXAM_PREPARATION_TIME);
     const deferredPage = await deferredContext.newPage();
     try {
       await deferredPage.goto(reviewUrl(local.baseUrl), { waitUntil: "networkidle", timeout: 20000 });
@@ -653,6 +657,7 @@ async function assertFocusedInViewport(page, expectedSelector) {
     // A failed first write must roll the in-memory launch back to idle rather
     // than showing a session that cannot be resumed after reload.
     const failureContext = await browser.newContext({ viewport: { width: 320, height: 700 }, timezoneId: "Asia/Tokyo" });
+    await failureContext.clock.setSystemTime(EXAM_PREPARATION_TIME);
     const failurePage = await failureContext.newPage();
     try {
       await failurePage.goto(reviewUrl(local.baseUrl), { waitUntil: "networkidle", timeout: 20000 });
@@ -743,6 +748,7 @@ async function assertFocusedInViewport(page, expectedSelector) {
     }
 
     const migrationContext = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
+    await migrationContext.clock.setSystemTime(EXAM_PREPARATION_TIME);
     const migrationPage = await migrationContext.newPage();
     try {
       await migrationPage.goto(reviewUrl(local.baseUrl), { waitUntil: "networkidle", timeout: 20000 });

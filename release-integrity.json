@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "20261014-reform-reading-7c0d4b13a868",
-  "digest": "sha256:7c0d4b13a8680cebbb3007417c83f18da825bfe7f95b83c045131498f288d0a4",
+  "version": "20261212-2027-storage-e7ad490ab280",
+  "digest": "sha256:e7ad490ab28066f0060d5e89c98d6e942755f874690e30a19015476874552fb7",
   "assetCount": 72,
   "assets": [
     {
       "path": "app.js",
-      "sha256": "6de1b6cbda53c7e792b8b5edf2d835c1a35d14ee07c25e163f1bfd63851ab1db"
+      "sha256": "b3b8cab1766f246ae72edfd4c124a1f648a76ebaeee48caaa6b6002d088583dc"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -166,7 +166,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "9e9f6796061aa197303132c118d9fc913dfbcdfb47feb09e428382f92119e3b0"
+      "sha256": "4e53ce06f2453a14e4215f0dbe77008fec29d63418513ffc24cf2cf82f3d3f7d"
     },
     {
       "path": "manifest.webmanifest",
@@ -270,7 +270,7 @@
     },
     {
       "path": "styles.css",
-      "sha256": "594becba68f28e29c491f0db13e3bfdecb3d3f518acabff6f3190cfa6f9f75f6"
+      "sha256": "a66938b40aa755f427c7c24aab26f57ba5894f1429e9fc9a9c5cd07407b37514"
     },
     {
       "path": "subject-sprint-bank.js",

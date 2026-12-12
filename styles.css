@@ -152,6 +152,7 @@
 }
 
 .app-header { order: 0; }
+.storage-notice { order: 1; }
 .public-mode-note { order: 1; }
 #todayCommandPanel { order: 2; }
 #reformPanel { order: 3; }
@@ -5116,6 +5117,25 @@ body {
 
 .public-mode-copy {
   flex: 1 1 420px;
+}
+
+.storage-notice:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 10px 13px;
+  border: 1px solid rgba(223, 190, 95, 0.38);
+  border-radius: 12px;
+  color: #e8e2cf;
+  background: rgba(18, 34, 28, 0.92);
+  font-size: 0.82rem;
+}
+
+.storage-notice p {
+  flex: 1 1 100%;
+  margin: 0;
 }
 
 .save-transfer-actions {
