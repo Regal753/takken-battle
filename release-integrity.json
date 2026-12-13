@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "20261213-2027-plan-backup-0dc2cd6b2cd6",
-  "digest": "sha256:0dc2cd6b2cd61a85dc623ed32dd52f90ff74abd47b69a1757d859e6969e213da",
-  "assetCount": 73,
+  "version": "20261213-spaced-review-af0a482e684a",
+  "digest": "sha256:af0a482e684a8df53855baec57daf95928345050742913f5b28cfc589a5f4f93",
+  "assetCount": 74,
   "assets": [
     {
       "path": "app.js",
-      "sha256": "068fa82f25ecde2dcb6c399e7444702a8f5fda41228fbb607b958de3fe0034f0"
+      "sha256": "547c23ea8004f3efb00438b71d393b5740c445bb8f62e1bdba1038e85324a211"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -170,7 +170,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "eb679a86a431efa92c5f1ca41cf58c6f716af4b689e4d8dfc402a8f82f6a0481"
+      "sha256": "9949e5c03d004d54a3f7174e724c5b906474b1ccc040d86ec2f02c6351e3789f"
     },
     {
       "path": "manifest.webmanifest",
@@ -266,11 +266,15 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "94dd6184deae5b493e7ff642a7252d9da4d352ed1df7818eb277a1adfb800d3c"
+      "sha256": "b1d1a8753909971516bdb0eb64ad980e5b7e380ec3a9712a5447e70cdf7311d8"
+    },
+    {
+      "path": "spaced-review.js",
+      "sha256": "37126594764d8bc5d2361cb2df804ea2b56248a7743e4a4341fbf4852d0f30ba"
     },
     {
       "path": "state-sync.js",
-      "sha256": "4c99bf64a9eaf4d423176fa8744740c9e06bc9b88c4ede7bde2c905c0b087bf8"
+      "sha256": "54b585ab30e51da99b9fef6795e782b3e16bc77349b35db6d2d7f7f8fcbf8233"
     },
     {
       "path": "styles.css",
