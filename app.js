@@ -3219,13 +3219,11 @@
       ? input.studyScope
       : DEFAULT_STUDY_SCOPE;
     next.questionStats = next.questionStats || {};
-    next.ruleTransferFirstAnswers = Object.fromEntries(RULE_TRANSFERS.flatMap((question) => {
-      const record = input?.ruleTransferFirstAnswers?.[question.id];
-      return Number.isInteger(record?.selected) && record.selected >= 0 &&
-        record.selected < question.choices.length && Number.isFinite(Date.parse(record.firstAnsweredAt))
-        ? [[question.id, { selected: record.selected, firstAnsweredAt: record.firstAnsweredAt }]]
-        : [];
-    }));
+    // A missing or changed optional bank must not erase previously saved attempts.
+    next.ruleTransferFirstAnswers = Object.fromEntries(Object.entries(input?.ruleTransferFirstAnswers || {})
+      .filter(([id, record]) => /^wh-[a-z]+-\d{2,}$/.test(id) && Number.isInteger(record?.selected) &&
+        record.selected >= 0 && record.selected < 4 && Number.isFinite(Date.parse(record.firstAnsweredAt)))
+      .map(([id, { selected, firstAnsweredAt }]) => [id, { selected, firstAnsweredAt }]));
     next.centralMarked = next.centralMarked || {};
     next.centralProgress = next.centralProgress || {};
     next.questionChoiceOrders = next.questionChoiceOrders || {};
@@ -13306,6 +13304,10 @@
 
   function renderRuleTransferPractice(host, card, focus = "") {
     const questions = RULE_TRANSFERS.filter((question) => question.ruleId === card.id);
+    if (!questions.length) {
+      host.replaceChildren(ruleText("p", "類題を読み込めませんでした。再読み込みで再試行できます。"));
+      return;
+    }
     const firstAnswers = state.ruleTransferFirstAnswers;
     const active = questions.find((question) => question.id === state.answered.ruleTransferId);
     const result = active && firstAnswers[active.id];

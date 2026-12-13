@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "20261213-whathow-6dabe79b73cf",
-  "digest": "sha256:6dabe79b73cffe82cbbdb10de15a435c2f28420f6a7759e8295d5130b500e40a",
+  "version": "20261213-whathow-98dea257d9e8",
+  "digest": "sha256:98dea257d9e8070d42e1b202c3fd00ed3184b9e9db6f33d8bb19e09021b0ac8f",
   "assetCount": 76,
   "assets": [
     {
       "path": "app.js",
-      "sha256": "bd463b032dbdb045625cc9bf4bc7983a2b7a101d5f3dd7d91c0d4d0ae0352529"
+      "sha256": "b40658dbec8bf9b56e0be340d11142a56510527c93f1d9c48d7890fd88ea39c7"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -262,7 +262,7 @@
     },
     {
       "path": "rule-transfer-questions.js",
-      "sha256": "264bd46899ebcefb51fd05f91ad89134828aadb6679d0aaa81de02e5eabb44dd"
+      "sha256": "236e3e80e564caf84f9c56bcb61f5749acb5f71219bc3b1587a47b8c54d9d561"
     },
     {
       "path": "save-store.js",

@@ -2,6 +2,7 @@
 
 (() => {
   const cards = window.TAKKEN_RULE_CARDS;
+  if (!cards) return;
   const groups = {
     license: [
       {

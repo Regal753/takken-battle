@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261213-whathow-6dabe79b73cf";
+  const VERSION = "20261213-whathow-98dea257d9e8";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;
   let reloadRequested = false;

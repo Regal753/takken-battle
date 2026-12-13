@@ -156,6 +156,17 @@ async function runPhone(browser, width) {
     await pick.first().click();
     assert.equal(await start.count(), 0);
     assert.match(await practice.innerText(), /この論点の類題 3問を解答済み/);
+    if (!oldSave) {
+      const transferAnswers = (await saved()).ruleTransferFirstAnswers;
+      const asset = /\/rule-transfer-questions\.js\?v=/;
+      await page.route(asset, (route) => route.abort());
+      await page.reload({ waitUntil: "networkidle" });
+      assert.match(await practice.innerText(), /類題を読み込めませんでした/);
+      assert.deepEqual((await saved()).ruleTransferFirstAnswers, transferAnswers);
+      await page.unroute(asset);
+      await page.reload({ waitUntil: "networkidle" });
+      assert.match(await practice.innerText(), /この論点の類題 3問を解答済み/);
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     await page.locator("#nextButton").click();
     await page.waitForFunction(() => document.querySelector("#quizCard").dataset.questionId !== "b001");

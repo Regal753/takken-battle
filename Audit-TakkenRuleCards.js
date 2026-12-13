@@ -85,6 +85,7 @@ assert.match(cards["stamp-tax"].examYearNote, /令和9年3月31日.*2027年度.*
 const prompts = new Set(Object.values(normal).map((question) => question.text));
 for (const question of transfers) {
   uniqueId(question.id);
+  assert.match(question.id, /^wh-[a-z]+-\d{2,}$/, "transfer id must match the v20 save format");
   const card = cards[question.ruleId];
   assert.ok(card, `${question.id}: card required`);
   assert.equal(question.contentOrigin, "original");
