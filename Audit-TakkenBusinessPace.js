@@ -9,6 +9,7 @@ const vm = require("node:vm");
 const pace = require("./business-pace.js");
 
 const browserContext = {};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "exam-plan.js"), "utf8"), browserContext);
 vm.runInNewContext(
   fs.readFileSync(path.join(__dirname, "business-pace.js"), "utf8"),
   browserContext,
@@ -20,11 +21,16 @@ assert.equal(
   "the UMD build must expose the same API without CommonJS"
 );
 
-assert.equal(pace.EXAM_DAY_KEY, "2026-10-18");
-assert.equal(pace.LAST_SUCCESS_DAY_KEY, "2026-10-17");
+assert.equal(pace.EXAM_DAY_KEY, "2027-10-17");
+assert.equal(pace.LAST_SUCCESS_DAY_KEY, "2027-10-16");
 assert.deepEqual(pace.REVIEW_INTERVAL_DAYS, [1, 3, 7, 14, 30]);
 assert.equal(pace.REVIEW_LAG_DAYS, 55);
-assert.equal(pace.addDays(pace.LAST_SUCCESS_DAY_KEY, -pace.REVIEW_LAG_DAYS), "2026-08-23");
+assert.equal(pace.addDays(pace.LAST_SUCCESS_DAY_KEY, -pace.REVIEW_LAG_DAYS), "2027-08-22");
+
+const decemberPace = pace.calculateBusinessPace({ todayKey: "2026-12-13", firstStepPending: 134 });
+assert.equal(decemberPace.valid, true);
+assert.equal(decemberPace.status, "on-track");
+assert.equal(decemberPace.latestFirstExposureKey, "2027-08-22");
 
 assert.equal(pace.validDayKey("2026-02-29"), "");
 assert.equal(pace.validDayKey("2028-02-29"), "2028-02-29");
@@ -38,37 +44,37 @@ assert.equal(pace.addDays("2026-11-01", 1), "2026-11-02", "fall DST must not rep
 assert.equal(pace.daysBetween("2026-08-15", "2026-08-23"), 8);
 assert.equal(pace.daysBetween("2026-08-23", "2026-08-15"), -8);
 
-const august15 = pace.calculateBusinessPace({
-  todayKey: "2026-08-15",
+const august14 = pace.calculateBusinessPace({
+  todayKey: "2027-08-14",
   firstStepPending: 134
 });
-assert.equal(august15.valid, true);
-assert.equal(august15.latestFirstExposureKey, "2026-08-23");
-assert.equal(august15.calendarDaysUntilLatest, 8, "exclusive gap is eight days");
-assert.equal(august15.remainingSafeDays, 9, "today and 8/23 are both usable, for nine inclusive days");
-assert.equal(august15.remainingSafeDaysIncludesTodayAndLatest, true);
-assert.equal(august15.requiredPerDay, 15);
-assert.equal(august15.todayRequired, 15);
-assert.equal(august15.firstStepPending, 134);
-assert.equal(august15.untouched, 134, "the legacy output alias remains compatible");
-assert.equal(august15.plannedDailyNew, 10);
-assert.equal(august15.currentPlanShortfallPerDay, 5);
-assert.equal(august15.projectedLastFirstExposureKey, "2026-08-28");
-assert.equal(august15.projectedFinalRecallKey, "2026-10-22");
-assert.equal(august15.catchUpProjectedFinalRecallKey, "2026-10-17");
-assert.equal(august15.status, "urgent");
-assert.equal(august15.onTrack, false);
-assert.equal(august15.urgent, true);
-assert.equal(august15.impossible, false);
+assert.equal(august14.valid, true);
+assert.equal(august14.latestFirstExposureKey, "2027-08-22");
+assert.equal(august14.calendarDaysUntilLatest, 8, "exclusive gap is eight days");
+assert.equal(august14.remainingSafeDays, 9, "today and 8/22 are both usable, for nine inclusive days");
+assert.equal(august14.remainingSafeDaysIncludesTodayAndLatest, true);
+assert.equal(august14.requiredPerDay, 15);
+assert.equal(august14.todayRequired, 15);
+assert.equal(august14.firstStepPending, 134);
+assert.equal(august14.untouched, 134, "the legacy output alias remains compatible");
+assert.equal(august14.plannedDailyNew, 10);
+assert.equal(august14.currentPlanShortfallPerDay, 5);
+assert.equal(august14.projectedLastFirstExposureKey, "2027-08-27");
+assert.equal(august14.projectedFinalRecallKey, "2027-10-21");
+assert.equal(august14.catchUpProjectedFinalRecallKey, "2027-10-16");
+assert.equal(august14.status, "urgent");
+assert.equal(august14.onTrack, false);
+assert.equal(august14.urgent, true);
+assert.equal(august14.impossible, false);
 
 const caughtUpPlan = pace.calculateBusinessPace({
-  todayKey: "2026-08-15",
+  todayKey: "2027-08-14",
   untouched: 134,
   plannedDailyNew: 15,
   existingLoad: { retry: 2, due: 3, overdue: 1, learning: 40 }
 });
 assert.equal(caughtUpPlan.status, "on-track");
-assert.equal(caughtUpPlan.projectedFinalRecallKey, "2026-10-17");
+assert.equal(caughtUpPlan.projectedFinalRecallKey, "2027-10-16");
 assert.deepEqual(caughtUpPlan.todayLoad, {
   firstExposure: 15,
   knownExistingActionable: 5,
@@ -80,16 +86,16 @@ assert.equal(caughtUpPlan.existingLoad.learning, 40);
 assert.equal(caughtUpPlan.existingLoad.retained, null, "unknown existing states remain visibly unknown");
 
 const fitsTenPerDay = pace.calculateBusinessPace({
-  todayKey: "2026-08-10",
+  todayKey: "2027-08-09",
   untouched: 134
 });
 assert.equal(fitsTenPerDay.remainingSafeDays, 14);
 assert.equal(fitsTenPerDay.requiredPerDay, 10);
 assert.equal(fitsTenPerDay.status, "on-track");
-assert.equal(fitsTenPerDay.projectedFinalRecallKey, "2026-10-17");
+assert.equal(fitsTenPerDay.projectedFinalRecallKey, "2027-10-16");
 
 const lastSafeDay = pace.calculateBusinessPace({
-  todayKey: "2026-08-23",
+  todayKey: "2027-08-22",
   untouched: 7,
   plannedDailyNew: 7
 });
@@ -97,12 +103,12 @@ assert.equal(lastSafeDay.calendarDaysUntilLatest, 0);
 assert.equal(lastSafeDay.remainingSafeDays, 1);
 assert.equal(lastSafeDay.requiredPerDay, 7);
 assert.equal(lastSafeDay.todayRequired, 7);
-assert.equal(lastSafeDay.projectedFinalRecallKey, "2026-10-17");
+assert.equal(lastSafeDay.projectedFinalRecallKey, "2027-10-16");
 assert.equal(lastSafeDay.status, "urgent", "the final safe day is urgent even with enough planned capacity");
 assert.equal(lastSafeDay.reason, "last-safe-first-exposure-day");
 
 const oneDayLate = pace.calculateBusinessPace({
-  todayKey: "2026-08-24",
+  todayKey: "2027-08-23",
   untouched: 1,
   plannedDailyNew: 100
 });
@@ -115,7 +121,7 @@ assert.equal(oneDayLate.impossible, true);
 assert.equal(oneDayLate.todayRequired, null, "an impossible schedule must not emit a reassuring target");
 
 const noUntouched = pace.calculateBusinessPace({
-  todayKey: "2026-09-01",
+  todayKey: "2027-09-01",
   firstStepPending: 0,
   plannedDailyNew: 0
 });
@@ -126,7 +132,7 @@ assert.equal(noUntouched.status, "on-track", "the first-exposure scope is comple
 assert.equal(noUntouched.projectedFinalRecallKey, "");
 
 const allAttemptedButWrong = pace.calculateBusinessPace({
-  todayKey: "2026-08-24",
+  todayKey: "2027-08-23",
   firstStepPending: 134,
   untouched: 0,
   plannedDailyNew: 134
@@ -140,7 +146,7 @@ assert.equal(
 );
 
 const afterExam = pace.calculateBusinessPace({
-  todayKey: "2026-10-18",
+  todayKey: "2027-10-17",
   untouched: 0
 });
 assert.equal(afterExam.valid, false, "the pace gate must not claim success on or after exam day");

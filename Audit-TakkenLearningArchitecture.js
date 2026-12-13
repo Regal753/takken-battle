@@ -60,7 +60,7 @@ requireText(app, "if (isChapterMode())", "manual chapter navigation branch is mi
 requireText(app, "function startPracticalDrillForUnit", "unit-specific practical session is missing");
 requireText(app, "function foundationCoverageComplete", "foundation coverage gate is missing");
 requireText(app, "planMode: \"unit\"", "unit plan persistence is missing");
-requireText(app, "const FIRST_PASS_DEADLINE_LABEL = \"8/31\";", "first-pass deadline is missing");
+requireText(app, "firstPassDeadlineKey: FIRST_PASS_DEADLINE", "first-pass deadline must use the shared exam plan");
 requireText(app, "const MIN_INTERNAL_MOCK_ELAPSED_MINUTES = 30;", "implausibly fast mock results are not excluded from stability evidence");
 requireText(app, "弱点診断用・合格証拠対象外", "internal practice evidence boundary is not explained to the learner");
 requireText(app, "要再確認（両日14日以内）", "stale current-law evidence is not explained to the learner");
@@ -88,7 +88,7 @@ if (app.includes("JULY_GATE_DEADLINE") || html.includes("7/31学習ゲート")) 
 requireText(html, "本文＋読後問題", "foundation-first mission label is missing");
 requireText(html, "8/31まで高速一周", "8/31 fast-first-pass copy is missing");
 requireText(html, "事例実戦は弱点診断として今すぐ利用可", "profile-aware case diagnostic availability copy is missing");
-requireText(html, "20261212-2027-storage-e7ad490ab280", "pass readiness cache version is missing");
+requireText(html, "20261213-2027-plan-backup-0dc2cd6b2cd6", "pass readiness cache version is missing");
 requireText(html, '<details class="quest-card"', "review-10 menu must be collapsed by default");
 requireText(html, 'id="nextButton"', "inline next-question button is missing");
 requireText(css, ".quest-card:not([open]) > .quest-card-body", "collapsed review menu rule is missing");

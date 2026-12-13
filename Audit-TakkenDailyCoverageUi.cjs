@@ -37,7 +37,7 @@ async function main() {
   const base = `http://127.0.0.1:${server.address().port}/`;
   const key = page => `takken-battle-study-clean-v2-hard-review-${new URL(page.url()).searchParams.get("review").replace(/[^a-z0-9-]/gi, "").slice(0, 24)}`;
   const saved = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key(page));
-  async function open(name, date = "2026-09-10") {
+  async function open(name, date = "2027-09-09") {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ja-JP", timezoneId: "Asia/Tokyo", reducedMotion: "reduce" });
     await context.addInitScript(day => { const NativeDate = Date, now = Date.parse(day + "T10:00:00+09:00"); window.Date = class extends NativeDate { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } }; }, date);
     const page = await context.newPage(); page.on("pageerror", e => errors.push(e.message));
@@ -51,7 +51,8 @@ async function main() {
       const items = [...window.TAKKEN_BUSINESS_HARD_BANK.QUESTIONS.slice(0, 20), ...sprint.filter(q => c.category(q) === "tax").slice(0, tax), ...sprint.filter(q => c.category(q) === "price").slice(0, price), ...sprint.filter(q => c.category(q) === "exempt").slice(0, exempt)];
       for (const q of items) s.practicalDrill.history[q.id] = { attempts: 1, correct: 1, wrong: 0, lastCorrect: true, lastConfidence: "confident", lastAnsweredAt: new Date().toISOString() };
       if (duplicatePrice) s.questionStats[items.find(q => c.category(q) === "price").sourceQuestionId] = { attempts: 1, correct: 1, lastAnsweredAt: new Date().toISOString() };
-      s.missionLog["2026-09-10"] = { ...(s.missionLog["2026-09-10"] || {}), minutes: 75 };
+      const day = new Date().toLocaleDateString("sv-SE");
+      s.missionLog[day] = { ...(s.missionLog[day] || {}), minutes: 75 };
       localStorage.setItem(k, JSON.stringify(s));
     }, { k: key(page), profile, tax, price, exempt, duplicatePrice });
     await page.reload({ waitUntil: "networkidle" });
@@ -155,7 +156,7 @@ async function main() {
     assert.equal(await dedup.page.locator("#todayCommandStartButton").getAttribute("data-topic-id"), "price");
     assert.equal(await dedup.page.locator("#todayCommandStartButton").getAttribute("data-session-size"), "1", "same base/sprint source cannot count twice");
     await dedup.context.close();
-    for (const [date, scope] of [["2026-09-08", "restrictions"], ["2026-09-09", "rights"]]) {
+    for (const [date, scope] of [["2027-09-07", "restrictions"], ["2027-09-08", "rights"]]) {
       for (const profile of ["general", "fiveExempt"]) {
         const row = await open(scope + profile, date); await seed(row.page, profile, { tax: 0 });
         assert.equal(await row.page.locator("#todayCommandStartButton").getAttribute("data-scope-id"), scope);
