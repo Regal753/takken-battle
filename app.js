@@ -7,6 +7,7 @@
   // normalizes unknown IDs and the initial autosave can replace a saved queue.
   const sprintBankAtBoot = window.TAKKEN_SUBJECT_SPRINT_BANK;
   const missingQuestionBanks = [
+    ["間隔復習", typeof window.TAKKEN_SPACED_REVIEW?.fromHistory === "function"],
     ["試験カテゴリ", Boolean(window.TAKKEN_EXAM_DAILY_COVERAGE?.PRICE_IDS?.length === 4)],
     ["権利の条件判断", window.TAKKEN_RIGHTS_TRANSFER_BANK?.QUESTIONS?.length === 6],
     ["計算・金額", window.TAKKEN_CALCULATION_DRILL?.QUESTIONS?.length === 35],
@@ -70,6 +71,7 @@
   const EVENT_OUTBOX_ID = `${STORAGE_ID}-event-outbox`;
   const CLEAR_RECALL_MIN_INTERVAL_MS = 12 * 60 * 60 * 1000;
   const SAVE_STORE = window.TAKKEN_SAVE_STORE;
+  const SPACED_REVIEW = window.TAKKEN_SPACED_REVIEW;
   const STATE_SYNC = window.TAKKEN_STATE_SYNC;
   const OFFICIAL_EXAM_DATA = window.TAKKEN_OFFICIAL_EXAMS;
   const OFFICIAL_LAW_BASELINE = window.TAKKEN_OFFICIAL_LAW_BASELINE;
@@ -1231,6 +1233,8 @@
     todayCommandKicker: $("#todayCommandKicker"),
     todayCommandTitle: $("#todayCommandTitle"),
     todayCommandText: $("#todayCommandText"),
+    todaySpacedReviewCount: $("#todaySpacedReviewCount"),
+    todaySpacedReviewButton: $("#todaySpacedReviewButton"),
     todayCommandStartButton: $("#todayCommandStartButton"),
     todayCommandPracticalButton: $("#todayCommandPracticalButton"),
     todayCommandCalculationButton: $("#todayCommandCalculationButton"),
@@ -1814,7 +1818,7 @@
         ? input.planIds.filter((id) => STUDY_ORDER.includes(id)).slice(0, DAILY_TARGET)
         : [],
       planVersion: Number(input.planVersion) || 0,
-      planMode: ["mastery", "unit"].includes(input.planMode) ? input.planMode : "coverage",
+      planMode: ["mastery", "unit", "spaced"].includes(input.planMode) ? input.planMode : "coverage",
       planScope: STUDY_SCOPE_IDS.has(input.planScope) ? input.planScope : DEFAULT_STUDY_SCOPE,
       planUnitId: TEXTBOOK_CHAPTERS.some((chapter) => chapter.id === input.planUnitId)
         ? String(input.planUnitId)
@@ -4013,7 +4017,7 @@
       ids,
       items,
       source,
-      mode: ["mastery", "unit"].includes(payload?.mode) ? payload.mode : "coverage",
+      mode: ["mastery", "unit", "spaced"].includes(payload?.mode) ? payload.mode : "coverage",
       scope: STUDY_SCOPE_IDS.has(payload?.scope) ? payload.scope : state.studyScope,
       target: Number(payload?.target) || DAILY_TARGET,
       message: ids.length > 0
@@ -4054,7 +4058,7 @@
     return STUDY_ORDER.indexOf(leftId) - STUDY_ORDER.indexOf(rightId);
   }
 
-  function interleaveDailyPlan(newIds, reviewIds, fallbackIds) {
+  function interleaveDailyPlan(newIds, reviewIds) {
     const result = [];
     const reviewSlots = new Set(
       reviewIds.map((_, index) =>
@@ -4070,27 +4074,70 @@
         : (fresh.shift() || review.shift());
       if (next && !result.includes(next)) result.push(next);
     }
-    for (const id of fallbackIds) {
-      if (result.length >= DAILY_TARGET) break;
-      if (!result.includes(id)) result.push(id);
-    }
     return result;
   }
 
-  function focusedQuestPlan(scopeId = state.studyScope) {
-    const newPool = scopeNewIds(scopeId).filter((id) => !isContacted(id));
-    const reviewPool = scopeReviewIds(scopeId)
-      .filter((id) => isContacted(id) && !answeredToday(id) && !isRetained(id))
+  function spacedSchedule(id, day = todayKey()) {
+    const stats = statsFor(id);
+    const hesitationAt = ["unsure", "cuts"].includes(stats.lastConfidence) ? stats.lastConfidenceAt : "";
+    const failedDay = localDateKey(latestAt(stats.lastWrongAt, stats.centralLastWrongAt, hesitationAt,
+      stats.lastCutCheckAllCorrect === false ? stats.lastCutCheckAt : ""));
+    return SPACED_REVIEW.fromHistory({
+      clearDays: normalizedComprehensionDayKeys(stats),
+      failedDay,
+      checkpoint: stats.spacedReview,
+      today: day,
+      examDay: EXAM_DATE,
+      id
+    });
+  }
+
+  function spacedReviewIds(ids = STUDY_ORDER) {
+    const day = todayKey();
+    if (day > EXAM_DATE) return [];
+    return ids.flatMap((id) => {
+      if (state.examProfile === EXAM_PROFILE_FIVE_EXEMPT && QUESTIONS[id]?.sectionId === "other") return [];
+      const stats = statsFor(id);
+      if (!effectiveAttempts(stats) || localDateKey(latestAt(stats.lastAnsweredAt, stats.centralLastAnsweredAt)) === day) return [];
+      const due = SPACED_REVIEW.dueDay(spacedSchedule(id, day), EXAM_DATE, id);
+      return due && due <= day ? [{ id, due }] : [];
+    }).sort((a, b) => a.due.localeCompare(b.due) || compareMasteryPriority(a.id, b.id))
+      .map(({ id }) => id);
+  }
+
+  function pendingSpacedRetry(id, day = todayKey()) {
+    const stats = statsFor(id);
+    const retry = stats.spacedReview;
+    return day <= EXAM_DATE && retry?.anchorDay === day && retry.retryStep > 0 && retry.retryStep === stats.lastStep;
+  }
+
+  function readySpacedRetry(ids = STUDY_ORDER) {
+    const day = todayKey();
+    return ids.find((id) => pendingSpacedRetry(id, day) &&
+      STUDY_ORDER.filter((other) => other !== id && statsFor(other).lastStep > statsFor(id).lastStep &&
+        localDateKey(statsFor(other).lastAnsweredAt) === day).length >= SPACED_REVIEW.RETRY_GAP);
+  }
+
+  function focusedQuestPlan(scopeId = state.studyScope, globalReview = false) {
+    const eligible = (id) => state.examProfile !== EXAM_PROFILE_FIVE_EXEMPT || QUESTIONS[id]?.sectionId !== "other";
+    const reviewIds = globalReview ? STUDY_ORDER.filter(eligible) : scopeReviewIds(scopeId).filter(eligible);
+    const dueIds = spacedReviewIds(reviewIds);
+    const dueSet = new Set(dueIds);
+    const scopedNew = scopeNewIds(scopeId).filter(eligible);
+    const newPool = (globalReview ? [...new Set([...scopedNew, ...STUDY_ORDER.filter(eligible)])] : scopedNew)
+      .filter((id) => !isContacted(id));
+    const reviewPool = reviewIds
+      .filter((id) => !dueSet.has(id) && isContacted(id) && !answeredToday(id) && !isRetained(id) &&
+        ((state.marked[id] && !state.autoMarked[id]) || !spacedSchedule(id)))
       .sort(compareMasteryPriority);
-    const maxReview = newPool.length >= 6 ? 4 : DAILY_TARGET;
-    const selectedReview = reviewPool.slice(0, maxReview);
-    const selectedNew = newPool.slice(0, DAILY_TARGET - selectedReview.length);
-    const fallback = scopeReviewIds(scopeId)
-      .filter((id) => !answeredToday(id))
-      .sort(compareMasteryPriority);
+    const maxReview = SPACED_REVIEW.reviewSlots(dueIds.length, newPool.length, DAILY_TARGET);
+    const selectedDue = dueIds.slice(0, maxReview);
+    const selectedReview = reviewPool.slice(0, maxReview - selectedDue.length);
+    const selectedNew = newPool.slice(0, DAILY_TARGET - selectedDue.length - selectedReview.length);
+    const selected = interleaveDailyPlan(selectedNew, selectedReview);
     return {
-      ids: interleaveDailyPlan(selectedNew, selectedReview, fallback),
-      mode: newPool.length > 0 ? "coverage" : "mastery"
+      ids: [...selectedDue, ...selected],
+      mode: globalReview ? "spaced" : newPool.length > 0 ? "coverage" : "mastery"
     };
   }
 
@@ -4136,16 +4183,19 @@
     const unitPlan = state.daily.planMode === "unit" &&
       Boolean(state.daily.planUnitId) &&
       savedPlan.length > 0;
-    const focusedPlan = state.studyScope === "all" && remainingFirstPassCount() === 0
+    const spacedPlan = state.daily.planMode === "spaced" && savedPlan.length > 0;
+    const focused = focusedQuestPlan(state.studyScope);
+    const focusedPlan = state.studyScope === "all" && remainingFirstPassCount() === 0 &&
+        !spacedReviewIds(scopeReviewIds()).length
       ? { ids: masteryQuestPlan(), mode: "mastery" }
-      : focusedQuestPlan(state.studyScope);
-    const ids = unitPlan
+      : focused;
+    const ids = unitPlan || spacedPlan
       ? savedPlan
-      : savedPlan.length === DAILY_TARGET
+      : savedPlan.some(answeredToday)
         ? savedPlan
         : [...focusedPlan.ids];
-    const mode = unitPlan ? "unit" : focusedPlan.mode;
-    const target = unitPlan ? ids.length : DAILY_TARGET;
+    const mode = unitPlan ? "unit" : spacedPlan ? "spaced" : focusedPlan.mode;
+    const target = ids.length || DAILY_TARGET;
     state.daily.planIds = ids.slice(0, DAILY_TARGET);
     state.daily.planVersion = STUDY_PLAN_VERSION;
     state.daily.planMode = mode;
@@ -4196,6 +4246,7 @@
   async function loadTodayQuest() {
     if (PUBLIC_STATIC_MODE) {
       const hasActiveDailyProgress = (state.daily.planIds || []).some(answeredToday) ||
+        (state.daily.planMode === "spaced" && state.daily.planIds.length > 0) ||
         Number(state.daily.answers) > 0;
       if (
         !foundationCoverageComplete() &&
@@ -4947,7 +4998,7 @@
       contacted: newIds.filter(isContacted).length,
       retained: retainedCount(newIds),
       total: newIds.length,
-      due: reviewIds.filter((id) => isContacted(id) && !answeredToday(id) && !isRetained(id)).length
+      due: spacedReviewIds(reviewIds).length
     };
   }
 
@@ -5075,9 +5126,7 @@
       .find((item) => item.baseContacted < item.baseIds.length);
     if (nextInput) return { kind: "unit", snapshot: nextInput };
 
-    const dueIds = scopeReviewIds(scopeId).filter((id) =>
-      isContacted(id) && !answeredToday(id) && !isRetained(id)
-    );
+    const dueIds = spacedReviewIds(scopeReviewIds(scopeId));
     if (dueIds.length) return { kind: "review", dueIds };
 
     const nextScope = nextFoundationScope(scopeId);
@@ -5240,7 +5289,8 @@
         setStudyNavigationStatus(`${activeResumeLabel(active)}。問題の位置と解答は変えていません。`);
         return;
       }
-      focusStudyNavigationTarget(elements.todayCommandPanel, { focusSelector: "#todayCommandStartButton" });
+      focusStudyNavigationTarget(elements.todayCommandPanel, { focusSelector: elements.todaySpacedReviewButton?.hidden === false
+        ? "#todaySpacedReviewButton" : "#todayCommandStartButton" });
       setStudyNavigationStatus("今日の指示を開きました。開始するには、ここで問題へのボタンを押します。");
       return;
     }
@@ -5255,7 +5305,7 @@
       other: { target: elements.passPlanPanel, focusSelector: '[data-subject-sprint="other"]', label: "その他12問の開始設定" },
       all: { target: elements.themeDrawer, focusSelector: "#studyScopeSelect", label: "全科目の日課範囲メニュー" },
       calculation: { target: elements.calculationDrillPanel, focusSelector: "#calculationDrillResetButton", label: "計算・金額35問の開始設定" },
-      review: { target: elements.questCard, focusSelector: "#weakQuestButton", label: "通常問題の弱点狩り（復習メニュー）" },
+      review: { target: elements.questCard, focusSelector: "#weakQuestButton", label: "通常問題の期限復習・弱点狩り" },
       exam: { target: elements.passPlanPanel, focusSelector: "#officialExamStartButton", label: "本番形式・公式過去問の計測開始設定" },
       progress: { target: elements.progressDrawer, label: "学習記録" },
       settings: { target: elements.publicModeNote, label: "保存と設定" }
@@ -6976,9 +7026,7 @@
     const scopePracticalIds = [...new Set(scopeChapters.flatMap((chapter) =>
       practicalQuestionsForUnit(chapter.id).map((question) => question.id)
     ))];
-    const due = scopeReviewIds().filter((id) =>
-      isContacted(id) && !answeredToday(id) && !isRetained(id)
-    ).length;
+    const due = spacedReviewIds(scopeReviewIds()).length;
 
     elements.todayCommandKicker.textContent = `今やる・${descriptor.stage}`;
     elements.todayCommandTitle.textContent = descriptor.title;
@@ -7628,6 +7676,11 @@
     pendingReview
   }) {
     if (!elements.todayCommandPanel) return;
+    const spacedDue = spacedReviewIds().length;
+    const resumeSpaced = state.daily.planMode === "spaced" && Boolean(nextDailyQuestId());
+    elements.todaySpacedReviewCount.textContent = `忘れかけ（復習期限）${spacedDue}問`;
+    elements.todaySpacedReviewButton.hidden = Boolean(activeLearningSession()) || !(spacedDue || resumeSpaced);
+    elements.todaySpacedReviewButton.textContent = resumeSpaced ? "期限の復習の続きを解く" : "期限の復習から始める";
     if (PASS_READINESS?.calculatePassReadiness && !(pendingReview?.date < todayKey())) {
       renderPassReadinessTodayCommand(mission);
       return;
@@ -8445,7 +8498,7 @@
     if (isChapterMode()) {
       return nextChapterModeId() ? "次のテーマ問題へ" : "テーマ結果を見る";
     }
-    if (isDailyQuestQuestion(currentId()) && dailyQuestDoneCount() >= dailyQuestIds().length) {
+    if (isDailyQuestQuestion(currentId()) && dailyQuestIsComplete()) {
       const questionCount = dailyQuestIds().length || DAILY_TARGET;
       return state.daily.planMode === "unit"
         ? `読後${questionCount}問を終了`
@@ -8507,7 +8560,7 @@
     elements.dockResultText.textContent = `${resultParts.join("・")}${xpResult}`;
 
     const dailyComplete = !isChapterMode() && Boolean(
-      isDailyQuestQuestion(currentId()) && dailyQuestDoneCount() >= dailyQuestIds().length
+      isDailyQuestQuestion(currentId()) && dailyQuestIsComplete()
     );
     const targetId = nextTargetId();
     const targetQuestion = targetId ? QUESTIONS[targetId] : null;
@@ -13693,9 +13746,9 @@
       elements.dailyQuestButton.textContent = fixedIds.length
         ? (dailyRemaining > 0
             ? `${unitMode ? "読後" : "固定"}残り${dailyRemaining}`
-            : unitMode ? "読後完了" : "本日完走")
+            : readySpacedRetry(fixedIds) ? "再挑戦" : unitMode ? "読後完了" : "本日完走")
         : (dailyRemaining > 0 ? `残り${dailyRemaining}問` : "追加10問");
-      elements.dailyQuestButton.disabled = Boolean(fixedIds.length && dailyRemaining === 0);
+      elements.dailyQuestButton.disabled = dailyQuestIsComplete();
     }
     elements.dailyQuestFill.style.width = `${progress}%`;
     if (elements.dailyQuestSource) {
@@ -13711,12 +13764,14 @@
       elements.passQuestButton.disabled = firstPassRemaining === 0 || isMockMode();
     }
     if (isFirstPassMode()) elements.dailyQuestButton.disabled = false;
-    elements.weakQuestButton.disabled = weakIds().length === 0;
+    const reviewDue = spacedReviewIds().length;
+    elements.weakQuestButton.textContent = reviewDue ? `期限の復習 ${reviewDue}問` : "弱点狩り";
+    elements.weakQuestButton.disabled = !reviewDue && !readySpacedRetry() && weakIds().length === 0;
   }
 
   function dailyQuestIsComplete() {
     const ids = dailyQuestIds();
-    return Boolean(ids.length && dailyQuestDoneCount() >= ids.length);
+    return Boolean(ids.length && dailyQuestDoneCount() >= ids.length && !readySpacedRetry(ids));
   }
 
   function isDailyQuestPaused() {
@@ -13911,7 +13966,7 @@
 
     const targets = weakIds();
     elements.weakButton.textContent = `弱点 ${targets.length}`;
-    elements.weakButton.disabled = isMockMode() || targets.length === 0;
+    elements.weakButton.disabled = isMockMode() || (!spacedReviewIds().length && !targets.length && !readySpacedRetry());
     elements.chapterSelect.disabled = isMockMode();
     if (elements.studyScopeSelect) {
       elements.studyScopeSelect.value = state.studyScope;
@@ -13973,7 +14028,7 @@
       elements.coachTitle.textContent =
         `${scopeState.scope.shortLabel} 接触${scopeState.contacted}/${scopeState.total}・定着${scopeState.retained}/${scopeState.total}`;
       elements.coachText.textContent =
-        `未接触を優先しつつ、翌日以降の要復習を最大4問混ぜる。未学習分野は出さない。一度の正解では定着に数えない。`;
+        `期限の復習から出題し、復習が多い日は新問を減らす。一度の正解では定着に数えない。`;
       return;
     }
 
@@ -14187,8 +14242,13 @@
   }
 
   function jumpToWeakPoint() {
-    const targets = weakIds().filter((id) => id !== currentId());
-    const nextId = targets[0] || weakIds()[0];
+    if (spacedReviewIds().length || (state.daily.planMode === "spaced" && nextDailyQuestId())) {
+      startSpacedReviewQuest();
+      return;
+    }
+    if (resumeActiveLearningSession()) return;
+    const targets = weakIds().filter((id) => !pendingSpacedRetry(id));
+    const nextId = readySpacedRetry() || targets.find((id) => id !== currentId()) || targets[0];
     if (!nextId) return;
     state.runMode = "quest";
     state.chapterModeId = "";
@@ -14228,7 +14288,7 @@
   function nextDailyQuestId() {
     const ids = dailyQuestIds();
     if (ids.length === 0) return null;
-    return ids.find((id) => !answeredToday(id)) || null;
+    return readySpacedRetry(ids) || ids.find((id) => !answeredToday(id)) || null;
   }
 
   function dailyQuestDoneCount() {
@@ -14267,6 +14327,28 @@
     state.dailyFinishedDate = "";
     applyTodayQuest(publicTodayQuest());
     startDailyQuest();
+  }
+
+  function startSpacedReviewQuest() {
+    if (resumeActiveLearningSession()) return;
+    if (state.daily.planMode !== "spaced" || !nextDailyQuestId()) {
+      const plan = focusedQuestPlan(state.studyScope, true);
+      if (!plan.ids.length) return;
+      state.daily = {
+        ...normalizeDailyState(state.daily),
+        planIds: plan.ids,
+        planVersion: STUDY_PLAN_VERSION,
+        planMode: plan.mode,
+        planScope: state.studyScope,
+        planUnitId: "",
+        target: plan.ids.length
+      };
+      state.dailyFinishedDate = "";
+      state.questCompletion = null;
+      applyTodayQuest(publicTodayQuest());
+    }
+    startDailyQuest();
+    elements.quizCard?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   function startFirstPass() {
@@ -14488,6 +14570,11 @@
     const wasMarked = Boolean(state.marked[question.id]);
     const previous = state.questionStats[question.id] || { attempts: 0, correct: 0, wrong: 0 };
     const answeredAt = new Date().toISOString();
+    const day = localDateKey(answeredAt);
+    const reviewEnabled = STUDY_ORDER.includes(question.id) && day <= EXAM_DATE;
+    const previousReview = reviewEnabled ? spacedSchedule(question.id, day) : null;
+    const longReview = isCorrect && !cutCheckMissed &&
+      SPACED_REVIEW.isLongReview(previousReview, day, EXAM_DATE, question.id);
     const clearEvidence = updatedClearEvidence(previous, answeredAt, isCorrect);
     const alreadyCorrectToday = correctToday(question.id);
     const rewardEligible = Boolean(isCorrect && !alreadyCorrectToday);
@@ -14572,6 +14659,7 @@
     if (rewardEligible) {
       addReward("正答", REWARD_SYSTEM.BATTLE_REWARDS.correct.xp, REWARD_SYSTEM.BATTLE_REWARDS.correct.crystals);
       if (firstClear) addReward("初見撃破", REWARD_SYSTEM.BATTLE_REWARDS.firstClear.xp, REWARD_SYSTEM.BATTLE_REWARDS.firstClear.crystals);
+      if (longReview) addReward("長期復習", REWARD_SYSTEM.BATTLE_REWARDS.firstClear.xp, REWARD_SYSTEM.BATTLE_REWARDS.firstClear.crystals);
       if (weakBreak) addReward("弱点克服", REWARD_SYSTEM.BATTLE_REWARDS.weakBreak.xp, REWARD_SYSTEM.BATTLE_REWARDS.weakBreak.crystals);
       if (cutCheck && cutCheck.allCorrect) addReward("全肢正解", REWARD_SYSTEM.BATTLE_REWARDS.fullCut.xp, REWARD_SYSTEM.BATTLE_REWARDS.fullCut.crystals);
       const streakXp = Math.min(30, Math.max(0, nextStreak - 1) * 5);
@@ -14689,6 +14777,9 @@
           state.daily.weakAdded += 1;
         }
       }
+    } else if (previousReview?.intervalDays === 1 && day > previousReview.anchorDay && state.autoMarked[question.id]) {
+      delete state.marked[question.id];
+      delete state.autoMarked[question.id];
     }
     const nextStats = {
       ...previous,
@@ -14727,6 +14818,13 @@
       lastCutCheckAt: cutCheck ? state.answered.at : previous.lastCutCheckAt,
       lastCutCheckAllCorrect: cutCheck ? cutCheck.allCorrect : previous.lastCutCheckAllCorrect
     };
+    if (reviewEnabled) {
+      nextStats.spacedReview = SPACED_REVIEW.recordOutcome(previousReview, {
+        id: question.id, day, examDay: EXAM_DATE, at: answeredAt,
+        clear: isCorrect && !cutCheckMissed,
+        wrongStep: isCorrect ? 0 : state.step
+      });
+    }
     state.questionStats[question.id] = nextStats;
     state.activeCutCheck = null;
     if (!saveState()) {
@@ -14861,6 +14959,10 @@
     const shouldMark = value === "unsure" || value === "cuts";
     const recordedAt = new Date().toISOString();
     const clearEvidence = updatedClearEvidence(stats, recordedAt, value === "clear");
+    const day = localDateKey(recordedAt);
+    const review = shouldMark && STUDY_ORDER.includes(id) && day <= EXAM_DATE
+      ? SPACED_REVIEW.recordOutcome(spacedSchedule(id, day), { id, day, examDay: EXAM_DATE, at: recordedAt, clear: false })
+      : null;
     const currentLawGateDayKeys = (Array.isArray(stats.currentLawGateDayKeys)
       ? stats.currentLawGateDayKeys
       : [])
@@ -14879,6 +14981,7 @@
       ...(clearEvidence.clearAtHistory
         ? { clearAtHistory: clearEvidence.clearAtHistory }
         : {}),
+      ...(review ? { spacedReview: review } : {}),
       currentLawGateDayKeys: [...new Set(currentLawGateDayKeys)].sort().slice(-8)
     };
     state.daily = normalizeDailyState(state.daily);
@@ -15852,6 +15955,7 @@
       startStudyScopePracticalReview();
     });
     elements.todayCommandCalculationButton?.addEventListener("click", openCalculationDrill);
+    elements.todaySpacedReviewButton?.addEventListener("click", startSpacedReviewQuest);
     elements.missionMinutesStep?.addEventListener("click", () => {
       if (elements.missionMinutesStep.dataset.action === "practical") {
         startStudyScopePracticalReview();

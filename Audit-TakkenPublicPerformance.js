@@ -14,7 +14,8 @@ releaseIntegrityTools.assertVersionMatchesDigest(releaseIntegrity.version, relea
 // add 115,278 raw / 22,478 level-9 gzip bytes over main ad6fba9
 // (2,700,342 / 704,810). The reading revision stays inside the staged ceilings.
 const MAX_PUBLIC_JS_BYTES = 2863000;
-const MAX_PUBLIC_JS_GZIP_BYTES = 731000;
+// The spaced-review scheduler and its normal question entry points add about 3 KiB gzip.
+const MAX_PUBLIC_JS_GZIP_BYTES = 734000;
 const RELEASE_CONTRACT_PATHS = [
   "index.html",
   "pwa-runtime.js",

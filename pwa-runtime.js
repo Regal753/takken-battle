@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261213-2027-plan-backup-0dc2cd6b2cd6";
+  const VERSION = "20261213-spaced-review-af0a482e684a";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;
   let reloadRequested = false;
