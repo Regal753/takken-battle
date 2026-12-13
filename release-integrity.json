@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "20261212-2027-storage-e7ad490ab280",
-  "digest": "sha256:e7ad490ab28066f0060d5e89c98d6e942755f874690e30a19015476874552fb7",
-  "assetCount": 72,
+  "version": "20261213-2027-plan-backup-0dc2cd6b2cd6",
+  "digest": "sha256:0dc2cd6b2cd61a85dc623ed32dd52f90ff74abd47b69a1757d859e6969e213da",
+  "assetCount": 73,
   "assets": [
     {
       "path": "app.js",
-      "sha256": "b3b8cab1766f246ae72edfd4c124a1f648a76ebaeee48caaa6b6002d088583dc"
+      "sha256": "068fa82f25ecde2dcb6c399e7444702a8f5fda41228fbb607b958de3fe0034f0"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -98,7 +98,7 @@
     },
     {
       "path": "business-pace.js",
-      "sha256": "c1dc6c302d034f15365736ab1e745c1a84fc5fe80c8567dc2064d48f8c57e907"
+      "sha256": "c528d333cbd93ab822962d16719662677350002ed4559b8e29fd0a2c231321d2"
     },
     {
       "path": "calculation-drill.js",
@@ -141,6 +141,10 @@
       "sha256": "a98a3fc44f7a0dc73d7815f4784ecaf97bc918b59fae89747ac39613879016f0"
     },
     {
+      "path": "exam-plan.js",
+      "sha256": "0309e3ed2d96fd181df8fd79f500550de0fcd9b7dbd875f8f5035801027c43c2"
+    },
+    {
       "path": "exam-question-core.js",
       "sha256": "da6ae9e73d02995b9058f4b63cefee8407f3ec6765c79ca8b99cb09ad65d05e6"
     },
@@ -166,7 +170,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "4e53ce06f2453a14e4215f0dbe77008fec29d63418513ffc24cf2cf82f3d3f7d"
+      "sha256": "eb679a86a431efa92c5f1ca41cf58c6f716af4b689e4d8dfc402a8f82f6a0481"
     },
     {
       "path": "manifest.webmanifest",
@@ -186,7 +190,7 @@
     },
     {
       "path": "pass-readiness.js",
-      "sha256": "a2d1619911a7853bce891f1d75997d43e4285cf5e734e1e13a6bf906100650e1"
+      "sha256": "e041e13dacb56aea23ac2bcc9592a30a083e403cc71c32b2550e74e5d060037b"
     },
     {
       "path": "practical-question-bank.js",
@@ -262,7 +266,7 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "3cf4e91d26bfec02175dbd03643e67c729f00f8db6e01b3b1486cccfa929fc2c"
+      "sha256": "94dd6184deae5b493e7ff642a7252d9da4d352ed1df7818eb277a1adfb800d3c"
     },
     {
       "path": "state-sync.js",

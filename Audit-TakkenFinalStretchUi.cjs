@@ -49,8 +49,8 @@ async function main() {
         const bank = window.TAKKEN_BUSINESS_HARD_BANK.QUESTIONS;
         const sprint = window.TAKKEN_SUBJECT_SPRINT_BANK.QUESTIONS;
         const questions = [...bank.slice(0, 20), ...sprint.filter(q => q.sectionId === "taxOther").slice(0, tax), ...sprint.filter(q => window.TAKKEN_EXAM_DAILY_COVERAGE.category(q) === "exempt").slice(0, other), ...sprint.filter(q => window.TAKKEN_EXAM_DAILY_COVERAGE.category(q) === "price").slice(0, price)];
-        for (const q of questions) saved.practicalDrill.history[q.id] = { attempts: 1, correct: 1, wrong: 0, lastCorrect: true, lastConfidence: "confident", lastAnsweredAt: "2026-09-10T09:00:00+09:00" };
-        saved.missionLog["2026-09-10"] = { ...(saved.missionLog["2026-09-10"] || {}), minutes };
+        for (const q of questions) saved.practicalDrill.history[q.id] = { attempts: 1, correct: 1, wrong: 0, lastCorrect: true, lastConfidence: "confident", lastAnsweredAt: "2027-09-09T09:00:00+09:00" };
+        saved.missionLog["2027-09-09"] = { ...(saved.missionLog["2027-09-09"] || {}), minutes };
         localStorage.setItem(key, JSON.stringify(saved));
       }, { tax, other, price, minutes });
       await page.reload({ waitUntil: "networkidle" });
@@ -58,8 +58,9 @@ async function main() {
     async function stored(page) {
       return page.evaluate(() => JSON.parse(localStorage.getItem(`takken-battle-study-clean-v2-hard-review-${new URL(location.href).searchParams.get("review")}`)));
     }
-    const first = await open("2026-09-10", "first");
-    assert.match(await first.page.locator("#todayCommandKicker").textContent(), /本試験まで38日/);
+    const first = await open("2027-09-09", "first");
+    assert.match(await first.page.locator("#todayCommandKicker").textContent(), /本試験（暫定）まで38日/);
+    assert.match(await first.page.locator("#passReadinessKicker").textContent(), /10\/17（暫定） 本試験まで38日/);
     assert.doesNotMatch(await first.page.locator("#passReadinessPace").textContent(), /今日45単元|最低\?分/);
     assert.equal(await first.page.locator("#passMockAction").getAttribute("data-command-action"), "official-exam", "official measurement remains reachable without textbook completion");
     for (const width of [320, 390, 1440]) {
@@ -78,7 +79,7 @@ async function main() {
     assert.equal(activeAfter.position, activeBefore.position);
     assert.equal(await first.page.locator("#todayCommandStartButton").getAttribute("data-command-action"), "resume");
 
-    const gap = await open("2026-09-10", "tax-gap");
+    const gap = await open("2027-09-09", "tax-gap");
     await seed(gap.page, { other: 12, minutes: 75 });
     assert.equal(await gap.page.locator("#todayCommandStartButton").getAttribute("data-scope-id"), "taxOther");
     assert.equal(await gap.page.locator("#todayCommandPanel").evaluate(n => n.classList.contains("is-complete")), false, "other cannot substitute for tax");
@@ -91,7 +92,7 @@ async function main() {
     assert.equal(await gap.page.locator("#todayCommandStartButton").isVisible(), true, "unfinished retry/session must remain resumable even after counts are reached");
     assert.equal(await gap.page.locator("#todayCommandPanel").evaluate(n => n.classList.contains("is-complete")), false);
 
-    const time = await open("2026-09-10", "time");
+    const time = await open("2027-09-09", "time");
     await seed(time.page, { tax: 4, other: 6, price: 2 });
     const counted = await time.page.locator("#missionOfficialStatus").textContent();
     assert.match(counted, /12 \/ 12/, `tax + other must count both lanes: ${counted}`);
@@ -104,15 +105,15 @@ async function main() {
     await time.page.reload({ waitUntil: "networkidle" });
     assert.equal(await time.page.locator("#todayCommandPanel").evaluate(n => n.classList.contains("is-complete")), true);
 
-    const sunday = await open("2026-09-13", "sunday");
+    const sunday = await open("2027-09-12", "sunday");
     assert.equal(await sunday.page.locator("#todayCommandStartButton").getAttribute("data-command-action"), "official-exam");
     const before = await stored(sunday.page);
     assert.deepEqual(before.officialExamExposure || {}, {});
     assert.equal(before.officialExamSession, null);
     await sunday.page.screenshot({ path: path.join(out, "sunday-390.png") });
 
-    const eve = await open("2026-10-17", "eve");
-    assert.match(await eve.page.locator("#todayCommandKicker").textContent(), /本試験まで1日/);
+    const eve = await open("2027-10-16", "eve");
+    assert.match(await eve.page.locator("#todayCommandKicker").textContent(), /本試験（暫定）まで1日/);
     assert.match(await eve.page.locator("#todayCommandText").textContent(), /前日は軽い復習/);
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ status: "ok", widths: [320, 390, 1440], scenarios: ["38-day-route", "official-before-textbook", "tax-not-skipped", "active-session-resume", "minutes-after-questions", "reload-preserved", "sunday", "exam-eve"], pageErrors: errors.length, screenshots: out }));

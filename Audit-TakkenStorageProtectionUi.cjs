@@ -9,9 +9,10 @@ const transfer = require("./save-transfer.js");
 const baseUrl = process.env.TAKKEN_BASE_URL || "http://127.0.0.1:8783/";
 const url = new URL("?review=storage-protection", baseUrl);
 const storageId = "takken-battle-study-clean-v2-hard-review-storage-protection";
-const now = Date.parse("2026-12-12T12:00:00+09:00");
+const now = Date.parse("2026-12-13T12:00:00+09:00");
 const oneHour = 3600000;
-const sevenDays = 7 * 24 * oneHour;
+const oneDay = 24 * oneHour;
+const sevenDays = 7 * oneDay;
 
 async function openApp(page, time = now) {
   await page.clock.setFixedTime(time);
@@ -26,24 +27,29 @@ async function openApp(page, time = now) {
   assert.match(boot.protection, /自動保護/, JSON.stringify(boot));
 }
 
-async function prepare(browser, { mode, exportedAt = "", width = 390 }) {
+async function prepare(browser, {
+  mode, exportedAt = "", width = 390, seedSave = true,
+  studiedAt = new Date(now).toISOString(), legacyNotice = false
+}) {
   const context = await browser.newContext({
     viewport: { width, height: 844 }, timezoneId: "Asia/Tokyo", reducedMotion: "reduce",
     serviceWorkers: "block", acceptDownloads: true
   });
   const errors = [];
   context.on("page", (page) => page.on("pageerror", (error) => errors.push(String(error))));
-  await context.addInitScript(({ origin, id, mode, exportedAt }) => {
+  await context.addInitScript(({ origin, id, mode, exportedAt, seedSave, studiedAt, legacyNotice }) => {
     if (location.origin !== origin) return;
-    if (!localStorage.getItem(id)) {
+    if (seedSave && !localStorage.getItem(id)) {
       localStorage.setItem(id, JSON.stringify({
         stateSchemaVersion: 19,
         attempts: 1,
         correct: 1,
-        questionStats: { b001: { attempts: 1, correct: 1, lastAnsweredAt: "2026-10-01T00:00:00Z" } },
+        questionStats: { b001: { attempts: 1, correct: 1, lastAnsweredAt: studiedAt } },
         saveMeta: { lastExportedAt: exportedAt, lastExportHash: "" }
       }));
     }
+    const noticeId = `takken-storage-notice:${id}`;
+    if (legacyNotice && localStorage.getItem(noticeId) === null) localStorage.setItem(noticeId, "");
     window.persistActivations = [];
     Object.defineProperty(navigator, "canShare", { configurable: true, value: () => false });
     if (mode === "storage-getter-throws") {
@@ -63,7 +69,7 @@ async function prepare(browser, { mode, exportedAt = "", width = 390 }) {
         return Promise.resolve(mode === "granted");
       }
     });
-  }, { origin: url.origin, id: storageId, mode, exportedAt });
+  }, { origin: url.origin, id: storageId, mode, exportedAt, seedSave, studiedAt, legacyNotice });
   return { context, errors };
 }
 
@@ -104,7 +110,58 @@ async function checkPersistence(browser, mode, supported) {
   }
 }
 
-async function checkBackupReminder(browser) {
+async function checkNeverExportedReminder(browser) {
+  const { context, errors } = await prepare(browser, { mode: "no-persist", seedSave: false });
+  try {
+    const page = await context.newPage();
+    const notice = page.locator("#storageNotice");
+    const dismiss = page.locator("#storageNoticeDismiss");
+    await openApp(page);
+    assert.match(await notice.innerText(), /この端末のブラウザに自動保存/);
+    assert.doesNotMatch(await notice.innerText(), /JSONバックアップ未作成/);
+    await dismiss.click();
+
+    await openApp(page, now + sevenDays - 1);
+    assert.equal(await notice.isHidden(), true, "the first reminder waits seven full days");
+
+    await openApp(page, now + 8 * oneDay);
+    assert.equal(await notice.isVisible(), true);
+    assert.match(await notice.innerText(), /JSONバックアップ未作成/);
+    await dismiss.click();
+    assert.equal(await notice.isHidden(), true);
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await notice.isHidden(), true, "dismissal survives reload");
+
+    await openApp(page, now + 15 * oneDay - 1);
+    assert.equal(await notice.isHidden(), true);
+    await openApp(page, now + 15 * oneDay);
+    assert.equal(await notice.isVisible(), true);
+    assert.match(await notice.innerText(), /JSONバックアップ未作成/);
+    assert.equal((await readSave(page)).saveMeta.lastExportedAt, "");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkLegacyNeverExportedReminder(browser) {
+  const { context, errors } = await prepare(browser, {
+    mode: "no-persist", legacyNotice: true, studiedAt: new Date(now - 8 * oneDay).toISOString()
+  });
+  try {
+    const page = await context.newPage();
+    await openApp(page);
+    const notice = page.locator("#storageNotice");
+    assert.equal(await notice.isVisible(), true, "an old dismissed intro must not hide an overdue reminder");
+    assert.match(await notice.innerText(), /JSONバックアップ未作成/);
+    assert.doesNotMatch(await notice.innerText(), /この端末のブラウザに自動保存/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkExportedReminder(browser) {
   const exportedAt = new Date(now - sevenDays + oneHour).toISOString();
   const { context, errors } = await prepare(browser, { mode: "no-persist", exportedAt, width: 320 });
   try {
@@ -114,7 +171,11 @@ async function checkBackupReminder(browser) {
     const protection = page.locator("#saveProtectionStatus");
     assert.match(await page.locator(".app-header .brand p").innerText(), /2027年受験向け\s*オリジナル問題の法令基準日\s*2026年4月1日/);
     assert.match(await page.locator('meta[name="description"]').getAttribute("content"), /2027年.*2026年4月1日/);
-    assert.equal(await page.locator("#passReadinessTitle").textContent(), "2026年の判定期間は終了");
+    assert.equal(await page.locator("#examTargetDate").textContent(), "2027年本試験 10/17（暫定）");
+    assert.equal(await page.locator("#examCountdown").textContent(), "D-308");
+    assert.equal(await page.locator("#passPhaseTitle").textContent(), "8/31まで高速一周");
+    assert.match(await page.locator("#passReadinessKicker").textContent(), /8\/31 一周締切まで262日/);
+    assert.equal(await page.locator("#businessMasteryPace").getAttribute("data-pace-status"), "on-track");
     assert.equal(await notice.isVisible(), true);
     assert.match(await notice.innerText(), /この端末のブラウザに自動保存/);
     assert.match(await protection.textContent(), /JSONバックアップ6日前/);
@@ -168,10 +229,12 @@ async function checkBackupReminder(browser) {
     const supported = ["denied", "throws", "rejects", "pending", "granted"];
     for (const mode of unsupported) await checkPersistence(browser, mode, false);
     for (const mode of supported) await checkPersistence(browser, mode, true);
-    await checkBackupReminder(browser);
+    await checkNeverExportedReminder(browser);
+    await checkLegacyNeverExportedReminder(browser);
+    await checkExportedReminder(browser);
     console.log(JSON.stringify({
       status: "ok", oldSchema: 19, currentSchema: 20, persistenceCases: [...unsupported, ...supported],
-      reminder: "first-run once; seven-day boundary and once per export; valid JSON download",
+      reminderCases: ["never exported: days 0/8/15 and seven-day boundaries", "legacy dismissed intro", "exported: once per export and valid JSON download"],
       viewportWidths: [320, 390], pageErrors: 0
     }));
   } finally {

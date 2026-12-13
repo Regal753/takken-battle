@@ -65,6 +65,8 @@
   const STORAGE_NOTICE_ID = `takken-storage-notice:${STORAGE_ID}`;
   const STORAGE_PERSIST_ATTEMPT_ID = `takken-storage-persist-attempt:${STORAGE_ID}`;
   const BACKUP_REMINDER_AGE_MS = 7 * 86400000;
+  const UNEXPORTED_NOTICE_PREFIX = "unexported:";
+  let pendingUnexportedReminder = "";
   const EVENT_OUTBOX_ID = `${STORAGE_ID}-event-outbox`;
   const CLEAR_RECALL_MIN_INTERVAL_MS = 12 * 60 * 60 * 1000;
   const SAVE_STORE = window.TAKKEN_SAVE_STORE;
@@ -626,9 +628,10 @@
   const MOCK_DURATION_MS = MOCK_DURATION_MINUTES * 60 * 1000;
   const MIN_INTERNAL_MOCK_ELAPSED_MINUTES = 30;
   const OFFICIAL_PAST_EXAMS_URL = "https://www.retio.or.jp/exam/past_ques_ans/other/";
-  const FIRST_PASS_DEADLINE = "2026-08-31";
-  const FIRST_PASS_DEADLINE_LABEL = "8/31";
-  const EXAM_DATE = "2026-10-18";
+  const EXAM_PLAN = window.TAKKEN_EXAM_PLAN;
+  const { firstPassDeadlineKey: FIRST_PASS_DEADLINE, examDayKey: EXAM_DATE } = EXAM_PLAN;
+  const FIRST_PASS_DEADLINE_LABEL = monthDayLabel(FIRST_PASS_DEADLINE);
+  const EXAM_DATE_LABEL = `${monthDayLabel(EXAM_DATE)}（暫定）`;
   const DAILY_STUDY_MINUTES = 90;
   const PASS_MIN_DAILY_MINUTES = 75;
   const OFFICIAL_DRILL_EVIDENCE_VERSION = 3;
@@ -1292,6 +1295,7 @@
     passPlanPanel: $("#passPlanPanel"),
     passPhaseTitle: $("#passPhaseTitle"),
     passPhaseText: $("#passPhaseText"),
+    examTargetDate: $("#examTargetDate"),
     examCountdown: $("#examCountdown"),
     foundationGateStatus: $("#foundationGateStatus"),
     coreCoverageStatus: $("#coreCoverageStatus"),
@@ -4346,20 +4350,52 @@
     let firstRun;
     let overdue;
     try {
-      const lastShownExport = localStorage.getItem(STORAGE_NOTICE_ID);
-      firstRun = lastShownExport === null;
-      overdue = backupAgeMs(exportedAt) >= BACKUP_REMINDER_AGE_MS && exportedAt !== lastShownExport;
-      if (!firstRun && !overdue) return;
-      // Record the display separately from progress so it needs no save migration.
-      localStorage.setItem(STORAGE_NOTICE_ID, overdue ? exportedAt : "");
+      const marker = localStorage.getItem(STORAGE_NOTICE_ID);
+      firstRun = marker === null;
+      if (exportedAt) {
+        overdue = backupAgeMs(exportedAt) >= BACKUP_REMINDER_AGE_MS && exportedAt !== marker;
+        if (firstRun || overdue) localStorage.setItem(STORAGE_NOTICE_ID, overdue ? exportedAt : "");
+      } else {
+        // Legacy notices store an empty string or the export timestamp. Keep the
+        // never-exported clock in this same key, separate from progress saves.
+        let anchor = marker?.startsWith(UNEXPORTED_NOTICE_PREFIX)
+          ? marker.slice(UNEXPORTED_NOTICE_PREFIX.length)
+          : "";
+        if (!Number.isFinite(Date.parse(anchor))) {
+          const now = Date.now();
+          const recorded = [
+            ...studyTimestamps(),
+            ...Object.keys(state.missionLog || {}).map((day) => `${day}T00:00:00`)
+          ].map((value) => Date.parse(value)).filter(Number.isFinite);
+          anchor = new Date(Math.min(now, ...recorded)).toISOString();
+          localStorage.setItem(STORAGE_NOTICE_ID, UNEXPORTED_NOTICE_PREFIX + anchor);
+        }
+        overdue = backupAgeMs(anchor) >= BACKUP_REMINDER_AGE_MS;
+        if (overdue) pendingUnexportedReminder = UNEXPORTED_NOTICE_PREFIX + anchor;
+      }
     } catch {
       return;
     }
+    if (!firstRun && !overdue) return;
     const intro = "進捗はこの端末のブラウザに自動保存されます。";
     const reminder = overdue ? `${backupAgeLabel(exportedAt)}。` : "";
     elements.storageNoticeMessage.textContent =
       `${firstRun ? intro : ""}${reminder}「JSON保存・共有」で進捗をファイルに保管できます。`;
     elements.storageNotice.hidden = false;
+  }
+
+  function dismissStorageNotice() {
+    elements.storageNotice.hidden = true;
+    if (!pendingUnexportedReminder || state.saveMeta?.lastExportedAt) return;
+    try {
+      // A second tab may already have dismissed this reminder.
+      if (localStorage.getItem(STORAGE_NOTICE_ID) === pendingUnexportedReminder) {
+        localStorage.setItem(STORAGE_NOTICE_ID, UNEXPORTED_NOTICE_PREFIX + new Date().toISOString());
+      }
+    } catch {
+      // Storage errors do not prevent closing the notice.
+    }
+    pendingUnexportedReminder = "";
   }
 
   async function requestPersistentStorage() {
@@ -5535,7 +5571,12 @@
       .sort((left, right) => left.date.localeCompare(right.date))[0] || null;
   }
 
-  function daysUntil(dateKey) {
+  function monthDayLabel(dateKey) {
+    const [, month, day] = dateKey.split("-").map(Number);
+    return `${month}/${day}`;
+  }
+
+  function daysUntil(dateKey, fromDayKey = todayKey()) {
     const ordinal = (key) => {
       const [year, month, day] = String(key || "").split("-").map(Number);
       return [year, month, day].every(Number.isFinite)
@@ -5543,20 +5584,21 @@
         : NaN;
     };
     const target = ordinal(dateKey);
-    const current = ordinal(todayKey());
+    const current = ordinal(fromDayKey);
     return Number.isFinite(target) && Number.isFinite(current) ? target - current : 0;
   }
 
   function passPhaseFor(date = todayKey()) {
+    const inFinalWeek = daysUntil(EXAM_DATE, date) <= 7;
     if (!foundationCoverageComplete()) {
-      if (date > "2026-10-11") {
+      if (inFinalWeek) {
         return {
           id: "foundation-final",
           title: "最終7日・得点を固定",
           text: "新規の全範囲一周は止める。公式50問の誤答、業法18点と法令6点の得点源、2026改正・統計、受験準備だけに絞る。"
         };
       }
-      if (date > "2026-09-30") {
+      if (date >= EXAM_PLAN.repairStartDayKey) {
         return {
           id: "foundation-repair",
           title: "本試験測定と弱点補修",
@@ -5572,25 +5614,25 @@
       }
       return {
         id: "foundation",
-        title: "8/31まで高速一周",
+        title: `${FIRST_PASS_DEADLINE_LABEL}まで高速一周`,
         text: `業法20問は維持し、税その他→法令→権利の順で未接触単元を潰す。事例実戦${examProfileSummary()}は弱点診断に使い、RETIO公式未見は保全する。`
       };
     }
-    if (date <= "2026-08-31") {
+    if (date <= FIRST_PASS_DEADLINE) {
       return {
         id: "august",
         title: "一周後の得点補強",
         text: "非業法80素材の章別補強と既存実践で、科目別18・9・7・2・4の不足点を回収する。"
       };
     }
-    if (date <= "2026-09-30") {
+    if (date < EXAM_PLAN.repairStartDayKey) {
       return {
         id: "september",
         title: "本試験演習",
         text: "本試験の測定は未見の公式過去問で行い、別3試験回・別3日で得点を確認する。事例実戦と複合練習は弱点診断用で、合格の証拠には算入しない。"
       };
     }
-    if (date <= "2026-10-11") {
+    if (!inFinalWeek) {
       return {
         id: "october",
         title: "弱点補修",
@@ -5600,7 +5642,7 @@
     return {
       id: "final",
       title: "最終固定",
-      text: "40点の再現、受験票・会場・睡眠を固定し、10/18の13時にピークを合わせる。"
+      text: `40点の再現、受験票・会場・睡眠を固定し、${EXAM_DATE_LABEL}の本試験に備える。`
     };
   }
 
@@ -7175,14 +7217,18 @@
     });
   }
 
-  function latestStudyTimestamp() {
-    const values = [
+  function studyTimestamps() {
+    return [
       ...Object.values(state.questionStats || {}).map((item) => item?.lastAnsweredAt),
       ...Object.values(state.practicalDrill?.history || {}).map((item) => item?.lastAnsweredAt),
       ...(state.mockHistory || []).map((item) => item?.completedAt),
       ...(state.officialExamHistory || []).map((item) => item?.completedAt)
-    ].filter((value) => Number.isFinite(Date.parse(value)));
-    return values.sort((left, right) => Date.parse(right) - Date.parse(left))[0] || "";
+    ];
+  }
+
+  function latestStudyTimestamp() {
+    return studyTimestamps().filter((value) => Number.isFinite(Date.parse(value)))
+      .sort((left, right) => Date.parse(right) - Date.parse(left))[0] || "";
   }
 
   function nextPassThemeChapter(themeKey) {
@@ -7481,8 +7527,8 @@
     }
 
     elements.todayCommandKicker.textContent = snapshot.finalStretch?.active
-      ? `本試験まで${snapshot.daysToExam}日・${snapshot.finalStretch.label}`
-      : `D-${snapshot.daysToExam}・8/31まで高速一周`;
+      ? `本試験（暫定）まで${snapshot.daysToExam}日・${snapshot.finalStretch.label}`
+      : `D-${snapshot.daysToExam}（暫定）・${FIRST_PASS_DEADLINE_LABEL}まで高速一周`;
     elements.todayCommandTitle.textContent = active
       ? active.label
       : !businessDone && (!sundayDay || sundayMode === "short-review")
@@ -7714,10 +7760,10 @@
       elements.passTimeAllocation.textContent = examProfileTimeAllocation(state.examProfile);
     }
     if (snapshot.reason === "exam-window-closed") {
-      elements.passReadinessKicker.textContent = "2026年の合格準備";
-      elements.passReadinessTitle.textContent = "2026年の判定期間は終了";
+      elements.passReadinessKicker.textContent = `${EXAM_PLAN.year}年の合格準備`;
+      elements.passReadinessTitle.textContent = `${EXAM_PLAN.year}年の判定期間は終了`;
       elements.passReadinessPace.textContent = "科目別目標は参考";
-      elements.passReadinessNote.textContent = "2027年に向けた学習では、科目別の演習や本番形式で弱点を確認できます。";
+      elements.passReadinessNote.textContent = "科目別の演習や本番形式で引き続き弱点を確認できます。";
     }
     if (!snapshot.valid) return;
     const metrics = passSubjectMetrics();
@@ -7756,8 +7802,8 @@
     const latestAt = latestStudyTimestamp();
     const staleDays = latestAt ? daysBetween(localDateKey(latestAt), todayKey()) : -1;
     elements.passReadinessKicker.textContent = snapshot.finalStretch?.active
-      ? `10/18 本試験まで${snapshot.daysToExam}日・${snapshot.finalStretch.label}`
-      : `8/31 一周締切まで${passDays > 0 ? `${passDays}日` : "期限超過"}`;
+      ? `${EXAM_DATE_LABEL} 本試験まで${snapshot.daysToExam}日・${snapshot.finalStretch.label}`
+      : `${FIRST_PASS_DEADLINE_LABEL} 一周締切${passDays > 0 ? `まで${passDays}日` : "超過"}`;
     elements.passReadinessPace.textContent = snapshot.finalStretch?.active
       ? `基礎の未接触${remainingUnits}単元・今日は1テーマ8〜12問から補修`
       : remainingUnits
@@ -7771,7 +7817,7 @@
     elements.passReadinessNote.textContent = snapshot.finalStretch?.active
       ? `${snapshot.finalStretch.note} 基礎一周の完了を待たず公式未見を測定します。内部演習の点数は本試験の得点証拠に混ぜません。`
       : textbookPlan.status === "infeasible"
-      ? `現在の残数では最低${textbookPlan.requiredMinutesPerDay}分/日が必要です。90分枠のまま「8/31完了」とは表示せず、未接触単元を最優先にします。`
+      ? `現在の残数では最低${textbookPlan.requiredMinutesPerDay}分/日が必要です。90分枠のまま「${FIRST_PASS_DEADLINE_LABEL}完了」とは表示せず、未接触単元を最優先にします。`
       : staleDays > 1
       ? `最終学習から${staleDays}日空いています。今日は未接触を減らしつつ、業法20問で再起動します。`
       : `演習目標は${snapshot.targets.total}/${snapshot.targets.questions}。内部演習は弱点診断用です。未測定は弱点と決めつけず、公式初見の結果と現行法確認を分けて扱います。`;
@@ -7898,6 +7944,7 @@
     elements.passPhaseText.textContent = examDays < 0
       ? "事例実戦で弱点を見つけ、公式過去問で時間配分と得点を測ります。"
       : phase.text;
+    elements.examTargetDate.textContent = `${EXAM_PLAN.year}年本試験 ${EXAM_DATE_LABEL}`;
     elements.examCountdown.textContent = examDays > 0
       ? `D-${examDays}`
       : examDays === 0
@@ -7912,7 +7959,7 @@
       ? `高速一周の接触完了。${examProfileQuestionCount()}問測定と不足点補強へ進めます。`
       : examDays < 0
       ? `一周まで残り${foundation.totalUnits - completedTextbookUnits}単元。`
-      : `8/31まで残り${foundation.totalUnits - completedTextbookUnits}単元。令和実戦${examProfileSummary()}は現在地診断として利用できます。`;
+      : `${FIRST_PASS_DEADLINE_LABEL}まで残り${foundation.totalUnits - completedTextbookUnits}単元。令和実戦${examProfileSummary()}は現在地診断として利用できます。`;
     elements.textbookCoverageStatus.textContent =
       `接触 ${foundation.contactedQuestions} / ${foundation.totalQuestions}`;
     elements.textbookRetentionStatus.textContent =
@@ -11114,7 +11161,9 @@
           ? Math.max(0, Number(actionState.due) || 0)
           : Math.max(0, Number(pace?.existingLoad?.knownActionable) || 0);
         elements.businessMasteryPace.textContent =
-          `日程警告: 定着起点の期限${pace?.latestFirstExposureKey || "2026-08-23"}を超過しています。` +
+          (pace?.latestFirstExposureKey
+            ? `日程警告: 定着起点の期限${pace.latestFirstExposureKey}を超過しています。`
+            : "日程警告: 定着起点の期限を算出できません。") +
           `今日の定着起点${todayPending}問＋期限復習${todayDue}問を実行し、` +
           `残りの起点未確立${pace?.firstStepPending ?? businessFirstStepPending()}問を再計画します。`;
       } else if ((pace.firstStepPending || 0) > 0) {
@@ -15904,11 +15953,11 @@
     elements.codexBriefButton?.addEventListener("click", requestCodexBrief);
     elements.armoryButton?.addEventListener("click", forgeNextArmoryRank);
     elements.storageNoticeOpenBackup?.addEventListener("click", () => {
-      elements.storageNotice.hidden = true;
+      dismissStorageNotice();
       focusStudyNavigationTarget(elements.publicModeNote, { focusSelector: "#saveExportButton" });
     });
     elements.storageNoticeDismiss?.addEventListener("click", () => {
-      elements.storageNotice.hidden = true;
+      dismissStorageNotice();
       elements.publicModeNote?.querySelector("summary")?.focus({ preventScroll: true });
     });
     elements.saveExportButton?.addEventListener("click", exportSaveBackup);
