@@ -13,9 +13,9 @@ releaseIntegrityTools.assertVersionMatchesDigest(releaseIntegrity.version, relea
 // The 40-question reform bank, save-safe integration and dispersed selection
 // add 115,278 raw / 22,478 level-9 gzip bytes over main ad6fba9
 // (2,700,342 / 704,810). The reading revision stays inside the staged ceilings.
-const MAX_PUBLIC_JS_BYTES = 2863000;
-// The spaced-review scheduler and its normal question entry points add about 3 KiB gzip.
-const MAX_PUBLIC_JS_GZIP_BYTES = 734000;
+// Five cited rule cards, 15 transfer questions and their answer flow add about 44 KB raw / 15 KB gzip.
+const MAX_PUBLIC_JS_BYTES = 2908000;
+const MAX_PUBLIC_JS_GZIP_BYTES = 749000;
 const RELEASE_CONTRACT_PATHS = [
   "index.html",
   "pwa-runtime.js",
@@ -137,8 +137,9 @@ for (const script of runtimeScripts) {
   assert.ok(fs.existsSync(absolutePath), `${relativePath}: referenced runtime file is missing`);
   const stat = fs.statSync(absolutePath);
   assert.ok(stat.isFile(), `${relativePath}: referenced runtime asset must be a file`);
-  totalPublicJsBytes += stat.size;
-  totalPublicJsGzipBytes += zlib.gzipSync(fs.readFileSync(absolutePath), { level: 9 }).length;
+  const source = fs.readFileSync(absolutePath, "utf8").replace(/\r\n/g, "\n");
+  totalPublicJsBytes += Buffer.byteLength(source);
+  totalPublicJsGzipBytes += zlib.gzipSync(source, { level: 9 }).length;
 }
 
 assert.ok(

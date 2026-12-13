@@ -9607,3 +9607,103 @@ body.has-answer-dock .pwa-update-notice { bottom: calc(158px + env(safe-area-ins
 .vocabulary-grade button { min-height: 48px; min-width: 0; }
 
 .vocabulary-card [hidden] { display: none; }
+
+.feedback .answer-grid[hidden] {
+  display: none;
+}
+
+.rule-feedback,
+.rule-transfer-practice {
+  display: grid;
+  min-width: 0;
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+
+.rule-feedback :is(p, h4, dl, dd, ul, ol) {
+  margin: 0;
+}
+
+.rule-feedback :is(ol, ul) {
+  padding-inline-start: 1.4rem;
+}
+
+.rule-feedback li + li,
+.rule-how > p {
+  margin-top: .35rem;
+}
+
+.rule-answer,
+.rule-what,
+.rule-transfer-verdict,
+.rule-card-view dt {
+  font-weight: 700;
+}
+
+.rule-conclusion > strong,
+.rule-chosen-trap > strong {
+  display: block;
+}
+
+.rule-chosen-trap {
+  padding-inline-start: .65rem;
+  border-inline-start: 3px solid currentColor;
+}
+
+.rule-feedback details {
+  min-width: 0;
+  border-block-start: 1px solid var(--line, #72958b);
+}
+
+.rule-feedback summary {
+  min-height: 44px;
+  padding-block: .65rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.rule-card-view dl > div {
+  padding: .4rem 0;
+  border-block-end: 1px solid var(--line, #72958b);
+}
+
+.rule-transfer-practice {
+  padding: .65rem;
+  border: 1px solid var(--line, #72958b);
+  border-radius: .6rem;
+}
+
+.rule-transfer-practice :is(h4, .rule-transfer-verdict) {
+  scroll-margin-block: 4.5rem;
+}
+
+.rule-transfer-choices {
+  display: grid;
+  gap: .35rem;
+}
+
+.rule-transfer-practice button {
+  min-width: 0;
+  min-height: 44px;
+  padding: .5rem .65rem;
+  border-radius: .5rem;
+  border: 1px solid var(--line, #72958b);
+  background: var(--panel, #f3f7f5);
+  color: var(--text, #21332f);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.rule-transfer-practice .rule-transfer-start {
+  background: #235947;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+}
+
+.rule-transfer-stats,
+.rule-year-note {
+  font-size: .85rem;
+}

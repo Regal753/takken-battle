@@ -180,19 +180,21 @@ async function runDirectExplanationLoop(browser, baseUrl) {
   await page.setViewportSize({ width: 390, height: 844 });
   const third = await currentQuestion(page);
   await page.locator(`.choice-button[data-index="${third.answer}"]`).click();
-  await page.locator(".reasoning-path").waitFor({ state: "visible" });
+  await page.locator(".rule-how > summary").waitFor({ state: "visible" });
   const b031 = await page.evaluate(() => ({
-    explain: document.querySelector(".reasoning-steps li:nth-child(2) p")?.textContent || "",
-    application: document.querySelector(".reasoning-steps li:nth-child(3) p")?.textContent || "",
-    boundary: document.querySelector("#trapText")?.textContent || "",
-    source: document.querySelector("#bookRef")?.textContent || "",
+    explain: document.querySelector(".rule-conclusion")?.textContent || "",
+    application: document.querySelector(".rule-answer")?.textContent || "",
+    boundary: document.querySelector(".rule-card-view")?.textContent || "",
+    source: document.querySelector(".rule-sources")?.textContent || "",
+    howOpen: document.querySelector(".rule-how").open,
     overflow: Math.max(0, document.documentElement.scrollWidth - innerWidth)
   }));
   assert.match(b031.explain, /宅建業法40条/);
   assert.match(b031.explain, /通知.*2年以上/);
-  assert.match(b031.application, /正解肢/);
-  assert.match(b031.boundary, /責任が一律に消える期限ではない/);
+  assert.match(b031.application, /正解.*2年以上/);
+  assert.match(b031.boundary, /知った時から1年.*引渡しの日から2年以上/);
   assert.match(b031.source, /宅地建物取引業法/);
+  assert.equal(b031.howOpen, false);
   assert.equal(b031.overflow, 0);
 
   await page.locator("#dockUnsureButton").click();

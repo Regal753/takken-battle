@@ -305,7 +305,8 @@ async function main() {
         return {
           id: item.id,
           sectionId: item.sectionId,
-          answer: item.answer
+          answer: item.answer,
+          ruleId: item.ruleIds?.[0] || ""
         };
       });
       visitedIds.push(question.id);
@@ -313,13 +314,16 @@ async function main() {
       await page.locator(`.choice-button[data-index="${question.answer}"]`).click();
       await page.locator("#feedbackBox").waitFor({ state: "visible" });
       const directExplanation = await page.evaluate(() => ({
-        title: document.querySelector(".reasoning-path-head strong")?.textContent?.trim() || "",
+        title: document.querySelector(".rule-how > summary, .reasoning-path-head strong")?.textContent?.trim() || "",
+        ruleId: document.querySelector(".rule-feedback")?.dataset.ruleId || "",
+        ruleHowOpen: document.querySelector(".rule-how")?.open ?? false,
         receipt: document.querySelector(".answer-save-receipt")?.textContent?.trim() || "",
         understandingInputs: document.querySelectorAll("[data-understanding-kind], .teachback-input").length,
         next: document.querySelector("#dockNextLabel")?.textContent?.trim() || ""
       }));
       if (
         directExplanation.title !== "こう解く" ||
+        directExplanation.ruleId !== question.ruleId || directExplanation.ruleHowOpen ||
         !directExplanation.receipt.includes("自動保存済み") ||
         directExplanation.understandingInputs !== 0 ||
         directExplanation.next === "判断軸を選ぶ"
@@ -329,9 +333,10 @@ async function main() {
       if (index === 0) {
         await capture(page, "direct-explanation-desktop.png");
       }
-      const sourceLink = await page.locator("#bookRef a.official-source-link").evaluate((link) => ({
+      const sourceSelector = question.ruleId ? ".rule-feedback > .rule-sources a.official-source-link" : "#bookRef a.official-source-link";
+      const sourceLink = await page.locator(sourceSelector).first().evaluate((link) => ({
         host: new URL(link.href).hostname,
-        text: link.textContent || "",
+        text: link.closest("details")?.querySelector("summary")?.textContent || link.textContent || "",
         target: link.target,
         rel: link.rel
       }));

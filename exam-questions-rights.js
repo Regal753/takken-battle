@@ -300,6 +300,12 @@
 
   add({
     id: "r011",
+    ruleIds: ["nonconformity"],
+    application: "買主は要件に応じて追完・代金減額・損害賠償・解除を選べる。品質の不適合は、原則として買主が知った時から1年以内に通知する。",
+    ruleReversalIndex: 1,
+    ruleChoiceNotes: {
+      2: "??????????????????????????????566?????????????????"
+    },
     sectionId: "rights",
     tag: "契約不適合責任",
     sourceKey: "civil",
@@ -397,6 +403,8 @@
 
   add({
     id: "r015",
+    ruleIds: ["co-ownership"],
+    application: "誤りは保存行為に全員の同意を求める記述。共有物を現状のまま保つ保存行為は、各共有者が単独でできる。",
     sectionId: "rights",
     tag: "共有",
     sourceKey: "civil",
@@ -1088,6 +1096,11 @@
 
   add({
     id: "r115",
+    ruleIds: ["co-ownership"],
+    application: "通常の管理事項は、賛成する共有者の持分価格を合計し、全体の半分を超えるかで決める。",
+    ruleChoiceNotes: {
+      1: "?????????????????????????????????????"
+    },
     sectionId: "rights",
     tag: "共有物の管理",
     sourceKey: "civil",
