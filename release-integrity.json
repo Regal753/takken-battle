@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "20261213-spaced-review-af0a482e684a",
-  "digest": "sha256:af0a482e684a8df53855baec57daf95928345050742913f5b28cfc589a5f4f93",
-  "assetCount": 74,
+  "version": "20261213-whathow-0cca6f7c7300",
+  "digest": "sha256:0cca6f7c7300762e7901ba52f8ac1f081621a5059a511dc5da95900e020c1974",
+  "assetCount": 76,
   "assets": [
     {
       "path": "app.js",
-      "sha256": "547c23ea8004f3efb00438b71d393b5740c445bb8f62e1bdba1038e85324a211"
+      "sha256": "b40658dbec8bf9b56e0be340d11142a56510527c93f1d9c48d7890fd88ea39c7"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -146,23 +146,23 @@
     },
     {
       "path": "exam-question-core.js",
-      "sha256": "da6ae9e73d02995b9058f4b63cefee8407f3ec6765c79ca8b99cb09ad65d05e6"
+      "sha256": "c8c656c578646030286d817237586c90491543fb40dc56db8f1d2534b869c1eb"
     },
     {
       "path": "exam-questions-business.js",
-      "sha256": "b74ae2debe5a1bcca65281bab9d3f34d918bffca54dc7509c5fce63df3e9a715"
+      "sha256": "a6077f7f407f2888223f3937f2c9cb4bcba159fad15a02d231830c37b4f45269"
     },
     {
       "path": "exam-questions-restrictions.js",
-      "sha256": "8dab404420a0ea8832ce2c4af828ce253f1372b34ec8b4a7f51bcde949515e9a"
+      "sha256": "eb993973e07f32818b3b0976ebed84ecb789c12ed61c6b5560e2f96709f37b57"
     },
     {
       "path": "exam-questions-rights.js",
-      "sha256": "2e12525af30761a14e8f987d0597d5c06ba334497bdebe616d4d8242c078d544"
+      "sha256": "fe1a1069f5dea225462d333067db898b3a0caba03a52f7e0670e403f99658311"
     },
     {
       "path": "exam-questions-tax-other.js",
-      "sha256": "4457bebfafa743073c22c5f2002a369bf04a40ff708772f78033729f4718760b"
+      "sha256": "877e52a17df377be040820093264f0ab2fd80b7c747192af164dc5d071982e7f"
     },
     {
       "path": "guarantee-association-drill.js",
@@ -170,7 +170,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "9949e5c03d004d54a3f7174e724c5b906474b1ccc040d86ec2f02c6351e3789f"
+      "sha256": "6c48b058c86e4e0b56ef37670888f1f78cb200351c2d3722ad569dd1bf4b0a7b"
     },
     {
       "path": "manifest.webmanifest",
@@ -257,6 +257,14 @@
       "sha256": "d0ed2776fb4aada4233429cbe647ca2f4b4ed58ab2717cfc395bd306af1ceeff"
     },
     {
+      "path": "rule-cards.js",
+      "sha256": "f06dd13aea0a78e0363198b03191fa9fed4778547ec825a8604d367be39c0093"
+    },
+    {
+      "path": "rule-transfer-questions.js",
+      "sha256": "236e3e80e564caf84f9c56bcb61f5749acb5f71219bc3b1587a47b8c54d9d561"
+    },
+    {
       "path": "save-store.js",
       "sha256": "aaa1bf133f898fcd5e498060aafaa6d9ff0f6fca744eb62fb752547fdb9f692c"
     },
@@ -266,7 +274,7 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "b1d1a8753909971516bdb0eb64ad980e5b7e380ec3a9712a5447e70cdf7311d8"
+      "sha256": "466d070e2b85f3c8c37877ce2407e30f2ac54302d103cabd3c7f041c787a30e0"
     },
     {
       "path": "spaced-review.js",
@@ -274,11 +282,11 @@
     },
     {
       "path": "state-sync.js",
-      "sha256": "54b585ab30e51da99b9fef6795e782b3e16bc77349b35db6d2d7f7f8fcbf8233"
+      "sha256": "45fae6dd7fd5aac90b6e290844efdb3e8d61d3c0c27c2cbc570144e2e72ecf4c"
     },
     {
       "path": "styles.css",
-      "sha256": "a66938b40aa755f427c7c24aab26f57ba5894f1429e9fc9a9c5cd07407b37514"
+      "sha256": "d8f23eef8b290af9a48703d4a0bc8c2fd3f0192941de80eb763a2a9708335381"
     },
     {
       "path": "subject-sprint-bank.js",

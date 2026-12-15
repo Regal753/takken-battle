@@ -30,6 +30,7 @@ jobs:
       - run: node Audit-TakkenQuestionQuality.js
       - run: node Audit-TakkenExplanationMastery.js
       - run: node Audit-TakkenUnderstandingDepth.js
+      - run: node Audit-TakkenRuleCards.js
       - run: node Audit-Takken2026Coverage.js
       - run: node Audit-TakkenPracticalVariations.js
       - run: node Audit-TakkenQuestionBank.js
@@ -97,10 +98,10 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5
       - name: Verify deployed page
-        run: node scripts/verify-deployed-page.mjs "${{ steps.deployment.outputs.page_url }}" "20261213-spaced-review-af0a482e684a"
+        run: node scripts/verify-deployed-page.mjs "${{ steps.deployment.outputs.page_url }}" "20261213-whathow-0cca6f7c7300"
       - name: Verify deployed browser boot
         env:
           TAKKEN_CHROME_PATH: /usr/bin/google-chrome
         run: |
           google-chrome --version
-          node scripts/verify-deployed-browser.cjs "${{ steps.deployment.outputs.page_url }}" "20261213-spaced-review-af0a482e684a"
+          node scripts/verify-deployed-browser.cjs "${{ steps.deployment.outputs.page_url }}" "20261213-whathow-0cca6f7c7300"

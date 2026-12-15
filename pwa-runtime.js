@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261213-spaced-review-af0a482e684a";
+  const VERSION = "20261213-whathow-0cca6f7c7300";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;
   let reloadRequested = false;

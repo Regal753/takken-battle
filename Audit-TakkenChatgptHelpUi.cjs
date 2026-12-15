@@ -98,10 +98,12 @@ async function verifyHelp(page, hostSelector, choicesSelector, selected, width) 
       await goto(page, server.url, `normal-${width}`);
       assert.equal(await page.locator("#feedbackBox .chatgpt-help").count(), 0, "no answer disclosure before answering");
       await page.locator("#choices button").first().click();
+      await page.locator("#feedbackBox .rule-help > summary").click();
       const normalPrompt = await verifyHelp(page, "#feedbackBox", "#choices button", 0, width);
       await page.reload({ waitUntil: "networkidle" });
       assert.equal(await page.locator("#feedbackBox .chatgpt-help textarea").inputValue(), normalPrompt, "answered question must recover the same help after reload");
       if (width === 320) {
+        await page.locator("#feedbackBox .rule-help > summary").click();
         await page.evaluate(() => {
           Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new Error("denied"); } } });
           document.execCommand = () => false;

@@ -1019,6 +1019,8 @@
     })));
   const CURRICULUM_CHAPTERS = [...TEXTBOOK_CHAPTERS, ...FALLBACK_CURRICULUM_CHAPTERS];
   const STUDY_ORDER = [...CURRICULUM_ORDER, ...SUPPLEMENTAL_ORDER];
+  const RULE_CARDS = window.TAKKEN_RULE_CARDS || {};
+  const RULE_TRANSFERS = window.TAKKEN_RULE_TRANSFERS || [];
   const ORDER = [...STUDY_ORDER, ...LEGACY_ORDER];
   const CHAPTERS = [...CURRICULUM_CHAPTERS, ...LEGACY_CHAPTERS];
   let selectedTextbookChapterId = "";
@@ -1603,6 +1605,7 @@
     adaptive: false,
     studyScope: DEFAULT_STUDY_SCOPE,
     questionStats: {},
+    ruleTransferFirstAnswers: {},
     centralMarked: {},
     centralProgress: {},
     marked: {},
@@ -3216,6 +3219,11 @@
       ? input.studyScope
       : DEFAULT_STUDY_SCOPE;
     next.questionStats = next.questionStats || {};
+    // A missing or changed optional bank must not erase previously saved attempts.
+    next.ruleTransferFirstAnswers = Object.fromEntries(Object.entries(input?.ruleTransferFirstAnswers || {})
+      .filter(([id, record]) => /^wh-[a-z]+-\d{2,}$/.test(id) && Number.isInteger(record?.selected) &&
+        record.selected >= 0 && record.selected < 4 && Number.isFinite(Date.parse(record.firstAnsweredAt)))
+      .map(([id, { selected, firstAnsweredAt }]) => [id, { selected, firstAnsweredAt }]));
     next.centralMarked = next.centralMarked || {};
     next.centralProgress = next.centralProgress || {};
     next.questionChoiceOrders = next.questionChoiceOrders || {};
@@ -12718,7 +12726,7 @@
     const facts = lines.map((line, index) => {
       const marker = String(line).match(/[○×]/)?.[0];
       if (!marker) return null;
-      const reason = String(line)
+      const reason = question.ruleChoiceReasons?.[index] || String(line)
         .replace(/^\s*(?:[ア-ン]|[0-9０-９]+)\s*[○×]\s*/, "")
         .trim();
       return {
@@ -13089,6 +13097,7 @@
   function renderFeedback(question) {
     elements.feedbackBox.querySelectorAll(".reasoning-transfer").forEach(node => node.remove());
     const answered = state.answered;
+    elements.feedbackBox.querySelector(".rule-feedback")?.remove();
     elements.feedbackBox.querySelector(".chatgpt-help")?.remove();
     removeAdaptiveFeedback();
     removeConfidenceCheck();
@@ -13123,6 +13132,16 @@
       ? "解答・進捗をこの端末へ自動保存済み"
       : "解答・進捗はこの端末へ自動保存されます";
     elements.feedbackTitle.insertAdjacentElement("afterend", receipt);
+    const ruleCard = RULE_CARDS[question.ruleIds?.[0]];
+    if (ruleCard && !answered.mock) {
+      answerGrid.hidden = true;
+      elements.explainText.hidden = true;
+      elements.feedbackBox.querySelectorAll(".verdict-board, .memory-rule, .mistake-recall, .mistake-capture")
+        .forEach((node) => node.remove());
+      renderRuleFeedback(question, ruleCard);
+      elements.nextButton.textContent = nextActionLabel();
+      return;
+    }
     elements.correctAnswer.textContent = `${question.answer + 1}. ${question.choices[question.answer]}`;
     elements.trapText.textContent = question.trap || "正解肢だけでなく、他の肢を切れる理由まで確認する。";
     renderBookReference(question);
@@ -13138,7 +13157,7 @@
     elements.nextButton.textContent = nextActionLabel();
   }
 
-  function renderChoiceExplanations(question) {
+  function renderChoiceExplanations(question, destination) {
     elements.feedbackBox.querySelectorAll(".cut-list, .verdict-board").forEach((node) => node.remove());
     const facts = choiceCutFacts(question);
     if (!facts.length) {
@@ -13186,8 +13205,184 @@
     });
 
     wrapper.append(head, grid);
-    const answerGrid = elements.feedbackBox.querySelector(".answer-grid");
-    elements.feedbackBox.insertBefore(wrapper, answerGrid || elements.explainText);
+    if (destination) destination.append(wrapper);
+    else elements.feedbackBox.insertBefore(wrapper, elements.feedbackBox.querySelector(".answer-grid") || elements.explainText);
+  }
+
+  function ruleDetails(label, className, open = false) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = label;
+    details.className = className;
+    details.open = open;
+    details.append(summary);
+    return details;
+  }
+
+  function ruleText(tag, text, className = "") {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function ruleSources(sources, legalBaseline, verifiedAt) {
+    const details = ruleDetails("公式根拠・確認日", "rule-sources");
+    const list = document.createElement("ul");
+    for (const source of sources) {
+      const link = ruleText("a", `${source.label}｜${source.locator}`, "official-source-link");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      const item = document.createElement("li");
+      item.append(link);
+      list.append(item);
+    }
+    details.append(ruleText("p", `法令基準日 ${legalBaseline}／確認日 ${verifiedAt}`), list);
+    return details;
+  }
+
+  function renderRuleFeedback(question, card) {
+    const panel = document.createElement("section");
+    panel.className = "rule-feedback";
+    panel.dataset.ruleId = card.id;
+    const answered = state.answered;
+    const conclusion = ruleText("p", question.application, "rule-conclusion");
+    conclusion.prepend(ruleText("strong", "結論と理由"));
+    panel.append(
+      ruleText("p", `正解 ${question.answer + 1}. ${question.choices[question.answer]}`, "rule-answer"),
+      conclusion,
+      ruleText("p", `What｜${card.what.text}`, "rule-what")
+    );
+    if (!answered.correct) {
+      const chosen = choiceCutFacts(question).find((item) => item.index === answered.selected);
+      if (chosen) {
+        const trap = ruleText("p", `${choiceSourceLabel(question, chosen.index)}. ${chosen.reason}`, "rule-chosen-trap");
+        trap.prepend(ruleText("strong", "選んだ肢の落とし穴"));
+        panel.append(trap);
+      }
+    }
+
+    const how = ruleDetails("こう解く", "rule-how", !answered.correct);
+    const steps = document.createElement("ol");
+    steps.append(...card.decisionSteps.map((step) => ruleText("li", step.text)));
+    how.append(steps, ruleText("p", `条件が変わると？ ${card.reversalConditions[question.ruleReversalIndex].text}`));
+    panel.append(how);
+    const practice = document.createElement("section");
+    practice.className = "rule-transfer-practice";
+    practice.setAttribute("aria-label", "条件を変えた類題");
+    renderRuleTransferPractice(practice, card);
+    panel.append(practice);
+
+    const cardView = ruleDetails("覚えるルール・比較表", "rule-card-view");
+    const rows = document.createElement("dl");
+    for (const [label, facts] of [
+      ["要件", card.requirements], ["効果", card.effects], ["数字", card.numbers],
+      ["例外", card.exceptions], ["よくある落とし穴", card.trapPatterns]
+    ]) {
+      const row = document.createElement("div");
+      row.append(ruleText("dt", label), ...facts.map((fact) => ruleText("dd", fact.text)));
+      rows.append(row);
+    }
+    cardView.append(ruleText("h4", card.title), rows, ruleText("p", card.examYearNote, "rule-year-note"));
+    const choices = ruleDetails("全選択肢の解説", "rule-all-choices");
+    renderChoiceExplanations(question, choices);
+    panel.append(cardView, choices, ruleSources(Object.values(card.sources), card.legalBaseline, card.verifiedAt));
+    if (card.id === "stamp-tax") panel.append(ruleText("p", "印紙税の軽減措置は2027年度に要確認", "rule-year-note"));
+    const help = ruleDetails("ChatGPTに相談", "rule-help");
+    renderChatgptHelp(help, question, answered);
+    if (help.querySelector(".chatgpt-help")) panel.append(help);
+    elements.feedbackBox.insertBefore(panel, elements.nextButton);
+    if (!answered.correct) {
+      renderPriorMistakeRecall(question);
+      renderMistakeCapture(question);
+      const notes = ruleDetails("ミスを記録", "rule-mistake-notes");
+      notes.append(...elements.feedbackBox.querySelectorAll(".mistake-recall, .mistake-capture"));
+      panel.append(notes);
+    }
+  }
+
+  function renderRuleTransferPractice(host, card, focus = "") {
+    const questions = RULE_TRANSFERS.filter((question) => question.ruleId === card.id);
+    if (!questions.length) {
+      host.replaceChildren(ruleText("p", "類題を読み込めませんでした。再読み込みで再試行できます。"));
+      return;
+    }
+    const firstAnswers = state.ruleTransferFirstAnswers;
+    const active = questions.find((question) => question.id === state.answered.ruleTransferId);
+    const result = active && firstAnswers[active.id];
+    const next = questions.find((question) => !firstAnswers[question.id]);
+    host.replaceChildren();
+    if (active) {
+      host.dataset.questionId = active.id;
+      const heading = ruleText("h4", `${card.title}の類題`);
+      heading.tabIndex = -1;
+      host.append(heading, ruleText("p", active.text));
+      if (result) {
+        const correct = result.selected === active.answer;
+        const verdict = ruleText("p", `${correct ? "正解" : "不正解"}。正解は ${active.answer + 1}、選んだ肢は ${result.selected + 1}。`, "rule-transfer-verdict");
+        verdict.tabIndex = -1;
+        const details = ruleDetails("全選択肢の解説", "rule-transfer-reasons", true);
+        const list = document.createElement("ol");
+        active.choices.forEach((choice, index) => {
+          const item = document.createElement("li");
+          item.append(ruleText("strong", `${index === active.answer ? "○" : "×"} ${choice}`), ruleText("p", active.choiceExplanations[index]));
+          list.append(item);
+        });
+        details.append(list);
+        host.append(verdict, ruleText("p", `変えた条件｜${active.changedFact}`), details,
+          ruleSources(active.sources, active.legalBaseline, active.verifiedAt));
+      } else {
+        const choices = document.createElement("div");
+        choices.className = "rule-transfer-choices";
+        active.choices.forEach((choice, index) => {
+          const button = ruleText("button", `${index + 1}. ${choice}`);
+          button.type = "button";
+          button.addEventListener("click", () => commitRuleTransfer(host, card, active.id, index));
+          choices.append(button);
+        });
+        host.append(choices);
+      }
+    }
+
+    if (next && (!active || result)) {
+      const button = ruleText("button", "条件を変えてもう1問", "rule-transfer-start");
+      button.type = "button";
+      button.addEventListener("click", () => commitRuleTransfer(host, card, next.id));
+      host.append(button);
+    } else if (!next) {
+      host.append(ruleText("p", `この論点の類題 ${questions.length}問を解答済み`));
+    }
+    const repeats = card.questionIds.map((id) => state.questionStats[id]);
+    const total = (field) => repeats.reduce((sum, stats) => sum + (Number(stats?.[field]) || 0), 0);
+    const transferTotal = questions.filter((question) => firstAnswers[question.id]).length;
+    const transferCorrect = questions.filter((question) => firstAnswers[question.id]?.selected === question.answer).length;
+    const rate = (correct, attempts) => attempts ? `${Math.round(100 * correct / attempts)}%（${correct}/${attempts}）` : "—（0問）";
+    const stats = ruleText("p", `同一問題正答率 ${rate(total("ruleRepeatCorrect"), total("ruleRepeatAttempts"))} ／ 初見類題正答率 ${rate(transferCorrect, transferTotal)}`, "rule-transfer-stats");
+    stats.setAttribute("aria-live", "polite");
+    host.append(stats);
+    if (focus) host.querySelector(focus)?.focus();
+  }
+
+  function commitRuleTransfer(host, card, id, selected) {
+    const previousState = cloneStateForSync(state);
+    const answering = selected !== undefined;
+    if (!state.answered || state.answered.mock) return;
+    if (answering) {
+      if (state.answered.ruleTransferId !== id || state.ruleTransferFirstAnswers[id]) return;
+      state.ruleTransferFirstAnswers[id] = { selected, firstAnsweredAt: new Date().toISOString() };
+    } else {
+      state.answered.ruleTransferId = id;
+    }
+    if (!saveState()) {
+      state = previousState;
+      host.querySelector(".rule-transfer-error")?.remove();
+      const error = ruleText("p", "保存できませんでした。もう一度お試しください。", "rule-transfer-error");
+      error.setAttribute("role", "alert");
+      host.append(error);
+      return;
+    }
+    renderRuleTransferPractice(host, card, answering ? ".rule-transfer-verdict" : "h4");
   }
 
   function removeReasoningPath() {
@@ -14818,6 +15013,10 @@
       lastCutCheckAt: cutCheck ? state.answered.at : previous.lastCutCheckAt,
       lastCutCheckAllCorrect: cutCheck ? cutCheck.allCorrect : previous.lastCutCheckAllCorrect
     };
+    if (RULE_CARDS[question.ruleIds?.[0]] && previous.attempts > 0) {
+      nextStats.ruleRepeatAttempts = (previous.ruleRepeatAttempts || 0) + 1;
+      nextStats.ruleRepeatCorrect = (previous.ruleRepeatCorrect || 0) + (isCorrect ? 1 : 0);
+    }
     if (reviewEnabled) {
       nextStats.spacedReview = SPACED_REVIEW.recordOutcome(previousReview, {
         id: question.id, day, examDay: EXAM_DATE, at: answeredAt,
@@ -16188,6 +16387,7 @@
     window.addEventListener("keydown", (event) => {
       if (saveStoreSession.writeBlocked) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof Element && event.target.closest(".rule-feedback")) return;
       if (
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLSelectElement ||

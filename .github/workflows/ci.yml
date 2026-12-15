@@ -24,6 +24,7 @@ jobs:
       - run: node Audit-TakkenQuestionQuality.js
       - run: node Audit-TakkenExplanationMastery.js
       - run: node Audit-TakkenUnderstandingDepth.js
+      - run: node Audit-TakkenRuleCards.js
       - run: node Audit-Takken2026Coverage.js
       - run: node Audit-TakkenPracticalVariations.js
       - run: node Audit-TakkenQuestionBank.js
@@ -104,7 +105,7 @@ jobs:
           git fetch --no-tags --depth=1 origin ad6fba980ba2f269f9fd110771cade97a3642a67
           git cat-file -e ad6fba980ba2f269f9fd110771cade97a3642a67:app.js
       - name: Fetch the schema20 JSON export baseline
-        if: matrix.shard == 'a'
+        if: matrix.shard == 'a' || matrix.shard == 'b'
         shell: bash
         run: |
           git fetch --no-tags --depth=1 origin 59d9b9a9c6f65db13d55f436bf7b49a0063f7be8
