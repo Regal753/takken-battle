@@ -3,7 +3,23 @@
 const assert = require("node:assert/strict");
 const { mergeStates } = require("./state-sync.js");
 global.window = {};
-for (const file of ["exam-blueprint", "exam-question-core", "exam-questions-rights", "exam-questions-restrictions",
+require("./exam-blueprint.js");
+require("./exam-question-core.js");
+
+// Check authored notes before the question builder reorders or drops them.
+const { add } = window.TAKKEN_EXAM_Q;
+window.TAKKEN_EXAM_Q.add = (question) => {
+  for (const [index, note] of Object.entries(question.ruleChoiceNotes ?? {})) {
+    const label = `${question.id}.ruleChoiceNotes[${index}]`;
+    nonempty(note, label);
+    checkTextEncoding(note, label);
+    assert.match(note, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+      `${label}: Japanese text required`);
+  }
+  return add(question);
+};
+
+for (const file of ["exam-questions-rights", "exam-questions-restrictions",
   "exam-questions-tax-other", "exam-questions-business", "rule-cards", "rule-transfer-questions"]) require(`./${file}.js`);
 
 const { TAKKEN_EXAM_BLUEPRINT: blueprint, TAKKEN_EXAM_QUESTIONS: normal,
@@ -26,6 +42,14 @@ function nonempty(text, label) {
   assert.ok(typeof text === "string" && text.trim(), `${label}: text required`);
 }
 
+function checkTextEncoding(value, label) {
+  if (typeof value === "string") {
+    assert.doesNotMatch(value, /\?{3,}|\uFFFD/u, `${label}: corrupted text`);
+  } else if (value && typeof value === "object") {
+    for (const [key, child] of Object.entries(value)) checkTextEncoding(child, `${label}.${key}`);
+  }
+}
+
 function cite(source, label) {
   nonempty(source?.label, label);
   nonempty(source?.locator, label);
@@ -43,6 +67,7 @@ function uniqueId(id) {
 assert.deepEqual(Object.keys(cards), Object.keys(expected));
 assert.equal(Object.keys(normal).length, 124);
 for (const card of Object.values(cards)) {
+  checkTextEncoding(card, `rule card ${card.id}`);
   uniqueId(card.id);
   assert.deepEqual(card.questionIds, expected[card.id]);
   nonempty(card.title, card.id);
@@ -84,6 +109,7 @@ for (const card of Object.values(cards)) {
 assert.match(cards["stamp-tax"].examYearNote, /令和9年3月31日.*2027年度.*要確認/);
 const prompts = new Set(Object.values(normal).map((question) => question.text));
 for (const question of transfers) {
+  checkTextEncoding(question, `transfer ${question.id}`);
   uniqueId(question.id);
   assert.match(question.id, /^wh-[a-z]+-\d{2,}$/, "transfer id must match the v20 save format");
   const card = cards[question.ruleId];
