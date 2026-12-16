@@ -15,7 +15,8 @@ const newVersion = `${prefix}-${integrity.digestPrefix(before.digest)}`;
 let replacements = 0;
 let contracts = 0;
 
-for (const relativePath of integrity.VERSION_CONTRACT_FILES) {
+const topicPages = before.assets.map(({ path }) => path).filter((path) => path.startsWith("rules/") && path.endsWith(".html"));
+for (const relativePath of [...integrity.VERSION_CONTRACT_FILES, ...topicPages]) {
   const absolutePath = resolve(integrity.ROOT, ...relativePath.split("/"));
   if (!existsSync(absolutePath)) continue;
   const source = readFileSync(absolutePath, "utf8");

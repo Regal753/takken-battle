@@ -1,9 +1,9 @@
 "use strict";
 
-const VERSION = "20261213-whathow-0cca6f7c7300";
+const VERSION = "20261217-rule-pages-6711b40046c4";
 const CACHE_NAME = `takken-battle-${VERSION}`;
 const IMMUTABLE = [
-  "styles.css", "reiwa-exam.css", "exam-blueprint.js", "exam-question-core.js", "exam-questions-rights.js",
+  "styles.css", "reiwa-exam.css", "rules/rules.css", "exam-blueprint.js", "exam-question-core.js", "exam-questions-rights.js",
   "exam-questions-restrictions.js", "exam-questions-tax-other.js", "exam-questions-business.js", "current-law-source-ledger.js", "reiwa-exam-bank.js", "reiwa-question-view.js",
   "case-exam-rights.js", "case-exam-restrictions.js", "case-exam-tax-other.js", "case-exam-business.js", "case-exam-bank.js",
   "restrictions-supplement-bank.js", "restrictions-cases-city-land.js", "restrictions-cases-building-readjustment.js", "restrictions-cases-agriculture-fill.js", "restrictions-authored-bank.js", "tax-cases-v59.js", "tax-authored-bank.js", "subject-sprint-bank.js", "business-fullscore-supplement.js", "business-fullscore-bank.js",
@@ -24,9 +24,16 @@ const IMMUTABLE = [
 ].map((path) => new URL(`${path}?v=${VERSION}`, self.registration.scope).toString());
 const IMMUTABLE_BY_PATH = new Map(IMMUTABLE.map((url) => [new URL(url).pathname, url]));
 const SHELL = new URL("./", self.registration.scope).toString();
+const RULES_PATH = new URL("rules/", self.registration.scope).pathname;
+const RULE_PAGES = [
+  "rules/", "rules/license/", "rules/nonconformity/", "rules/co-ownership/",
+  "rules/building-ratios/", "rules/stamp-tax/"
+].map((path) => new URL(`${path}index.html?v=${VERSION}`, self.registration.scope));
+const RULE_PAGE_BY_PATH = new Map(RULE_PAGES.map((url) => [url.pathname.replace(/index\.html$/, ""), url.href]));
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([SHELL, ...IMMUTABLE])));
+  const urls = [SHELL, ...IMMUTABLE, ...RULE_PAGES.map((url) => url.href)];
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(urls)));
 });
 
 self.addEventListener("activate", (event) => {
@@ -51,6 +58,21 @@ self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(event.request.url);
   if (requestUrl.origin !== self.location.origin) return;
   if (event.request.mode === "navigate") {
+    if (requestUrl.pathname === RULES_PATH.slice(0, -1) || requestUrl.pathname.startsWith(RULES_PATH)) {
+      event.respondWith(fetch(event.request).catch(async () => {
+        const path = requestUrl.pathname.replace(/\/index\.html$/, "/");
+        const canonicalPath = path.endsWith("/") ? path : `${path}/`;
+        const cachedUrl = RULE_PAGE_BY_PATH.get(canonicalPath);
+        if (!cachedUrl) return Response.error();
+        if (path !== canonicalPath) {
+          // Keep document-relative links correct for offline directory aliases.
+          requestUrl.pathname = canonicalPath;
+          return Response.redirect(requestUrl.href, 302);
+        }
+        return (await caches.open(CACHE_NAME).then((cache) => cache.match(cachedUrl))) || Response.error();
+      }));
+      return;
+    }
     event.respondWith(
       fetch(event.request).catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(SHELL)))
     );

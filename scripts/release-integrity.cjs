@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..");
 const VERSION_TOKEN = "__TAKKEN_RELEASE_VERSION__";
-const TEXT_EXTENSIONS = new Set([".css", ".html", ".js", ".json", ".svg", ".webmanifest"]);
+const TEXT_EXTENSIONS = new Set([".css", ".html", ".js", ".json", ".svg", ".webmanifest", ".xml"]);
 const VERSION_CONTRACT_FILES = Object.freeze([
   ".github/workflows/pages.yml",
   "Audit-TakkenCalculationDrill.js",
@@ -47,7 +47,8 @@ function readReleaseVersion(root = ROOT) {
 function localReference(reference) {
   if (!reference || reference.startsWith("#") || /^[a-z]+:/i.test(reference)) return "";
   const clean = decodeURIComponent(reference.split(/[?#]/, 1)[0]).replace(/^\.\//, "");
-  return clean && clean !== "." ? toPosix(clean) : "";
+  if (!clean || clean === ".") return "";
+  return toPosix(clean.endsWith("/") ? `${clean}index.html` : clean);
 }
 
 function walkFiles(root, directory) {
@@ -66,7 +67,8 @@ function collectReleaseAssetPaths(root = ROOT) {
   const references = [...index.matchAll(/\b(?:src|href)="([^"#]+)"/g)]
     .map((match) => localReference(match[1]))
     .filter(Boolean);
-  const paths = new Set(["index.html", "service-worker.js", ...references, ...walkFiles(root, "assets")]);
+  const paths = new Set(["index.html", "service-worker.js", "sitemap.xml",
+    ...references, ...walkFiles(root, "assets"), ...walkFiles(root, "rules")]);
   paths.delete("release-integrity.json");
   const ordered = [...paths].sort();
   for (const relativePath of ordered) {

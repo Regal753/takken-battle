@@ -1,7 +1,8 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261213-whathow-0cca6f7c7300";
+  const VERSION = "20261217-rule-pages-6711b40046c4";
+  const scope = document.currentScript?.dataset.scope || "./";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;
   let reloadRequested = false;
@@ -82,8 +83,8 @@
       lastCheckAt = Date.now();
       checkInFlight = (async () => {
         if (!registration) {
-          registration = await navigator.serviceWorker.register(`./service-worker.js?v=${VERSION}`, {
-            scope: "./", updateViaCache: "none"
+          registration = await navigator.serviceWorker.register(`${scope}service-worker.js?v=${VERSION}`, {
+            scope, updateViaCache: "none"
           });
           registration.addEventListener("updatefound", () => {
             const installing = registration.installing;

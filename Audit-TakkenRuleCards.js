@@ -31,7 +31,7 @@ const expected = {
   "building-ratios": ["l007"],
   "stamp-tax": ["t005"]
 };
-const allowedHosts = new Set(["laws.e-gov.go.jp", "www.pref.osaka.lg.jp", "www.thr.mlit.go.jp", "www.moj.go.jp", "www.nta.go.jp"]);
+const allowedHosts = new Set(["laws.e-gov.go.jp", "www.pref.osaka.lg.jp", "www.mlit.go.jp", "www.moj.go.jp", "www.nta.go.jp"]);
 const ids = new Set(Object.keys(normal));
 const usedSources = new Set();
 const units = Object.values(blueprint.textbookRanges).flatMap(({ chapters }) => chapters);
