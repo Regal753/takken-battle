@@ -7,7 +7,6 @@ import integrity from "./release-integrity.cjs";
 
 export const SITE_URL = "https://regal753.github.io/takken-battle/";
 const SITE_NAME = "宅建クエスト";
-const SITE_IDENTITY = "宅建試験（令和8年度）に合格した制作者が、AIと一緒に作った無料の学習サイトです。";
 const HUB_TITLE = "宅建試験の論点一覧";
 const PAGES_UPDATED_AT = "2026-12-17";
 const root = integrity.ROOT;
@@ -84,7 +83,6 @@ ${content}
   </main>
   <footer>
     <a class="app-link" href="${appPath}">宅建クエストで演習する</a>
-    <p>${SITE_IDENTITY}</p>
   </footer>
 </body>
 </html>

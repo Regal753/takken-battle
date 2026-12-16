@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20261217-rule-pages-6711b40046c4",
-  "digest": "sha256:6711b40046c44a33d8de4aa00fcb4d0b318e1f951ccab37aae507172f3e1a203",
+  "version": "20261217-rule-pages-4c4210a8cc1d",
+  "digest": "sha256:4c4210a8cc1df43270b6471ff523e88fa7f18484eef576318e8d6fbfba2547ef",
   "assetCount": 84,
   "assets": [
     {
@@ -266,23 +266,23 @@
     },
     {
       "path": "rules/building-ratios/index.html",
-      "sha256": "884d08a5bb68531facecd07837fb8cc35591f9366b2242b9ffe489825671bb2f"
+      "sha256": "0e62f998b589970faaf9f19cda7cf9ff15b5d77fbc38f71453190c68056e4eb0"
     },
     {
       "path": "rules/co-ownership/index.html",
-      "sha256": "c527d9e5f82d1718ba153a748d29596cd0946f455ec5e87a86be63931c735646"
+      "sha256": "231d2032d95f919c1740021e1fbd119bfc8ac791f9c8b44642c2efa19b1c6442"
     },
     {
       "path": "rules/index.html",
-      "sha256": "8f10aab241fca122af9b2693203c6493da85a4ed532ee534a25e2fc045b54306"
+      "sha256": "d20a2f540d6c4fccd6b11621ef8ec3b2923abf1b104ef3c9c085976a98bc654b"
     },
     {
       "path": "rules/license/index.html",
-      "sha256": "327a790d01d4edbd9617bfccb4071b53576e5f362393cda45df9a25eaac60530"
+      "sha256": "61d9b39491983ed5456e2c3a5032826b293ef7e7ab73d82eb7fa22a139e92f81"
     },
     {
       "path": "rules/nonconformity/index.html",
-      "sha256": "e4375b854b8e398886a6b371fb9c17e702ce973cbf6076efe4ea9c81a5e68616"
+      "sha256": "7b55433e311f03d136764db6e8107672093a17708cd9d213256dbc916eae9218"
     },
     {
       "path": "rules/rules.css",
@@ -290,7 +290,7 @@
     },
     {
       "path": "rules/stamp-tax/index.html",
-      "sha256": "d149f5456869ae1ba16694d1e6616d8b76a4f77c664ebb69bbdc35d5097b33dc"
+      "sha256": "032550839fd824261c2102b9e3bc1e4d68141c8b794a4afee9c652710e763642"
     },
     {
       "path": "save-store.js",
