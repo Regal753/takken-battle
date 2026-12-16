@@ -92,6 +92,19 @@ python -m http.server 8782
 
 `http://localhost:8782/`を開いてください。`file://`直開きではなくHTTPサーバーを利用します。
 
+## 論点ページの更新
+
+`rules/` の解説と類題は `rule-cards.js` と `rule-transfer-questions.js` から生成します。
+掲載内容を更新したときは `scripts/generate-rule-pages.mjs` の更新日を確認し、リリース名の日付を作業日に合わせてから以下の順で生成・検証します。
+
+```powershell
+node scripts/generate-rule-pages.mjs
+node scripts/update-release-integrity.mjs 20261217-rule-pages
+node Audit-TakkenRulePages.mjs
+```
+
+生成したHTMLとサイトマップはGitに含めます。CIは元データから再生成した内容と照合し、Pagesのビルドでも配信用のファイルを検証します。
+
 ## 検証
 
 ```powershell

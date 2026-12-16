@@ -19,7 +19,7 @@
       sources: {
         business: source("e-Gov 宅地建物取引業法", "2条2号・3条1〜2項・78条1項", businessLaw),
         osaka: source("大阪府 宅地建物取引業の概要", "p.1 宅建業の範囲、p.2 免許の有効期間", "https://www.pref.osaka.lg.jp/documents/2099/r060525takkenmennkyogaiyou.pdf"),
-        mlit: source("国土交通省 宅地建物取引業法の解釈・運用の考え方", "第2条第2号関係 1（PDF p.2）", "https://www.thr.mlit.go.jp/bumon/b06111/kenseibup/fudousan_torihiki_05_guideline.pdf#page=2")
+        mlit: source("国土交通省 宅地建物取引業法の解釈・運用の考え方", "第2条第2号関係 1（PDF p.2）", "https://www.mlit.go.jp/totikensangyo/const/content/001881261.pdf#page=2")
       },
       what: fact("business", "宅地・建物の自ら売買・交換、または売買・交換・貸借の代理・媒介を業として行うには、原則として免許が必要。"),
       requirements: [fact("business osaka", "自ら行う：売買 ○・交換 ○・貸借 ×。代理・媒介：売買 ○・交換 ○・貸借 ○。いずれも業として行う場合の区分。")],

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "20261213-whathow-0cca6f7c7300",
-  "digest": "sha256:0cca6f7c7300762e7901ba52f8ac1f081621a5059a511dc5da95900e020c1974",
-  "assetCount": 76,
+  "version": "20261217-rule-pages-4c4210a8cc1d",
+  "digest": "sha256:4c4210a8cc1df43270b6471ff523e88fa7f18484eef576318e8d6fbfba2547ef",
+  "assetCount": 84,
   "assets": [
     {
       "path": "app.js",
@@ -170,7 +170,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "6c48b058c86e4e0b56ef37670888f1f78cb200351c2d3722ad569dd1bf4b0a7b"
+      "sha256": "57cb810aca95f8905dca864caa6372ecebc9af48e00d6ddf1110b6bc49b4e8f0"
     },
     {
       "path": "manifest.webmanifest",
@@ -198,7 +198,7 @@
     },
     {
       "path": "pwa-runtime.js",
-      "sha256": "d77c4bf3ff2682dd0747b7338a647aa9db69be2c5331dd61722dc8af2b160889"
+      "sha256": "e7f218c23918cb5b848cfe6919364843c54477ac860abcbbeef99757ab6d788d"
     },
     {
       "path": "question-balance.js",
@@ -258,11 +258,39 @@
     },
     {
       "path": "rule-cards.js",
-      "sha256": "f06dd13aea0a78e0363198b03191fa9fed4778547ec825a8604d367be39c0093"
+      "sha256": "c634e10adc3eca6e3d40757be7038e31c692535ec87a7ef52e6d57632b8b5dc5"
     },
     {
       "path": "rule-transfer-questions.js",
       "sha256": "236e3e80e564caf84f9c56bcb61f5749acb5f71219bc3b1587a47b8c54d9d561"
+    },
+    {
+      "path": "rules/building-ratios/index.html",
+      "sha256": "0e62f998b589970faaf9f19cda7cf9ff15b5d77fbc38f71453190c68056e4eb0"
+    },
+    {
+      "path": "rules/co-ownership/index.html",
+      "sha256": "231d2032d95f919c1740021e1fbd119bfc8ac791f9c8b44642c2efa19b1c6442"
+    },
+    {
+      "path": "rules/index.html",
+      "sha256": "d20a2f540d6c4fccd6b11621ef8ec3b2923abf1b104ef3c9c085976a98bc654b"
+    },
+    {
+      "path": "rules/license/index.html",
+      "sha256": "61d9b39491983ed5456e2c3a5032826b293ef7e7ab73d82eb7fa22a139e92f81"
+    },
+    {
+      "path": "rules/nonconformity/index.html",
+      "sha256": "7b55433e311f03d136764db6e8107672093a17708cd9d213256dbc916eae9218"
+    },
+    {
+      "path": "rules/rules.css",
+      "sha256": "2e7faa465f93eaa86a7f1368d262f8dbeb8837b4c31b9e07b6754bcf3c1f7164"
+    },
+    {
+      "path": "rules/stamp-tax/index.html",
+      "sha256": "032550839fd824261c2102b9e3bc1e4d68141c8b794a4afee9c652710e763642"
     },
     {
       "path": "save-store.js",
@@ -274,7 +302,11 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "466d070e2b85f3c8c37877ce2407e30f2ac54302d103cabd3c7f041c787a30e0"
+      "sha256": "59c375f4608d4b5462dffdd6b98c35be381b8a347f5734409f293997508c9734"
+    },
+    {
+      "path": "sitemap.xml",
+      "sha256": "c46356e6d83661aa432f229e8896e1d16c4e1a7dd6871bd2fed6435a706196c2"
     },
     {
       "path": "spaced-review.js",

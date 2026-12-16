@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { extname } from "node:path";
 
 const pageUrl = process.argv[2];
-const expectedVersion = process.argv[3] || "20261213-whathow-0cca6f7c7300";
+const expectedVersion = process.argv[3] || "20261217-rule-pages-4c4210a8cc1d";
 const attempts = Math.max(1, Number(process.env.TAKKEN_DEPLOY_VERIFY_ATTEMPTS) || 12);
 const intervalMs = Math.max(0, Number(process.env.TAKKEN_DEPLOY_VERIFY_INTERVAL_MS) || 10000);
 assert.ok(pageUrl, "usage: node scripts/verify-deployed-page.mjs <page-url> [expected-version]");
@@ -22,7 +22,7 @@ const fetchBytes = async (reference, base, label) => {
   assert.equal(response.status, 200, `${label} HTTP ${response.status}`);
   return Buffer.from(await response.arrayBuffer());
 };
-const textExtensions = new Set([".css", ".html", ".js", ".json", ".svg", ".webmanifest"]);
+const textExtensions = new Set([".css", ".html", ".js", ".json", ".svg", ".webmanifest", ".xml"]);
 const normalizedAssetBytes = (relativePath, bytes) => {
   if (!textExtensions.has(extname(relativePath).toLowerCase())) return bytes;
   return Buffer.from(bytes.toString("utf8").replace(/\r\n?/g, "\n").replaceAll(expectedVersion, "__TAKKEN_RELEASE_VERSION__"), "utf8");
