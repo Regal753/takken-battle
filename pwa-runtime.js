@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261221-answer-feel-7eefb5144cd4";
+  const VERSION = "20261221-answer-feel-ab06902bece3";
   const scope = document.currentScript?.dataset.scope || "./";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;
