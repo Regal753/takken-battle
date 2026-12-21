@@ -62,6 +62,15 @@
     return Boolean(questComplete) || (sessionAnswers > 0 && sessionAnswers % RESULT_EVERY === 0);
   }
 
+  // 連続日数の節目。数字が大きいほど特別な一言にする。
+  const STREAK_MILESTONES = [[365, "1年連続！合格まで走り切る習慣になりました。"], [100, "100日連続！ここまで続けた人はそう多くありません。"],
+    [50, "50日連続！宅建の範囲を一周できるだけの積み重ねです。"], [30, "30日連続！1か月、毎日解き続けました。"],
+    [14, "2週間連続！勉強が生活の一部になってきました。"], [7, "1週間連続！フリーズを1個もらえます。"], [3, "3日連続！三日坊主を越えました。"]];
+  function streakMilestone(count) {
+    const hit = STREAK_MILESTONES.find(([day]) => day === count);
+    return hit ? hit[1] : "";
+  }
+
   function comboCall(combo) {
     return COMBO_CALLS.includes(combo) ? `${combo}問連続正解！` : "";
   }
@@ -120,7 +129,7 @@
 
   const api = {
     VERSION, STORAGE_KEY, RESULT_EVERY, FREEZE_MAX, FREEZE_EVERY, SCALE_STEPS,
-    comboSemitones, comboCall, streakFromDays, bridgeWithFreezes, shouldShowResult, weekOf, normalizeStore, mergeStores
+    comboSemitones, comboCall, streakMilestone, streakFromDays, bridgeWithFreezes, shouldShowResult, weekOf, normalizeStore, mergeStores
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (!root || typeof document === "undefined") return;
@@ -409,9 +418,10 @@
     const title = el("h2", "", "");
     title.id = "feelResultTitle";
     title.append(number, "日連続！");
-    const lead = el("p", "feel-streak-lead", streak.count <= 1
+    const milestone = streakMilestone(streak.count);
+    const lead = el("p", `feel-streak-lead${milestone ? " is-milestone" : ""}`, milestone || (streak.count <= 1
       ? "今日から連続記録スタート。明日も1問で記録が伸びます。"
-      : "今日も記録を伸ばしました。明日も1問で続きます。");
+      : "今日も記録を伸ばしました。明日も1問で続きます。"));
     panel.append(flame, title, lead, weekRow());
     const notes = [];
     if (settle.usedFreezes) notes.push(`休んだ${settle.usedFreezes}日はフリーズで守りました🧊`);

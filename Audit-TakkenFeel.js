@@ -52,6 +52,10 @@ assert.equal(merged.freezes, 2);
 assert.deepEqual(feel.mergeStores({ freezes: 1 }, "junk").freezes, 1, "a malformed backup field changes nothing");
 assert.deepEqual(feel.mergeStores({ freezes: 1 }, [1, 2]).freezes, 1);
 
+assert.match(feel.streakMilestone(7), /^1週間連続！/);
+assert.equal(feel.streakMilestone(8), "");
+assert.match(feel.streakMilestone(100), /^100日連続！/);
+
 assert.equal(feel.comboCall(3), "3問連続正解！");
 assert.equal(feel.comboCall(4), "");
 assert.equal(feel.comboCall(10), "10問連続正解！");
