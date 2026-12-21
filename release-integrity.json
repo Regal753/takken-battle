@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20261221-usage-counts-3aede5fb83b9",
-  "digest": "sha256:3aede5fb83b931fa03829b387747899666fbb7fc4e95d9d1d424f420a4c6d411",
+  "version": "20261222-usage-counts-77a524efb6c8",
+  "digest": "sha256:77a524efb6c823e2400df971fc6f3b145bfdde65e19be0c4d5ebf0ae8dbd4ba1",
   "assetCount": 85,
   "assets": [
     {
@@ -318,7 +318,7 @@
     },
     {
       "path": "styles.css",
-      "sha256": "d8f23eef8b290af9a48703d4a0bc8c2fd3f0192941de80eb763a2a9708335381"
+      "sha256": "a0183556e492bb5422fc6269d0d0d2de9116e9a12a03c8c4745107d568d031ee"
     },
     {
       "path": "subject-sprint-bank.js",
