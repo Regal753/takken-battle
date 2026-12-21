@@ -852,6 +852,8 @@
   ];
   const STUDY_SCOPE_IDS = new Set(STUDY_SCOPES.map((scope) => scope.id));
   const REWARD_SYSTEM = window.TAKKEN_REWARDS;
+  // Optional answer feel (sound, bounce, streak, result card). Missing feel.js never blocks study.
+  const FEEL = window.TAKKEN_FEEL || null;
   const SAVE_TRANSFER = window.TAKKEN_SAVE_TRANSFER;
   const PROGRESSION_VERSION = REWARD_SYSTEM?.VERSION || 2;
   const QUESTION_BALANCE_VERSION = window.TAKKEN_BALANCE?.VERSION || 0;
@@ -4831,6 +4833,7 @@
       : `${projectedTier.label}宝箱まで ${nextChest}体`;
     elements.chestText.dataset.tier = projectedTier.id;
     elements.adventureDaysText.textContent = `冒険${Math.max(1, days)}日目`;
+    FEEL?.syncStreak(Object.keys(state.adventureDays || {}), todayKey());
     elements.battleField.dataset.armoryRank = String(state.armoryRank || 0);
     elements.chestPips.replaceChildren();
     for (let index = 0; index < 5; index += 1) {
@@ -8840,8 +8843,15 @@
       drill.retryIds = addCalculationId(drill.retryIds, item.id);
       drill.masteredIds = removeCalculationId(drill.masteredIds, item.id);
     }
-    saveState();
+    const calculationSaved = saveState();
     renderCalculationDrill();
+    if (calculationSaved) {
+      FEEL?.onAnswer({
+        correct,
+        today: todayKey(),
+        anchor: elements.calculationDrillChoices?.querySelectorAll(".calculation-drill-choice")[selected]
+      });
+    }
     const keepSelectedChoiceInPlace = () => {
       if (state.calculationDrill?.currentAttempt?.id !== item.id || !Number.isFinite(selectedChoiceTop)) return;
       const renderedChoice = elements.calculationDrillChoices
@@ -12155,6 +12165,7 @@
     renderPracticalDrill();
     renderBusinessMastery();
     renderPassPlan();
+    FEEL?.onAnswer({ correct, today: todayKey() });
     const keepSelectedChoiceInPlace = () => {
       if (state.practicalDrill !== answeredDrill || answeredDrill.currentAttempt !== answeredAttempt ||
           answeredAttempt?.id !== question.id || !Number.isFinite(selectedChoiceTop)) return;
@@ -15035,6 +15046,17 @@
         ? (chestOpened || levelUp || milestone ? [28, 34, 42] : 24)
         : 58);
     }
+    FEEL?.onAnswer({
+      correct: isCorrect,
+      xp: xpReward,
+      levelUp,
+      chestOpened,
+      questComplete: questRewards.some((item) => item.id === "complete"),
+      progression: nextProgression,
+      adventureDays: Object.keys(state.adventureDays || {}),
+      today: todayKey(),
+      anchor: elements.choices?.querySelectorAll(".choice-button")[index]
+    });
     logStudyEvent("answer", {
       question: {
         id: question.id,

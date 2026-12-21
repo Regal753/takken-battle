@@ -14,8 +14,9 @@ releaseIntegrityTools.assertVersionMatchesDigest(releaseIntegrity.version, relea
 // add 115,278 raw / 22,478 level-9 gzip bytes over main ad6fba9
 // (2,700,342 / 704,810). The reading revision stays inside the staged ceilings.
 // Five cited rule cards, 15 transfer questions and their answer flow add about 44 KB raw / 15 KB gzip.
-const MAX_PUBLIC_JS_BYTES = 2908000;
-const MAX_PUBLIC_JS_GZIP_BYTES = 749000;
+// The answer-feel layer (feel.js: synthesized sounds, streak and result card) adds about 15 KB raw / 5.5 KB gzip.
+const MAX_PUBLIC_JS_BYTES = 2924000;
+const MAX_PUBLIC_JS_GZIP_BYTES = 755000;
 const RELEASE_CONTRACT_PATHS = [
   "index.html",
   "pwa-runtime.js",

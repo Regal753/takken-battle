@@ -30,6 +30,7 @@ jobs:
       - run: node Audit-TakkenPracticalVariations.js
       - run: node Audit-TakkenQuestionBank.js
       - run: node Audit-TakkenRewardSystem.js
+      - run: node Audit-TakkenFeel.js
       - run: node Audit-TakkenOfficialDrill.js
       - run: node Audit-TakkenOfficialExamData.js
       - run: node Audit-TakkenSaveStore.js
