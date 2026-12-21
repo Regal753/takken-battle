@@ -9578,6 +9578,13 @@ body.has-answer-dock .pwa-update-notice { bottom: calc(158px + env(safe-area-ins
     padding-inline: 6px;
     align-items: center;
   }
+
+  .app-footer summary {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 12px 6px;
+    cursor: pointer;
+  }
 }
 
 /* Explain changed conditions before consulting the model answer. */
