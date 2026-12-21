@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "20261217-rule-pages-4c4210a8cc1d",
-  "digest": "sha256:4c4210a8cc1df43270b6471ff523e88fa7f18484eef576318e8d6fbfba2547ef",
-  "assetCount": 84,
+  "version": "20261221-answer-feel-56cd9dfb94e1",
+  "digest": "sha256:56cd9dfb94e16f0ed30b400deaf595d77276f9530d68837f01c0b7906cf1cd01",
+  "assetCount": 85,
   "assets": [
     {
       "path": "app.js",
-      "sha256": "b40658dbec8bf9b56e0be340d11142a56510527c93f1d9c48d7890fd88ea39c7"
+      "sha256": "3ffffd3d1505587d89561096f368bc5c5a1f81934ac74af3bbfd1aeb24546900"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -165,12 +165,16 @@
       "sha256": "877e52a17df377be040820093264f0ab2fd80b7c747192af164dc5d071982e7f"
     },
     {
+      "path": "feel.js",
+      "sha256": "310e76a95195140c3eda2f134fa57847ebdeaaa835d8b20235818a8c2f1db51d"
+    },
+    {
       "path": "guarantee-association-drill.js",
       "sha256": "fe38484691ea521aae660c450e5832842d3a2e4112ec29e2dd0d05a7bb96c57d"
     },
     {
       "path": "index.html",
-      "sha256": "57cb810aca95f8905dca864caa6372ecebc9af48e00d6ddf1110b6bc49b4e8f0"
+      "sha256": "536b51b8a20648ebcfd900c477cf2effb2ea3fbc8e40c51315a7a4f3a854ce2a"
     },
     {
       "path": "manifest.webmanifest",
@@ -302,7 +306,7 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "59c375f4608d4b5462dffdd6b98c35be381b8a347f5734409f293997508c9734"
+      "sha256": "c179d81004b1e0ba059a0265373b6971be831da715c55f82f2ca46610aed6cec"
     },
     {
       "path": "sitemap.xml",
@@ -318,7 +322,7 @@
     },
     {
       "path": "styles.css",
-      "sha256": "d8f23eef8b290af9a48703d4a0bc8c2fd3f0192941de80eb763a2a9708335381"
+      "sha256": "40f8f3a1729d202bf4864cb969a2ad7b33ab9845c83af2825d375a7cc2a0c6a4"
     },
     {
       "path": "subject-sprint-bank.js",
