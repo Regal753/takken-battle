@@ -26,10 +26,30 @@ assert.equal(feel.shouldShowResult({ sessionAnswers: 0 }), false);
 
 const normalized = feel.normalizeStore({ muted: true, days: { "2026-12-21": { answers: "3", correct: 2, xp: -5 }, junk: {} }, freezes: 9, frozen: ["2026-12-20", "bad", "2026-12-20"] });
 assert.deepEqual(normalized, {
-  version: 2, muted: true, days: { "2026-12-21": { answers: 3, correct: 2, xp: 0 } },
+  version: 2, muted: true, days: { "2026-12-21": { answers: 3, correct: 2, xp: 0 } }, streakDays: ["2026-12-21"],
   freezes: 2, frozen: ["2026-12-20"], freezeEarnedDay: "", streakShownDay: ""
 }, "store is bounded and old v1 settings still load");
 assert.equal(feel.normalizeStore({ version: 1, muted: false, days: {} }).freezes, 0, "v1 store upgrades without freezes");
+
+// Long streaks: per-day stats keep 45 days, but the days that count toward the streak must outlive them.
+// Regression: a drill-only day older than 45 days used to drop out and cut a 60-day streak to 54.
+const shiftKey = (day, delta) => new Date(Date.parse(`${day}T00:00:00Z`) + delta * 86400000).toISOString().slice(0, 10);
+const longToday = "2027-01-03";
+const sixtyDays = Array.from({ length: 60 }, (_, index) => shiftKey(longToday, index - 59));
+let longStore = feel.normalizeStore(null);
+sixtyDays.forEach((day) => {
+  longStore = feel.normalizeStore({ ...longStore, days: { ...longStore.days, [day]: { answers: 2, correct: 1, xp: 80 } } });
+});
+assert.equal(Object.keys(longStore.days).length, 45, "per-day stats stay bounded");
+assert.equal(longStore.streakDays.length, 60, "every studied day stays available to the streak");
+const adventureWithoutDrillDay = sixtyDays.filter((_, index) => index !== 5);
+assert.equal(feel.streakFromDays([...adventureWithoutDrillDay, ...longStore.streakDays], longToday).count, 60,
+  "a 60-day streak crossing a month and a year stays unbroken when one old day came from drills only");
+const frozenOld = feel.normalizeStore({ frozen: Array.from({ length: 50 }, (_, index) => shiftKey(longToday, -400 + index * 7)) });
+assert.equal(frozenOld.frozen.length, 50, "old freeze-protected days are not cut at 45 entries");
+const year = Array.from({ length: 400 }, (_, index) => shiftKey(longToday, index - 399));
+assert.equal(feel.streakFromDays(feel.normalizeStore({ streakDays: year }).streakDays, longToday).count, 400, "400-day streaks survive");
+assert.equal(feel.mergeStores({ streakDays: ["2026-01-01"] }, { streakDays: ["2026-01-02"] }).streakDays.length, 2, "backup merge keeps streak days from both sides");
 
 // Streak freeze: a missed day is covered only when enough freezes remain.
 assert.deepEqual(feel.bridgeWithFreezes(["2026-12-19"], [], 1, "2026-12-21"), { bridged: ["2026-12-20"], freezesLeft: 0 });

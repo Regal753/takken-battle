@@ -7,6 +7,9 @@
   const VERSION = 2;
   const STORAGE_KEY = "takken-battle-feel-v1";
   const DAY_LIMIT = 45;
+  // 連続日数に使う「学習した日」と「フリーズで守った日」は、日別の集計（45日分）とは別に長く残す。
+  // 集計と同じ45日で切ると、ドリルだけの日やフリーズの日が古くなった時点で連続が途切れて見えるため。
+  const STREAK_DAY_LIMIT = 1100;
   const RESULT_EVERY = 10;
   const FREEZE_MAX = 2;
   const FREEZE_EVERY = 7;
@@ -84,7 +87,7 @@
   }
 
   function normalizeStore(raw) {
-    const store = { version: VERSION, muted: false, days: {}, freezes: 0, frozen: [], freezeEarnedDay: "", streakShownDay: "" };
+    const store = { version: VERSION, muted: false, days: {}, streakDays: [], freezes: 0, frozen: [], freezeEarnedDay: "", streakShownDay: "" };
     if (!raw || typeof raw !== "object") return store;
     store.muted = raw.muted === true;
     Object.entries(raw.days && typeof raw.days === "object" ? raw.days : {})
@@ -98,8 +101,13 @@
           xp: Math.max(0, Math.floor(Number(value?.xp) || 0))
         };
       });
+    const studied = Object.entries(raw.days && typeof raw.days === "object" ? raw.days : {})
+      .filter(([day, value]) => isDay(day) && Number(value?.answers) > 0)
+      .map(([day]) => day);
+    store.streakDays = [...new Set([...(Array.isArray(raw.streakDays) ? raw.streakDays : []), ...studied].filter(isDay))]
+      .sort().slice(-STREAK_DAY_LIMIT);
     store.freezes = Math.min(FREEZE_MAX, Math.max(0, Math.floor(Number(raw.freezes) || 0)));
-    store.frozen = [...new Set((Array.isArray(raw.frozen) ? raw.frozen : []).filter(isDay))].sort().slice(-DAY_LIMIT);
+    store.frozen = [...new Set((Array.isArray(raw.frozen) ? raw.frozen : []).filter(isDay))].sort().slice(-STREAK_DAY_LIMIT);
     store.freezeEarnedDay = isDay(raw.freezeEarnedDay) ? raw.freezeEarnedDay : "";
     store.streakShownDay = isDay(raw.streakShownDay) ? raw.streakShownDay : "";
     return store;
@@ -109,7 +117,7 @@
   function mergeStores(current, incoming) {
     const base = normalizeStore(current);
     if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return base;
-    const other = normalizeStore({ days: incoming.days, frozen: incoming.frozen, freezes: incoming.freezes });
+    const other = normalizeStore({ days: incoming.days, streakDays: incoming.streakDays, frozen: incoming.frozen, freezes: incoming.freezes });
     const days = { ...base.days };
     Object.entries(other.days).forEach(([day, value]) => {
       const mine = days[day] || { answers: 0, correct: 0, xp: 0 };
@@ -122,6 +130,7 @@
     return normalizeStore({
       ...base,
       days,
+      streakDays: [...base.streakDays, ...other.streakDays],
       frozen: [...base.frozen, ...other.frozen],
       freezes: Math.max(base.freezes, other.freezes)
     });
@@ -288,7 +297,7 @@
   }
 
   function activeDays() {
-    return [...new Set([...lastDays, ...Object.keys(store.days).filter((day) => store.days[day].answers > 0)])];
+    return [...new Set([...lastDays, ...store.streakDays])];
   }
 
   function coveredDays() {
@@ -574,7 +583,7 @@
   }
 
   function exportData() {
-    return { version: VERSION, days: store.days, frozen: store.frozen, freezes: store.freezes };
+    return { version: VERSION, days: store.days, streakDays: store.streakDays, frozen: store.frozen, freezes: store.freezes };
   }
 
   function importData(incoming) {
