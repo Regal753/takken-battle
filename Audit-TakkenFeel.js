@@ -36,7 +36,12 @@ assert.ok(mockBody.length > 0, "answerMock must exist");
 assert.doesNotMatch(mockBody, /FEEL\?\.onAnswer/, "timed exams must not reveal correctness through sound or animation");
 const answerBody = app.slice(app.indexOf("  function answer(index) {"), app.indexOf("  function answer(index) {") + 20000);
 assert.ok(answerBody.indexOf("if (!saveState())") < answerBody.indexOf("FEEL?.onAnswer"), "feel only reacts after the answer is saved");
+const resetBody = app.slice(app.indexOf("  function resetAll() {"), app.indexOf("  function toggleMarked() {"));
+assert.ok(resetBody.indexOf("saveState({ replace: true") < resetBody.indexOf("FEEL?.clearHistory()"),
+  "a full reset clears the feel streak history only after the main reset is saved");
 const feelSource = fs.readFileSync("feel.js", "utf8");
+assert.match(feelSource, /function clearHistory\(\) \{\n    store = normalizeStore\(\{ muted: store\.muted, days: \{\} \}\)/,
+  "clearing history keeps only the sound preference");
 assert.doesNotMatch(feelSource, /new Audio\(|\.mp3|\.wav|\.ogg|fetch\(/, "sounds are synthesized locally without external audio files");
 const index = fs.readFileSync("index.html", "utf8");
 assert.ok(index.indexOf("feel.js?v=") > 0 && index.indexOf("feel.js?v=") < index.indexOf("app.js?v="), "feel.js loads before app.js");

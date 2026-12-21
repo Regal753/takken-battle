@@ -349,6 +349,19 @@
     }
   }
 
+  // 全記録リセット後に、消した学習の連続日数が別キーから戻らないようにする。効果音の設定は残す。
+  function clearHistory() {
+    store = normalizeStore({ muted: store.muted, days: {} });
+    writeStore();
+    sessionAnswers = 0;
+    sessionCorrect = 0;
+    sessionXp = 0;
+    sessionCombo = 0;
+    sessionChest = false;
+    lastDays = [];
+    renderStreak();
+  }
+
   function toggleSound() {
     store.muted = !store.muted;
     writeStore();
@@ -365,5 +378,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind, { once: true });
   else bind();
 
-  root.TAKKEN_FEEL = { ...api, onAnswer, syncStreak, toggleSound, isMuted: () => store.muted };
+  root.TAKKEN_FEEL = { ...api, onAnswer, syncStreak, toggleSound, clearHistory, isMuted: () => store.muted };
 })(typeof window !== "undefined" ? window : null);

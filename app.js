@@ -16080,6 +16080,7 @@
     state = createState();
     state.officialExamExposure = preservedExposure;
     if (!saveState({ replace: true, preserveExposure: true })) return;
+    FEEL?.clearHistory();
     window.location.reload();
   }
 
