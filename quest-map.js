@@ -120,6 +120,7 @@
 
   function closeMap() {
     if (!mapCard) return;
+    setBackgroundInert(false);
     mapCard.remove();
     mapCard = null;
     document.removeEventListener("keydown", onMapKey, true);
@@ -127,11 +128,42 @@
     returnFocus = null;
   }
 
+  // 開いている間はキーボードの移動をマップの中だけで回し、後ろの学習画面を操作させない。
   function onMapKey(event) {
     if (event.key === "Escape") {
       event.preventDefault();
       closeMap();
+      return;
     }
+    if (event.key !== "Tab" || !mapCard) return;
+    const focusable = [...mapCard.querySelectorAll("button:not([disabled])")];
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const inside = mapCard.contains(document.activeElement);
+    if (event.shiftKey && (document.activeElement === first || !inside)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !inside)) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  // 後ろの学習画面を読み上げ・操作の対象から外す（マップを閉じると戻す）。
+  function setBackgroundInert(inert) {
+    [...document.body.children].forEach((child) => {
+      if (child === mapCard || child.classList?.contains("quest-achievement-toast")) return;
+      if (inert) {
+        if (!child.hasAttribute("inert")) {
+          child.setAttribute("inert", "");
+          child.dataset.questMapInert = "true";
+        }
+      } else if (child.dataset?.questMapInert === "true") {
+        child.removeAttribute("inert");
+        delete child.dataset.questMapInert;
+      }
+    });
   }
 
   function regionTitle(label) {
@@ -228,11 +260,16 @@
     returnFocus = document.activeElement;
     document.body.append(card);
     mapCard = card;
+    setBackgroundInert(true);
     document.addEventListener("keydown", onMapKey, true);
     close.focus({ preventScroll: true });
     // 「いまここ」が見える位置までパネルの中だけを送る（後ろのページは動かさない）。
     const here = panel.querySelector('.quest-node[data-here="true"]');
-    if (here) panel.scrollTop = Math.max(0, here.offsetTop - panel.clientHeight / 2);
+    // offsetTop は各行（position: relative）からの距離なので、パネルからの位置は画面上の座標の差で求める。
+    if (here) {
+      const offset = here.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+      panel.scrollTop = Math.max(0, offset - panel.clientHeight / 2);
+    }
   }
 
   function clearAchievements() {

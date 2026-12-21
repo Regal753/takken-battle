@@ -47,6 +47,10 @@ const resetBody = app.slice(app.indexOf("  function resetAll() {"), app.indexOf(
 assert.ok(resetBody.indexOf("saveState({ replace: true") < resetBody.indexOf("TAKKEN_QUEST_MAP?.clearAchievements()"),
   "a full reset clears achievements after the main reset is saved");
 const source = fs.readFileSync("quest-map.js", "utf8");
+assert.match(source, /event\.key !== "Tab" \|\| !mapCard/, "keyboard focus stays inside the open map");
+assert.match(source, /setBackgroundInert\(true\)/, "the study screen behind the map is made inert while it is open");
+assert.match(source, /here\.getBoundingClientRect\(\)\.top - panel\.getBoundingClientRect\(\)\.top \+ panel\.scrollTop/,
+  "the current unit is scrolled into view relative to the map panel, not its own row");
 assert.doesNotMatch(source, /fetch\(|XMLHttpRequest|sendBeacon/, "the map sends nothing anywhere");
 const index = fs.readFileSync("index.html", "utf8");
 assert.ok(index.indexOf("quest-map.js?v=") > 0 && index.indexOf("quest-map.js?v=") < index.indexOf("app.js?v="), "quest-map.js loads before app.js");
