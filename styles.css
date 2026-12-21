@@ -9991,3 +9991,125 @@ body.has-answer-dock .pwa-update-notice { bottom: calc(158px + env(safe-area-ins
   .feel-result-track > div,
   .feel-lesson-bar > div { transition: none; }
 }
+
+/* 冒険マップと実績（quest-map.js） */
+.feel-tools { display: flex; gap: 6px; justify-content: flex-end; }
+.quest-map-button { font-size: 17px; }
+.quest-map {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(4, 10, 8, 0.78);
+}
+.quest-map-panel {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 16px 14px 20px;
+  background: linear-gradient(170deg, #173424, #0d1d15 75%);
+  border: 2px solid var(--gold);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.quest-map-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.quest-map-header h2 { margin: 0; color: #f8e4a0; font-size: 22px; }
+.quest-map-close {
+  min-width: 72px;
+  min-height: 44px;
+  color: var(--text);
+  background: rgba(7, 17, 13, 0.6);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.quest-map-close:focus-visible, .quest-node:focus-visible { outline: 3px solid var(--blue-strong); outline-offset: 3px; }
+.quest-map-lead { margin: 8px 0 4px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.quest-map-legend { margin: 10px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+.quest-region { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.quest-region-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.quest-region-head h3 { margin: 0; color: #f4e3b0; font-size: 16px; }
+.quest-region-head span { color: var(--muted); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.quest-region-bar { height: 8px; margin: 6px 0 4px; overflow: hidden; background: rgba(0, 0, 0, 0.35); border-radius: 999px; }
+.quest-region-bar > div { height: 100%; background: linear-gradient(90deg, var(--gold), #ffe06b); border-radius: inherit; }
+.quest-path { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.quest-node-wrap { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; }
+/* 道のりが左右に揺れるよう、ノードの位置を4段階でずらす */
+.quest-node-wrap[data-side="0"] { padding-left: 8%; }
+.quest-node-wrap[data-side="1"] { padding-left: 24%; }
+.quest-node-wrap[data-side="2"] { padding-left: 34%; }
+.quest-node-wrap[data-side="3"] { padding-left: 18%; }
+.quest-node {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  color: #f4f5ec;
+  background: #2a3b33;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 4px 0 #17221d;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 950;
+  cursor: pointer;
+}
+.quest-node:disabled { cursor: default; opacity: 0.7; }
+.quest-node[data-state="started"] { background: #3c6c8a; box-shadow: 0 4px 0 #23465c; }
+.quest-node[data-state="read"] { color: #1a1206; background: var(--gold); box-shadow: 0 4px 0 #a8792a; }
+.quest-node[data-state="retained"] { color: #1a1206; background: #ffe06b; box-shadow: 0 4px 0 #b9852b, 0 0 14px rgba(255, 224, 107, 0.55); }
+.quest-node[data-here="true"] { outline: 3px solid #6fd56e; outline-offset: 3px; }
+.quest-node-label { min-width: 0; color: #dfe6dc; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.quest-node-here {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  color: #0d1a12;
+  background: #6fd56e;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.quest-achievements { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.quest-achievements h3 { margin: 0 0 8px; color: #f4e3b0; font-size: 16px; }
+.quest-badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.quest-badge { display: grid; gap: 2px; padding: 8px 10px; background: rgba(7, 17, 13, 0.55); border: 1px solid var(--line); border-radius: 12px; }
+.quest-badge strong { font-size: 13px; }
+.quest-badge small { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.quest-badge-icon { font-size: 20px; }
+.quest-badge[data-unlocked="false"] { opacity: 0.55; }
+.quest-badge[data-unlocked="true"] { border-color: var(--gold); }
+.quest-achievement-toast {
+  position: fixed;
+  z-index: 62;
+  top: 28%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  pointer-events: none;
+  color: #f8e4a0;
+  background: rgba(16, 32, 24, 0.97);
+  border: 2px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  font-size: 15px;
+  white-space: nowrap;
+  animation: feel-call 2400ms cubic-bezier(0.3, 1.4, 0.5, 1) forwards;
+}
+.quest-achievement-icon { font-size: 22px; }
+@media (max-width: 380px) {
+  .quest-badges { grid-template-columns: minmax(0, 1fr); }
+  .quest-node-wrap[data-side="1"] { padding-left: 16%; }
+  .quest-node-wrap[data-side="2"] { padding-left: 22%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quest-achievement-toast { animation: none; }
+}

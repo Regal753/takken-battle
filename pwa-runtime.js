@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261221-answer-feel-56cd9dfb94e1";
+  const VERSION = "20261222-quest-map-be3b1f3fb2a9";
   const scope = document.currentScript?.dataset.scope || "./";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;

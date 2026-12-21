@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "20261221-answer-feel-56cd9dfb94e1",
-  "digest": "sha256:56cd9dfb94e16f0ed30b400deaf595d77276f9530d68837f01c0b7906cf1cd01",
-  "assetCount": 85,
+  "version": "20261222-quest-map-be3b1f3fb2a9",
+  "digest": "sha256:be3b1f3fb2a966b2ab0e25279e8b94a6d5ce45a587f4d42c258d8304becd4ce3",
+  "assetCount": 87,
   "assets": [
     {
       "path": "app.js",
-      "sha256": "3ffffd3d1505587d89561096f368bc5c5a1f81934ac74af3bbfd1aeb24546900"
+      "sha256": "ac96639d946b0fab131a6cc7cabc2d4d095e93a48d9b0c3c42afe928ca7b6c4e"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -166,7 +166,7 @@
     },
     {
       "path": "feel.js",
-      "sha256": "310e76a95195140c3eda2f134fa57847ebdeaaa835d8b20235818a8c2f1db51d"
+      "sha256": "e1683fbbe85f9ac79ee55a04ce862fe486c978bfea4cd0e76c1b69afc0e0bdbe"
     },
     {
       "path": "guarantee-association-drill.js",
@@ -174,7 +174,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "536b51b8a20648ebcfd900c477cf2effb2ea3fbc8e40c51315a7a4f3a854ce2a"
+      "sha256": "aa264c204966f7c9c8d10131ea711140c724a7cf5e08269efb53cd982623ba56"
     },
     {
       "path": "manifest.webmanifest",
@@ -203,6 +203,10 @@
     {
       "path": "pwa-runtime.js",
       "sha256": "e7f218c23918cb5b848cfe6919364843c54477ac860abcbbeef99757ab6d788d"
+    },
+    {
+      "path": "quest-map.js",
+      "sha256": "f3000be59892ab9e4005246069bcb407cecbb4f075043aebe3f4ce4ddeca2c6b"
     },
     {
       "path": "question-balance.js",
@@ -306,7 +310,7 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "c179d81004b1e0ba059a0265373b6971be831da715c55f82f2ca46610aed6cec"
+      "sha256": "b8a3e525ae48754f2f91c3bb52b81f96168396da4d283cf10712707c7d17604e"
     },
     {
       "path": "sitemap.xml",
@@ -322,7 +326,7 @@
     },
     {
       "path": "styles.css",
-      "sha256": "40f8f3a1729d202bf4864cb969a2ad7b33ab9845c83af2825d375a7cc2a0c6a4"
+      "sha256": "6d7275b3eef6327243f5d1148c8782862acc313a939abcb5d330c4ee6e2ea4ef"
     },
     {
       "path": "subject-sprint-bank.js",
@@ -335,6 +339,10 @@
     {
       "path": "tax-cases-v59.js",
       "sha256": "33b37830c97717aee15dbd535f31702afd32ea4e3c4f4da7fca010e6fa2f4c62"
+    },
+    {
+      "path": "usage-counter.js",
+      "sha256": "4fbd55cc60bc9937ee3563b7fe539f2367172a543092f4e72d6e2a96af37f732"
     },
     {
       "path": "vocabulary-bank.js",
