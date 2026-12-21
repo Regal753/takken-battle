@@ -24,8 +24,26 @@ assert.equal(feel.shouldShowResult({ sessionAnswers: 7 }), false);
 assert.equal(feel.shouldShowResult({ sessionAnswers: 3, questComplete: true }), true);
 assert.equal(feel.shouldShowResult({ sessionAnswers: 0 }), false);
 
-const normalized = feel.normalizeStore({ muted: true, days: { "2026-12-21": { answers: "3", correct: 2, xp: -5 }, junk: {} } });
-assert.deepEqual(normalized, { version: 1, muted: true, days: { "2026-12-21": { answers: 3, correct: 2, xp: 0 } } });
+const normalized = feel.normalizeStore({ muted: true, days: { "2026-12-21": { answers: "3", correct: 2, xp: -5 }, junk: {} }, freezes: 9, frozen: ["2026-12-20", "bad", "2026-12-20"] });
+assert.deepEqual(normalized, {
+  version: 2, muted: true, days: { "2026-12-21": { answers: 3, correct: 2, xp: 0 } },
+  freezes: 2, frozen: ["2026-12-20"], freezeEarnedDay: "", streakShownDay: ""
+}, "store is bounded and old v1 settings still load");
+assert.equal(feel.normalizeStore({ version: 1, muted: false, days: {} }).freezes, 0, "v1 store upgrades without freezes");
+
+// Streak freeze: a missed day is covered only when enough freezes remain.
+assert.deepEqual(feel.bridgeWithFreezes(["2026-12-19"], [], 1, "2026-12-21"), { bridged: ["2026-12-20"], freezesLeft: 0 });
+assert.deepEqual(feel.bridgeWithFreezes(["2026-12-18"], [], 2, "2026-12-21"), { bridged: ["2026-12-19", "2026-12-20"], freezesLeft: 0 });
+assert.deepEqual(feel.bridgeWithFreezes(["2026-12-18"], [], 1, "2026-12-21"), { bridged: [], freezesLeft: 1 }, "two missed days need two freezes");
+assert.deepEqual(feel.bridgeWithFreezes(["2026-12-20"], [], 2, "2026-12-21"), { bridged: [], freezesLeft: 2 }, "no freeze is used without a gap");
+assert.deepEqual(feel.bridgeWithFreezes([], [], 2, "2026-12-21"), { bridged: [], freezesLeft: 2 }, "nothing to protect without an earlier streak");
+assert.deepEqual(feel.streakFromDays(["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"], "2026-12-21").count, 4, "frozen days count toward the streak once bridged");
+
+assert.equal(feel.comboCall(3), "3問連続正解！");
+assert.equal(feel.comboCall(4), "");
+assert.equal(feel.comboCall(10), "10問連続正解！");
+assert.deepEqual(feel.weekOf("2026-12-21").map((item) => item.day), ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"], "2026-12-21 is a Monday");
+assert.equal(feel.weekOf("2026-12-27")[0].day, "2026-12-21", "Sunday belongs to the week that started on Monday");
 const many = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`2026-10-${String((i % 28) + 1).padStart(2, "0")}`.replace("2026-10", i < 28 ? "2026-10" : "2026-11"), { answers: 1 }]));
 assert.ok(Object.keys(feel.normalizeStore({ days: many }).days).length <= 45, "feel log keeps a bounded number of days");
 assert.equal(feel.STORAGE_KEY, "takken-battle-feel-v1", "feel settings live outside the main study save");
@@ -40,11 +58,13 @@ const resetBody = app.slice(app.indexOf("  function resetAll() {"), app.indexOf(
 assert.ok(resetBody.indexOf("saveState({ replace: true") < resetBody.indexOf("FEEL?.clearHistory()"),
   "a full reset clears the feel streak history only after the main reset is saved");
 const feelSource = fs.readFileSync("feel.js", "utf8");
-assert.match(feelSource, /function clearHistory\(\) \{\n    store = normalizeStore\(\{ muted: store\.muted, days: \{\} \}\)/,
+assert.match(feelSource, /function clearHistory\(\) \{\n    store = normalizeStore\(\{ muted: store\.muted \}\)/,
   "clearing history keeps only the sound preference");
 assert.doesNotMatch(feelSource, /new Audio\(|\.mp3|\.wav|\.ogg|fetch\(/, "sounds are synthesized locally without external audio files");
 const index = fs.readFileSync("index.html", "utf8");
 assert.ok(index.indexOf("feel.js?v=") > 0 && index.indexOf("feel.js?v=") < index.indexOf("app.js?v="), "feel.js loads before app.js");
 assert.match(fs.readFileSync("service-worker.js", "utf8"), /"feel\.js"/, "feel.js is cached for offline use");
+
+assert.match(app, /elements\.answerDock\.dataset\.result = mockMode \? "" :/, "timed exams keep a neutral answer dock");
 
 console.log("Audit-TakkenFeel: OK");

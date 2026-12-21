@@ -8542,6 +8542,8 @@
     elements.answerDock.classList.toggle("is-mock-mode", visible && mockMode);
     document.body.classList.toggle("has-answer-dock", visible);
     if (!visible) return;
+    // Colors the dock like a correct/wrong feedback sheet; timed exams keep their neutral look.
+    elements.answerDock.dataset.result = mockMode ? "" : (answered.correct ? "correct" : "wrong");
 
     if (mockMode) {
       const targetId = nextTargetId();
