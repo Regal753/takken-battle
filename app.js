@@ -3726,6 +3726,7 @@
       render();
       return false;
     }
+    FEEL?.importData?.(input?.feel);
     setSaveTransferStatus(`引継ぎ完了: ${summary}`);
     render();
     return true;
@@ -3740,7 +3741,10 @@
 
   function createSaveBackupAsset() {
     const savePackage = SAVE_TRANSFER.createSavePackage(state);
-    const json = JSON.stringify(savePackage, null, 2);
+    // The streak/freeze record lives outside the study save; it rides along beside the
+    // integrity-checked package, and older versions simply ignore the extra field.
+    const feel = FEEL?.exportData?.();
+    const json = JSON.stringify(feel ? { ...savePackage, feel } : savePackage, null, 2);
     const fileName = `takken-battle-save-${todayKey().replace(/-/g, "")}.json`;
     const mimeType = "application/json";
     const blob = new Blob([json], { type: `${mimeType};charset=utf-8` });
@@ -15057,7 +15061,8 @@
       progression: nextProgression,
       adventureDays: Object.keys(state.adventureDays || {}),
       today: todayKey(),
-      anchor: elements.choices?.querySelectorAll(".choice-button")[index]
+      anchor: elements.choices?.querySelectorAll(".choice-button")[index],
+      combo: nextStreak
     });
     logStudyEvent("answer", {
       question: {

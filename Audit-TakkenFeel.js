@@ -39,6 +39,19 @@ assert.deepEqual(feel.bridgeWithFreezes(["2026-12-20"], [], 2, "2026-12-21"), { 
 assert.deepEqual(feel.bridgeWithFreezes([], [], 2, "2026-12-21"), { bridged: [], freezesLeft: 2 }, "nothing to protect without an earlier streak");
 assert.deepEqual(feel.streakFromDays(["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"], "2026-12-21").count, 4, "frozen days count toward the streak once bridged");
 
+// Backup merge keeps the larger count per day and the union of frozen days; the sound setting stays per device.
+const merged = feel.mergeStores(
+  { muted: true, days: { "2026-12-20": { answers: 5, correct: 4, xp: 400 } }, freezes: 0, frozen: ["2026-12-10"] },
+  { muted: false, days: { "2026-12-20": { answers: 3, correct: 3, xp: 500 }, "2026-12-19": { answers: 2, correct: 1, xp: 80 } }, freezes: 2, frozen: ["2026-12-12"] }
+);
+assert.equal(merged.muted, true);
+assert.deepEqual(merged.days["2026-12-20"], { answers: 5, correct: 4, xp: 500 });
+assert.deepEqual(merged.days["2026-12-19"], { answers: 2, correct: 1, xp: 80 });
+assert.deepEqual(merged.frozen, ["2026-12-10", "2026-12-12"]);
+assert.equal(merged.freezes, 2);
+assert.deepEqual(feel.mergeStores({ freezes: 1 }, "junk").freezes, 1, "a malformed backup field changes nothing");
+assert.deepEqual(feel.mergeStores({ freezes: 1 }, [1, 2]).freezes, 1);
+
 assert.equal(feel.comboCall(3), "3問連続正解！");
 assert.equal(feel.comboCall(4), "");
 assert.equal(feel.comboCall(10), "10問連続正解！");
@@ -66,5 +79,13 @@ assert.ok(index.indexOf("feel.js?v=") > 0 && index.indexOf("feel.js?v=") < index
 assert.match(fs.readFileSync("service-worker.js", "utf8"), /"feel\.js"/, "feel.js is cached for offline use");
 
 assert.match(app, /elements\.answerDock\.dataset\.result = mockMode \? "" :/, "timed exams keep a neutral answer dock");
+
+const backupBody = app.slice(app.indexOf("  function createSaveBackupAsset() {"), app.indexOf("  function recordSaveBackup("));
+assert.match(backupBody, /const savePackage = SAVE_TRANSFER\.createSavePackage\(state\);/, "the integrity-checked package stays unchanged");
+assert.match(backupBody, /feel \? \{ \.\.\.savePackage, feel \} : savePackage/, "the feel record rides beside the package, not inside the hashed state");
+const importBody = app.slice(app.indexOf("  function importSavePackage("), app.indexOf("  let pendingSaveBackupDownload"));
+assert.ok(importBody.indexOf("saveState({ replace: true, preserveExposure: true })") < importBody.indexOf("FEEL?.importData?.(input?.feel)"),
+  "the feel record is merged only after the imported study save is written");
+assert.match(app, /combo: nextStreak/, "main answers use the on-screen COMBO for pitch and callouts");
 
 console.log("Audit-TakkenFeel: OK");

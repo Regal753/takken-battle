@@ -9742,6 +9742,7 @@ body.has-answer-dock .pwa-update-notice { bottom: calc(158px + env(safe-area-ins
 }
 .chest-copy .feel-streak span { display: inline; margin: 0; color: inherit; font-size: inherit; }
 .chest-copy .feel-streak[data-active="false"] { filter: grayscale(1); opacity: 0.7; }
+.chest-copy .feel-streak[data-active="false"]:not([data-count="0"]) > span:last-of-type::after { content: "・今日まだ"; }
 .chest-copy .feel-streak .feel-streak-count { font-size: 13px; }
 
 @keyframes feel-pop {
@@ -9833,7 +9834,7 @@ body.has-answer-dock .pwa-update-notice { bottom: calc(158px + env(safe-area-ins
 .feel-result {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 90;
   display: grid;
   place-items: center;
   padding: 18px;
@@ -9879,9 +9880,9 @@ body.has-answer-dock .pwa-update-notice { bottom: calc(158px + env(safe-area-ins
 .feel-streak-number { color: #ffb067; font-size: 52px; font-weight: 950; margin-right: 4px; }
 .feel-streak-lead { margin: 0 0 14px; color: #f3dcc4; font-size: 14px; line-height: 1.6; }
 .feel-streak-note { margin: 8px 0 0; color: #d9c7b4; font-size: 12px; font-weight: 800; }
-.feel-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.feel-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .feel-week-day { display: grid; gap: 4px; justify-items: center; padding: 6px 0; border-radius: 10px; background: rgba(0, 0, 0, 0.25); }
-.feel-week-day i { display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid rgba(255, 255, 255, 0.18); border-radius: 999px; font-style: normal; font-size: 16px; }
+.feel-week-day i { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid rgba(255, 255, 255, 0.18); border-radius: 999px; font-style: normal; font-size: 16px; }
 .feel-week-day b { color: var(--muted); font-size: 11px; }
 .feel-week-day[data-state="done"] i { border-color: #ff9a3c; background: rgba(255, 140, 40, 0.22); }
 .feel-week-day[data-state="frozen"] i { border-color: var(--blue-strong); background: rgba(107, 196, 232, 0.2); }

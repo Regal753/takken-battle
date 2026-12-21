@@ -96,9 +96,31 @@
     return store;
   }
 
+  // JSONバックアップから戻すとき：同じ日は多い方を残し、フリーズで守った日も合わせる。効果音の設定は端末ごと。
+  function mergeStores(current, incoming) {
+    const base = normalizeStore(current);
+    if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return base;
+    const other = normalizeStore({ days: incoming.days, frozen: incoming.frozen, freezes: incoming.freezes });
+    const days = { ...base.days };
+    Object.entries(other.days).forEach(([day, value]) => {
+      const mine = days[day] || { answers: 0, correct: 0, xp: 0 };
+      days[day] = {
+        answers: Math.max(mine.answers, value.answers),
+        correct: Math.max(mine.correct, value.correct),
+        xp: Math.max(mine.xp, value.xp)
+      };
+    });
+    return normalizeStore({
+      ...base,
+      days,
+      frozen: [...base.frozen, ...other.frozen],
+      freezes: Math.max(base.freezes, other.freezes)
+    });
+  }
+
   const api = {
     VERSION, STORAGE_KEY, RESULT_EVERY, FREEZE_MAX, FREEZE_EVERY, SCALE_STEPS,
-    comboSemitones, comboCall, streakFromDays, bridgeWithFreezes, shouldShowResult, weekOf, normalizeStore
+    comboSemitones, comboCall, streakFromDays, bridgeWithFreezes, shouldShowResult, weekOf, normalizeStore, mergeStores
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (!root || typeof document === "undefined") return;
@@ -115,6 +137,8 @@
   let lastToday = "";
   let resultCard = null;
   let returnFocus = null;
+  let lessonMark = Date.now();
+  const FIRST_QUESTION_CAP_MS = 180000;
 
   function freshLesson() {
     return { answers: 0, correct: 0, xp: 0, chest: false, startedAt: 0 };
@@ -275,6 +299,7 @@
     const streak = currentStreak();
     badge.dataset.active = String(streak.activeToday);
     badge.dataset.freezes = String(store.freezes);
+    badge.dataset.count = String(streak.count);
     badge.querySelector(".feel-streak-count").textContent = String(streak.count);
     const freezeText = store.freezes ? `。フリーズ${store.freezes}個` : "";
     badge.setAttribute("aria-label", streak.activeToday
@@ -321,6 +346,7 @@
 
   function closeResult() {
     if (!resultCard) return;
+    lessonMark = Date.now();
     resultCard.remove();
     resultCard = null;
     document.removeEventListener("keydown", onResultKey, true);
@@ -483,12 +509,14 @@
 
   // 保存が成功した解答の直後だけ呼ぶ。時間演習（模試）では正誤を伏せるため呼ばない。
   function onAnswer({ correct, xp = 0, levelUp = false, chestOpened = false, questComplete = false,
-    progression = null, adventureDays = null, today = "", anchor = null } = {}) {
+    progression = null, adventureDays = null, today = "", anchor = null, combo = null } = {}) {
     const isCorrect = correct === true;
     const gained = Math.max(0, Number(xp) || 0);
     sessionAnswers += 1;
-    sessionCombo = isCorrect ? sessionCombo + 1 : 0;
-    if (!lesson.startedAt) lesson.startedAt = Date.now();
+    // 通常問題は画面のCOMBO表示と同じ数で音程と声かけを決める。ほかの演習はこの画面を開いている間の連続正解。
+    sessionCombo = Number.isInteger(combo) && combo >= 0 ? combo : (isCorrect ? sessionCombo + 1 : 0);
+    // 最初の1問を考えた時間も含める（放置した時間を数えないよう3分で頭打ち）。
+    if (!lesson.startedAt) lesson.startedAt = Date.now() - Math.min(FIRST_QUESTION_CAP_MS, Date.now() - lessonMark);
     lesson.answers += 1;
     lesson.correct += isCorrect ? 1 : 0;
     lesson.xp += gained;
@@ -535,6 +563,18 @@
     renderStreak();
   }
 
+  function exportData() {
+    return { version: VERSION, days: store.days, frozen: store.frozen, freezes: store.freezes };
+  }
+
+  function importData(incoming) {
+    if (!incoming || typeof incoming !== "object") return false;
+    store = mergeStores(store, incoming);
+    writeStore();
+    renderStreak();
+    return true;
+  }
+
   function toggleSound() {
     store.muted = !store.muted;
     writeStore();
@@ -551,5 +591,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind, { once: true });
   else bind();
 
-  root.TAKKEN_FEEL = { ...api, onAnswer, syncStreak, toggleSound, clearHistory, isMuted: () => store.muted };
+  root.TAKKEN_FEEL = { ...api, onAnswer, syncStreak, toggleSound, clearHistory, exportData, importData, isMuted: () => store.muted };
 })(typeof window !== "undefined" ? window : null);
