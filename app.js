@@ -1075,40 +1075,85 @@
   });
 
   // レッスン画面（lesson.js）が読む窓口。正誤・記録・再出題は本体の関数をそのまま呼ぶ。
+  // drill はノック（実践問題）、quiz は単元の1問ずつの問題。
   window.TAKKEN_LESSON_PROVIDER = Object.freeze({
-    snapshot: () => {
-      const drill = state.practicalDrill;
-      const stage = drill?.stage || "idle";
-      const active = stage === "active" || stage === "retry";
-      const attempt = active ? drill.currentAttempt : null;
-      const question = active ? currentPresentedPracticalQuestion() : null;
-      return {
-        stage,
-        active: active && Boolean(question),
-        position: active ? drill.position : 0,
-        total: active ? drill.queue.length : 0,
-        retry: stage === "retry",
-        vocabulary: drill?.bankId === VOCABULARY_BANK_ID,
-        mock: isMockMode(),
-        grounding: active && restrictionGroundingRequired(drill),
-        questionId: question?.id || "",
-        attempt: attempt
-          ? { selected: attempt.selected, correct: Boolean(attempt.correct), confidence: attempt.confidence || "" }
-          : null,
-        correctIndex: attempt && question ? question.answer : -1,
-        answerText: attempt && question ? practicalChoiceAnswerText(question, question.answer) : "",
-        explain: attempt && question ? String(question.explain || "") : ""
-      };
-    },
-    answer: (index) => answerPracticalDrill(index),
-    forecast: (value) => setPracticalForecast(value),
-    confidence: (value) => setPracticalConfidence(value),
-    next: () => advancePracticalDrill(),
-    pause: () => pausePracticalDrill(),
-    notice: (message) => {
-      setTodayCommandStatus(message);
-      focusCurrentPracticalContext();
-    }
+    drill: Object.freeze({
+      snapshot: () => {
+        const drill = state.practicalDrill;
+        const stage = drill?.stage || "idle";
+        const active = stage === "active" || stage === "retry";
+        const attempt = active ? drill.currentAttempt : null;
+        const question = active ? currentPresentedPracticalQuestion() : null;
+        return {
+          stage,
+          active: active && Boolean(question),
+          position: active ? drill.position : 0,
+          total: active ? drill.queue.length : 0,
+          retry: stage === "retry",
+          vocabulary: drill?.bankId === VOCABULARY_BANK_ID,
+          mock: isMockMode(),
+          grounding: active && restrictionGroundingRequired(drill),
+          questionId: question?.id || "",
+          attempt: attempt
+            ? { selected: attempt.selected, correct: Boolean(attempt.correct), confidence: attempt.confidence || "" }
+            : null,
+          correctIndex: attempt && question ? question.answer : -1,
+          answerText: attempt && question ? practicalChoiceAnswerText(question, question.answer) : "",
+          explain: attempt && question ? String(question.explain || "") : ""
+        };
+      },
+      answer: (index) => answerPracticalDrill(index),
+      forecast: (value) => setPracticalForecast(value),
+      confidence: (value) => setPracticalConfidence(value),
+      next: () => advancePracticalDrill(),
+      pause: () => pausePracticalDrill(),
+      notice: (message) => {
+        setTodayCommandStatus(message);
+        focusCurrentPracticalContext();
+      }
+    }),
+    quiz: Object.freeze({
+      snapshot: () => {
+        const question = isMockMode() || state.finished ? null : currentQuestion();
+        const answered = question && state.answered && !state.answered.mock && state.answered.id === question.id
+          ? state.answered : null;
+        return {
+          stage: question ? "active" : "idle",
+          active: Boolean(question),
+          mock: isMockMode(),
+          grounding: Boolean(question && !answered && isCutCheckLocked(question)),
+          questionId: question?.id || "",
+          label: question?.chapter?.topicLabel || question?.chapter?.label || question?.tag || "",
+          attempt: answered
+            // 正解は「言えた／迷った」を毎回たずねる（本体は正解を言えた扱いで先に記録している）。
+            ? { selected: answered.selected, correct: Boolean(answered.correct), confidence: answered.correct ? "" : "wrong" }
+            : null,
+          correctIndex: answered ? question.answer : -1,
+          answerText: answered ? String(question.choices[question.answer] || "") : "",
+          explain: answered ? String(question.explain || "") : ""
+        };
+      },
+      answer: (index) => answer(index),
+      confidence: (value) => {
+        if (!state.answered?.id || !["clear", "unsure"].includes(value)) return;
+        setConfidence(state.answered.id, value);
+      },
+      next: () => new Promise((resolve) => {
+        const before = currentId();
+        nextQuestion();
+        const started = Date.now();
+        const wait = () => {
+          if (!state.answered || state.finished || currentId() !== before || Date.now() - started > 4000) resolve();
+          else window.setTimeout(wait, 40);
+        };
+        wait();
+      }),
+      pause: () => {},
+      notice: (message) => {
+        setTodayCommandStatus(message);
+        elements.quizCard?.scrollIntoView({ block: "start" });
+      }
+    })
   });
 
   const TOPIC_REFS = {

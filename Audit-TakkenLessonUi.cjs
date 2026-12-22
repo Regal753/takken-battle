@@ -152,6 +152,41 @@ async function shot(page, name) {
     assert.equal((await savedDrill(page)).stage, "active", "closing pauses without discarding the set");
     await shot(page, "6-closed");
 
+    // ホーム：道のりから単元を選び、その単元の問題をレッスン画面で解く。
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains("home-mode")), false,
+      "automation keeps the full study screen unless home is opened explicitly");
+    assert.equal(await page.evaluate(() => window.TAKKEN_HOME.show()), true);
+    await page.locator(".home").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#quizCard").isVisible(), false, "home replaces the dense page");
+    assert.ok(await page.locator(".home-node").count() >= 40, "every unit is on the path");
+    assert.equal(await page.locator(".home-step.is-current").count(), 1, "one unit says where to start");
+    assert.ok((await page.locator(".home-start").textContent()).trim().length > 0, "today's lesson has a start button");
+    await shot(page, "7-home");
+    await page.locator(".home-step.is-current .home-node").click();
+    await page.locator(".home-pop-start").waitFor({ state: "visible" });
+    await shot(page, "8-home-pop");
+    await page.locator(".home-pop-start").click();
+    await page.waitForFunction(() => window.TAKKEN_LESSON.isOpen() && window.TAKKEN_LESSON.kind() === "quiz");
+    assert.equal(await page.locator(".lesson-choice").count(), await page.locator("#choices .choice-button").count());
+    assert.match(await page.locator(".lesson-kind").textContent(), /1問目 \/ 10問/);
+    const quizBefore = await page.evaluate(() => window.TAKKEN_LESSON_PROVIDER.quiz.snapshot().questionId);
+    await page.locator('.lesson-choice[data-lesson-choice="0"]').click();
+    await page.locator('[data-lesson="check"]').click();
+    assert.ok(["correct", "wrong"].includes(await page.locator(".lesson-foot").getAttribute("data-state")));
+    assert.equal(await page.evaluate(() => Boolean(window.TAKKEN_LESSON_PROVIDER.quiz.snapshot().attempt)), true, "the unit answer is recorded");
+    await page.waitForTimeout(400);
+    await shot(page, "9-quiz-answered");
+    await page.locator(".lesson-actions .lesson-btn-primary").click();
+    await page.locator('.lesson-foot[data-state="idle"]').waitFor({ timeout: 6000 });
+    assert.notEqual(await page.evaluate(() => window.TAKKEN_LESSON_PROVIDER.quiz.snapshot().questionId), quizBefore, "続ける moves to the next unit question");
+    assert.match(await page.locator(".lesson-kind").textContent(), /2問目 \/ 10問/);
+    await page.locator('[data-lesson="close"]').click();
+    await page.locator(".home").waitFor({ state: "visible" });
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains("home-mode")), true, "closing a unit lesson returns home");
+    await page.locator(".home-all").click();
+    assert.equal(await page.locator("#quizCard").isVisible(), true, "the full study menu is one tap away");
+    assert.equal(await page.locator(".home-back").isVisible(), true, "and home is one tap back");
+
     assert.deepEqual(errors, [], "no page errors");
     console.log(`Audit-TakkenLessonUi: OK (${shots.join(", ")})`);
   } finally {

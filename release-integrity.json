@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "20261223-lesson-screen-1f33e616ac41",
-  "digest": "sha256:1f33e616ac41513742a305a4b5595ad30eeb4636ef996657afe96bb168b080bf",
-  "assetCount": 88,
+  "version": "20261223-lesson-home-cd4c46b77221",
+  "digest": "sha256:cd4c46b772217dd7969e4c62999a8cc9c014100ab9c98f156d2615daea13fd57",
+  "assetCount": 89,
   "assets": [
     {
       "path": "app.js",
-      "sha256": "e6fa856d20cd40f8eae14215c706844caf518aa2c2beb98ae359d3fcef46807e"
+      "sha256": "a823c7558f8e7e0f8391bc2d8e0937d15592bff044945fd4285d7b6d989451f7"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -173,12 +173,16 @@
       "sha256": "fe38484691ea521aae660c450e5832842d3a2e4112ec29e2dd0d05a7bb96c57d"
     },
     {
+      "path": "home.js",
+      "sha256": "12848386cd23d75ff3741f94ca74b6aa47c30613de50d5bd1d28d0d29d31d958"
+    },
+    {
       "path": "index.html",
-      "sha256": "704d5012ec852aaaab3ef3978b7e738c15c2c125668b2a5aa008c4c756e30014"
+      "sha256": "757b141f347f2d5b4c4a9ac06c47ea805325d380e7bef7d1d7e2bf87c3e5ecaa"
     },
     {
       "path": "lesson.js",
-      "sha256": "db891c0c798ef099168ff04dcf72e4abd772208eb85b1d03a1e4270fe5c4e59a"
+      "sha256": "5108c0a7adda53a59eac2fa5038c0c7ba2d1300df3f8faa5a4d33f91ef00bbf0"
     },
     {
       "path": "manifest.webmanifest",
@@ -314,7 +318,7 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "1e95243dffff986c15bd25e57f18b320f2d4b779e21932a7f22f3279382e371b"
+      "sha256": "954d6612c8230902bffa56587f40836d9418076ba004f7f1e0836d36ad327e3e"
     },
     {
       "path": "sitemap.xml",
@@ -330,7 +334,7 @@
     },
     {
       "path": "styles.css",
-      "sha256": "8911ab9a72430546fc8859b4013428adbd11a7c67159ef957e7307ac9689b7c6"
+      "sha256": "7da956b40cb23fe4cb5901288667fb819c076c562d79fd40ede7fd7c85113d57"
     },
     {
       "path": "subject-sprint-bank.js",

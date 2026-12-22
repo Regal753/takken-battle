@@ -29,15 +29,20 @@ assert.equal(lesson.completeTitle({ answered: 3, correct: 3, accuracy: 100 }), "
 assert.equal(lesson.completeTitle({ answered: 5, correct: 4, accuracy: 80 }), "レッスン完了！");
 assert.equal(lesson.completeTitle({ answered: 5, correct: 1, accuracy: 20 }), "おつかれさま！");
 assert.equal(lesson.PREF_KEY, "takken-battle-lesson-v1", "the screen preference lives outside the main study save");
+assert.equal(lesson.QUIZ_LESSON_SIZE, 10, "a unit lesson is ten questions");
 
 const app = fs.readFileSync("app.js", "utf8");
 const start = app.indexOf("window.TAKKEN_LESSON_PROVIDER");
-const provider = app.slice(start, app.indexOf("  });", start));
-assert.match(provider, /answer: \(index\) => answerPracticalDrill\(index\)/, "answers go through the drill's own save path");
+const provider = app.slice(start, app.indexOf("  const TOPIC_REFS = {", start));
+assert.match(provider, /answer: \(index\) => answerPracticalDrill\(index\)/, "knock answers go through the drill's own save path");
 assert.match(provider, /confidence: \(value\) => setPracticalConfidence\(value\)/);
 assert.match(provider, /next: \(\) => advancePracticalDrill\(\)/);
 assert.match(provider, /forecast: \(value\) => setPracticalForecast\(value\)/);
 assert.match(provider, /grounding: active && restrictionGroundingRequired\(drill\)/, "grounding checks stay on the full screen");
+assert.match(provider, /answer: \(index\) => answer\(index\)/, "unit questions go through the quiz card's own answer path");
+assert.match(provider, /setConfidence\(state\.answered\.id, value\)/, "a hesitant correct answer is recorded through the app");
+assert.match(provider, /grounding: Boolean\(question && !answered && isCutCheckLocked\(question\)\)/, "the all-choice check stays on the full screen");
+assert.match(provider, /const question = isMockMode\(\) \|\| state\.finished \? null : currentQuestion\(\);/, "never during a timed exam");
 assert.doesNotMatch(provider, /saveState\(|state\.[a-zA-Z]+ =/, "the lesson provider never writes the study state itself");
 assert.match(app, /if \(force && window\.TAKKEN_LESSON\?\.open\(\)\) return;/, "only a learner-started set opens the lesson screen");
 

@@ -5,6 +5,20 @@
 // この画面は本体が描いた問題文と選択肢を写して見せるだけ。問題・解説の文面は変えない。
 (function exposeLesson(root) {
   const PREF_KEY = "takken-battle-lesson-v1";
+  const QUIZ_LESSON_SIZE = 10;
+  // 種類ごとの、本体の画面の要素。
+  const SOURCES = {
+    drill: {
+      prompt: "#practicalDrillPrompt",
+      choices: "#practicalDrillChoices .practical-drill-choice",
+      detail: ["#practicalDrillReasoning", "#practicalDrillSources"]
+    },
+    quiz: {
+      prompt: "#questionText",
+      choices: "#choices .choice-button",
+      detail: ["#feedbackBox .answer-grid", "#explainText"]
+    }
+  };
 
   // 進み具合のバー（0〜1）。解答済みの問題も1問として数える。
   function progressRatio({ position = 0, total = 0, answered = false } = {}) {
@@ -48,13 +62,15 @@
     return "おつかれさま！";
   }
 
-  const api = { progressRatio, sheetActions, lessonSummary, completeTitle, PREF_KEY };
+  const api = { progressRatio, sheetActions, lessonSummary, completeTitle, PREF_KEY, QUIZ_LESSON_SIZE };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof document === "undefined") return;
 
   const view = {
     el: null,
     open: false,
+    kind: "drill",
+    busy: false,
     log: [],
     startedAt: 0,
     selected: -1,
@@ -64,7 +80,22 @@
     returnFocus: null
   };
 
-  function provider() { return root.TAKKEN_LESSON_PROVIDER || null; }
+  function provider(kind = view.kind) { return root.TAKKEN_LESSON_PROVIDER?.[kind] || null; }
+  function sources() { return SOURCES[view.kind] || SOURCES.drill; }
+
+  // quiz は本体に「全何問」がないので、このレッスンの10問で数える。
+  function snapshotOf(kind = view.kind) {
+    const snap = provider(kind)?.snapshot();
+    if (!snap || kind !== "quiz") return snap;
+    const answeredHere = view.open && view.kind === "quiz" ? view.log.length : 0;
+    return {
+      ...snap,
+      position: Math.max(0, answeredHere - (snap.attempt ? 1 : 0)),
+      total: QUIZ_LESSON_SIZE,
+      retry: false,
+      vocabulary: false
+    };
+  }
 
   function readPref() {
     try { return JSON.parse(root.localStorage.getItem(PREF_KEY) || "{}") || {}; } catch { return {}; }
@@ -97,10 +128,11 @@
   }
 
   function classicChoices() {
-    return [...document.querySelectorAll("#practicalDrillChoices .practical-drill-choice")];
+    return [...document.querySelectorAll(sources().choices)];
   }
 
   function visibleForecastButtons() {
+    if (view.kind !== "drill") return [];
     const group = document.querySelector("#practicalDrillForecast");
     if (!group || group.hidden) return [];
     return [...group.querySelectorAll("[data-practical-forecast]")].filter((button) => !button.hidden);
@@ -167,13 +199,16 @@
     return Boolean(snap && snap.active && !snap.mock && !(snap.grounding && !snap.attempt));
   }
 
-  function open({ force = false } = {}) {
-    const source = provider();
+  function open({ force = false, kind = "drill" } = {}) {
+    if (!SOURCES[kind]) return false;
+    const source = provider(kind);
     if (!source) return false;
     const snap = source.snapshot();
     if (!canOpen(snap)) return false;
     if (!force && (root.navigator?.webdriver || readPref().classic)) return false;
     if (!view.el) view.el = build();
+    if (view.open && view.kind !== kind) close();
+    view.kind = kind;
     if (!view.open) {
       view.log = [];
       view.startedAt = Date.now();
@@ -192,7 +227,7 @@
     return true;
   }
 
-  function close({ pause = false } = {}) {
+  function close({ pause = false, reason = "" } = {}) {
     if (!view.el || !view.open) return;
     view.open = false;
     view.el.hidden = true;
@@ -201,6 +236,7 @@
     const target = view.returnFocus;
     view.returnFocus = null;
     if (!pause && target?.isConnected) target.focus?.({ preventScroll: true });
+    document.dispatchEvent(new CustomEvent("takken-lesson-close", { detail: { kind: view.kind, reason: reason || (pause ? "pause" : "close"), answered: view.log.length } }));
   }
 
   function focusFirst() {
@@ -218,17 +254,18 @@
   function render() {
     if (!view.open) return;
     const source = provider();
-    const snap = source?.snapshot();
+    const snap = snapshotOf();
     if (!snap) { close(); return; }
-    if (!snap.active) {
-      if (snap.stage === "complete" && view.log.length) showDone();
+    const quizDone = view.kind === "quiz" && view.log.length >= QUIZ_LESSON_SIZE && !snap.attempt;
+    if (!snap.active || quizDone) {
+      if ((snap.stage === "complete" || view.kind === "quiz") && view.log.length) showDone();
       else close();
       return;
     }
     if (snap.grounding && !snap.attempt) {
-      // 法令の根拠チェックは本体の画面でしかできないので、そちらへ戻す。
-      close();
-      source.notice?.("この問題は根拠チェックがあるので、詳しい画面で解きます。");
+      // 根拠チェック・全肢チェックは本体の画面でしかできないので、そちらへ戻す。
+      close({ reason: "handoff" });
+      source.notice?.("この問題は先にチェックがあるので、詳しい画面で解きます。");
       return;
     }
     q(".lesson-done").hidden = true;
@@ -242,9 +279,12 @@
     const combo = q(".lesson-combo");
     combo.textContent = view.combo >= 2 ? `🔥 ${view.combo}` : "";
     combo.classList.toggle("is-hot", view.combo >= 5);
-    q(".lesson-kind").textContent = snap.retry ? "まちがえた問題をもう一度" : snap.vocabulary ? "この用語の意味は？" : `第${snap.position + 1}問 / 全${snap.total}問`;
+    q(".lesson-kind").textContent = snap.retry ? "まちがえた問題をもう一度"
+      : snap.vocabulary ? "この用語の意味は？"
+        : view.kind === "quiz" ? `${snap.label ? `${snap.label}・` : ""}${snap.position + 1}問目 / ${snap.total}問`
+          : `第${snap.position + 1}問 / 全${snap.total}問`;
 
-    q(".lesson-prompt").replaceChildren(cloneContent(document.querySelector("#practicalDrillPrompt")));
+    q(".lesson-prompt").replaceChildren(cloneContent(document.querySelector(sources().prompt)));
 
     const forecastButtons = snap.attempt ? [] : visibleForecastButtons();
     const needsForecast = forecastButtons.length > 0 && !forecastButtons.some((button) => button.getAttribute("aria-pressed") === "true");
@@ -277,7 +317,7 @@
         body.append(line);
       }
       body.append(cloneContent(button));
-      body.querySelectorAll(".practical-choice-number, .practical-choice-marker").forEach((node) => node.remove());
+      body.querySelectorAll(".practical-choice-number, .practical-choice-marker, .choice-number").forEach((node) => node.remove());
       card.append(key, body);
       const locked = Boolean(snap.attempt) || needsForecast;
       card.disabled = locked;
@@ -324,10 +364,11 @@
     const detail = q(".lesson-detail");
     detail.hidden = !view.detailOpen;
     if (view.detailOpen) {
-      detail.replaceChildren(
-        cloneContent(document.querySelector("#practicalDrillReasoning")),
-        cloneContent(document.querySelector("#practicalDrillSources"))
-      );
+      detail.replaceChildren(...sources().detail.map((selector) => {
+        const part = make("div", "lesson-detail-part");
+        part.append(cloneContent(document.querySelector(selector)));
+        return part;
+      }));
     }
     actions.replaceChildren(...sheetActions(snap.attempt).map((action) => {
       const button = make("button", `lesson-btn ${action.primary ? "lesson-btn-primary" : "lesson-btn-ghost"}`, action.label);
@@ -361,9 +402,8 @@
   }
 
   function choose(index) {
-    const source = provider();
-    const snap = source?.snapshot();
-    if (!snap?.active || snap.attempt) return;
+    const snap = snapshotOf();
+    if (view.busy || !snap?.active || snap.attempt) return;
     const count = classicChoices().length;
     if (!Number.isInteger(index) || index < 0 || index >= count) return;
     view.selected = view.selected === index ? -1 : index;
@@ -373,14 +413,14 @@
 
   function check() {
     const source = provider();
-    const snap = source?.snapshot();
-    if (!snap?.active || snap.attempt || view.selected < 0) return;
+    const snap = snapshotOf();
+    if (view.busy || !snap?.active || snap.attempt || view.selected < 0) return;
     const questionId = snap.questionId;
     source.answer(view.selected);
     const after = source.snapshot();
     if (!after.attempt) {
       // 保存に失敗したときは本体が理由を出しているので、そちらを見せる。
-      close();
+      close({ reason: "handoff" });
       return;
     }
     view.log.push({ id: questionId, correct: after.attempt.correct });
@@ -394,18 +434,29 @@
     root.requestAnimationFrame?.(() => focusFirst());
   }
 
-  function advance(confidence) {
+  async function advance(confidence) {
     const source = provider();
     const snap = source?.snapshot();
-    if (!snap?.active || !snap.attempt) return;
-    if (confidence) source.confidence(confidence);
-    const mid = source.snapshot();
-    if (mid.attempt && mid.attempt.correct && !mid.attempt.confidence) { render(); return; }
-    source.next();
+    if (view.busy || !snap?.active || !snap.attempt) return;
+    if (view.kind === "quiz") {
+      // 本体は正解を「言えた」で記録済み。迷ったときだけ記録を直す。
+      if (confidence === "uncertain") source.confidence("unsure");
+    } else {
+      if (confidence) source.confidence(confidence);
+      const mid = source.snapshot();
+      if (mid.attempt && mid.attempt.correct && !mid.attempt.confidence) { render(); return; }
+    }
+    view.busy = true;
+    q(".lesson-actions")?.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+    try {
+      await source.next();
+    } finally {
+      view.busy = false;
+    }
     view.selected = -1;
     view.detailOpen = false;
     render();
-    q(".lesson-body").scrollTop = 0;
+    if (view.open) q(".lesson-body").scrollTop = 0;
     root.requestAnimationFrame?.(() => focusFirst());
   }
 
@@ -424,12 +475,12 @@
     const action = event.target.closest("[data-lesson]")?.dataset.lesson;
     if (!action) return;
     if (action === "close") close({ pause: true });
-    else if (action === "classic") { writePref({ ...readPref(), classic: true }); close(); }
+    else if (action === "classic") { writePref({ ...readPref(), classic: true }); close({ reason: "classic" }); }
     else if (action === "check") check();
     else if (action === "next") advance("");
     else if (action === "confident" || action === "uncertain") advance(action);
     else if (action === "more") { view.detailOpen = !view.detailOpen; render(); }
-    else if (action === "finish") close();
+    else if (action === "finish") close({ reason: "finish" });
   }
 
   function onKey(event) {
@@ -445,7 +496,7 @@
       return;
     }
     if (event.target.closest?.("a")) return;
-    const snap = provider()?.snapshot();
+    const snap = snapshotOf();
     if (!snap?.active) return;
     if (!snap.attempt && /^[1-4]$/.test(event.key)) { event.preventDefault(); choose(Number(event.key) - 1); return; }
     if (event.key === "Enter" && !event.target.closest?.(".lesson-actions, .lesson-top, .lesson-more, .lesson-classic, .lesson-forecast")) {
@@ -473,5 +524,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountResumeButton, { once: true });
   else mountResumeButton();
 
-  root.TAKKEN_LESSON = { ...api, open, close, render, isOpen: () => view.open };
+  root.TAKKEN_LESSON = { ...api, open, close, render, isOpen: () => view.open, kind: () => view.kind };
 })(typeof window !== "undefined" ? window : globalThis);
