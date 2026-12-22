@@ -16,8 +16,9 @@ releaseIntegrityTools.assertVersionMatchesDigest(releaseIntegrity.version, relea
 // Five cited rule cards, 15 transfer questions and their answer flow add about 44 KB raw / 15 KB gzip.
 // The answer-feel layer (feel.js: synthesized sounds, combo calls, streak with freezes and milestones, result cards, backup merge) adds about 28 KB raw / 9.5 KB gzip.
 // The adventure map, achievements (quest-map.js) and the opt-in visitor counter (usage-counter.js) add about 22 KB raw / 7 KB gzip.
+// The full-screen lesson (lesson.js: one question per screen, check button, result sheet) adds about 17 KB raw / 5 KB gzip.
 const MAX_PUBLIC_JS_BYTES = 2950000;
-const MAX_PUBLIC_JS_GZIP_BYTES = 765000;
+const MAX_PUBLIC_JS_GZIP_BYTES = 772000;
 const RELEASE_CONTRACT_PATHS = [
   "index.html",
   "pwa-runtime.js",

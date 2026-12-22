@@ -1074,6 +1074,43 @@
     }
   });
 
+  // レッスン画面（lesson.js）が読む窓口。正誤・記録・再出題は本体の関数をそのまま呼ぶ。
+  window.TAKKEN_LESSON_PROVIDER = Object.freeze({
+    snapshot: () => {
+      const drill = state.practicalDrill;
+      const stage = drill?.stage || "idle";
+      const active = stage === "active" || stage === "retry";
+      const attempt = active ? drill.currentAttempt : null;
+      const question = active ? currentPresentedPracticalQuestion() : null;
+      return {
+        stage,
+        active: active && Boolean(question),
+        position: active ? drill.position : 0,
+        total: active ? drill.queue.length : 0,
+        retry: stage === "retry",
+        vocabulary: drill?.bankId === VOCABULARY_BANK_ID,
+        mock: isMockMode(),
+        grounding: active && restrictionGroundingRequired(drill),
+        questionId: question?.id || "",
+        attempt: attempt
+          ? { selected: attempt.selected, correct: Boolean(attempt.correct), confidence: attempt.confidence || "" }
+          : null,
+        correctIndex: attempt && question ? question.answer : -1,
+        answerText: attempt && question ? practicalChoiceAnswerText(question, question.answer) : "",
+        explain: attempt && question ? String(question.explain || "") : ""
+      };
+    },
+    answer: (index) => answerPracticalDrill(index),
+    forecast: (value) => setPracticalForecast(value),
+    confidence: (value) => setPracticalConfidence(value),
+    next: () => advancePracticalDrill(),
+    pause: () => pausePracticalDrill(),
+    notice: (message) => {
+      setTodayCommandStatus(message);
+      focusCurrentPracticalContext();
+    }
+  });
+
   const TOPIC_REFS = {
     "免許": "第1分冊 宅建業法 / 免許",
     "宅建士": "第1分冊 宅建業法 / 宅建士",
@@ -10591,6 +10628,8 @@
   function focusCurrentPracticalContext({ force = false } = {}) {
     const drill = state.practicalDrill;
     if (!["active", "retry"].includes(drill?.stage)) return;
+    // 学習者が自分で始めた・再開したときは、1問ずつ全画面のレッスン画面で開く。
+    if (force && window.TAKKEN_LESSON?.open()) return;
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       const activeElement = document.activeElement;
       const unrelatedControlHasFocus = activeElement &&
