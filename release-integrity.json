@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "20261222-quest-map-5756e0abd536",
-  "digest": "sha256:5756e0abd5363a42bc4c0f75805e1e74b5f4a24e76ce72be3ccb3357a5dbb062",
-  "assetCount": 87,
+  "version": "20261223-quest-home-38eb647e3993",
+  "digest": "sha256:38eb647e39930ba449e64c5990590637c8f96d6cdad90c34eb8add9c00777e0f",
+  "assetCount": 88,
   "assets": [
     {
       "path": "app.js",
@@ -174,7 +174,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "aa264c204966f7c9c8d10131ea711140c724a7cf5e08269efb53cd982623ba56"
+      "sha256": "39a23cec2c8ed940420257504d7b1a29a78d14e645677fcb3231aa01be8252c5"
     },
     {
       "path": "manifest.webmanifest",
@@ -205,6 +205,10 @@
       "sha256": "e7f218c23918cb5b848cfe6919364843c54477ac860abcbbeef99757ab6d788d"
     },
     {
+      "path": "quest-home.js",
+      "sha256": "d8b2e5635696438e637f26886a286d26cb31add98d4f80fb4d3e7a6cec83c45d"
+    },
+    {
       "path": "quest-map.js",
       "sha256": "f9c9d1f7690d86d439195db6d22cc44bf41fed2e7f129d043a426599bb790dae"
     },
@@ -230,7 +234,7 @@
     },
     {
       "path": "reiwa-exam.css",
-      "sha256": "4b1541b4bcfd7d6b4ce73bf9528462d8374d0ee70feae4f1d388cacf2565b6d2"
+      "sha256": "c805abd8b44f21a0cbea90526474e47eba852055ffa84de9194cb4efd61066ee"
     },
     {
       "path": "reiwa-question-view.js",
@@ -310,7 +314,7 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "b8a3e525ae48754f2f91c3bb52b81f96168396da4d283cf10712707c7d17604e"
+      "sha256": "30873f32ed47e62ea016af1b12202e443cee7520c4be223ee2cb44839dd8b01a"
     },
     {
       "path": "sitemap.xml",
@@ -326,7 +330,7 @@
     },
     {
       "path": "styles.css",
-      "sha256": "6d7275b3eef6327243f5d1148c8782862acc313a939abcb5d330c4ee6e2ea4ef"
+      "sha256": "e6424990f7088895cbde44c0e1d13b6b4dc80e4c878b40f3825a1888fb72e914"
     },
     {
       "path": "subject-sprint-bank.js",
