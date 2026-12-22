@@ -8,7 +8,7 @@
   "background_color": "#0b1020",
   "theme_color": "#0b1020",
   "icons": [
-    { "src": "./assets/pwa-icon-192.svg?v=20261223-lesson-home-cd4c46b77221", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "./assets/pwa-icon-512.svg?v=20261223-lesson-home-cd4c46b77221", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "./assets/pwa-icon-192.svg?v=20261223-lesson-home-257c53d450d3", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./assets/pwa-icon-512.svg?v=20261223-lesson-home-257c53d450d3", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any" }
   ]
 }

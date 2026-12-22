@@ -10116,7 +10116,7 @@ body.has-answer-dock .pwa-update-notice { bottom: calc(158px + env(safe-area-ins
 
 /* ===== レッスン画面（1問ずつ全画面） ===== */
 html.lesson-open, html.lesson-open body { overflow: hidden; }
-html.lesson-open .feel-lesson-bar { display: none; }
+html.lesson-open .feel-lesson-bar, html.home-mode .feel-lesson-bar { display: none; }
 .lesson {
   --l-ink: #33363b; --l-sub: #6d737b; --l-line: #e3e6ea; --l-line-deep: #cfd4da; --l-paper: #ffffff;
   --l-green: #2fb35f; --l-green-deep: #218a47; --l-green-soft: #dcf5e4;

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20261223-lesson-home-cd4c46b77221",
-  "digest": "sha256:cd4c46b772217dd7969e4c62999a8cc9c014100ab9c98f156d2615daea13fd57",
+  "version": "20261223-lesson-home-257c53d450d3",
+  "digest": "sha256:257c53d450d3660f2c00f686d87b3a857e88dbdfe28584c702ff8eed9a69a9cf",
   "assetCount": 89,
   "assets": [
     {
@@ -334,7 +334,7 @@
     },
     {
       "path": "styles.css",
-      "sha256": "7da956b40cb23fe4cb5901288667fb819c076c562d79fd40ede7fd7c85113d57"
+      "sha256": "11036950226a3966a40ff9388277e6dc6c8f3f24a5ba8041b8e034b721ae9f8b"
     },
     {
       "path": "subject-sprint-bank.js",

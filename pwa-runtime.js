@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261223-lesson-home-cd4c46b77221";
+  const VERSION = "20261223-lesson-home-257c53d450d3";
   const scope = document.currentScript?.dataset.scope || "./";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;
