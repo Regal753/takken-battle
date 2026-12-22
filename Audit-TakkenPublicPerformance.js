@@ -17,8 +17,8 @@ releaseIntegrityTools.assertVersionMatchesDigest(releaseIntegrity.version, relea
 // The answer-feel layer (feel.js: synthesized sounds, combo calls, streak with freezes and milestones, result cards, backup merge) adds about 28 KB raw / 9.5 KB gzip.
 // The adventure map, achievements (quest-map.js) and the opt-in visitor counter (usage-counter.js) add about 22 KB raw / 7 KB gzip.
 const MAX_PUBLIC_JS_BYTES = 2950000;
-// The home screen (quest-home.js) adds about 9 KB raw / 3 KB gzip.
-const MAX_PUBLIC_JS_GZIP_BYTES = 768000;
+// The home screen (quest-home.js) adds about 17 KB raw / 6 KB gzip.
+const MAX_PUBLIC_JS_GZIP_BYTES = 770000;
 const RELEASE_CONTRACT_PATHS = [
   "index.html",
   "pwa-runtime.js",

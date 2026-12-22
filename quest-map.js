@@ -174,6 +174,7 @@
     const units = region.units || [];
     const read = units.filter((unit) => unitState(unit) !== "new" && unitState(unit) !== "started").length;
     const section = el("section", "quest-region");
+    section.dataset.area = window.TAKKEN_QUEST_HOME?.areaOf(region.label).nav || "";
     const head = el("div", "quest-region-head");
     head.append(el("h3", "", regionTitle(region.label)), el("span", "", `読後 ${read}/${units.length}`));
     const bar = el("div", "quest-region-bar");

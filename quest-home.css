@@ -1,0 +1,410 @@
+/* 冒険の見た目。quest-home.js が body[data-quest-view] を home / page / play に切り替えたときだけ効く。
+   属性が無いとき（すべてのメニューを表示）は styles.css の並びのまま。 */
+@font-face {
+  font-family: "Quest Serif";
+  src: url("./assets/fonts/quest-serif.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+:root {
+  --q-ink: #1b2540;
+  --q-soft: #5b6072;
+  --q-navy: #1f2f58;
+  --q-navy-deep: #141f3d;
+  --q-paper: #fffcf4;
+  --q-sand: #f6eedc;
+  --q-line: #e3d7bd;
+  --q-gold: #f4bb3a;
+  --q-gold-light: #ffd873;
+  --q-gold-deep: #b4770f;
+  --q-bronze: #7d5210;
+  --q-leaf: #2f7d3b;
+  --q-ruby: #b8372b;
+  --q-serif: "Quest Serif", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --q-ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* ---- 画面の切り替え ---- */
+body:not([data-quest-view]) :is(.quest-home, .quest-page-bar, .quest-play-bar, .quest-stage, .quest-page-foot),
+body[data-quest-view="home"] .app-root > :not(.app-header):not(.quest-home),
+body[data-quest-view="page"] .app-root > :not(.quest-page-bar):not([data-quest-current]):not(.quest-page-foot),
+body[data-quest-play="chapter"] .app-root > :not(.quest-play-bar):not([data-quest-current]),
+body[data-quest-play="drill"] .app-root > :not(.quest-play-bar):not(.quest-stage):not(.practical-drill-panel),
+body[data-quest-view="home"] .quest-home-return,
+body[data-quest-view="home"] .header-actions,
+body:is([data-quest-view="home"], [data-quest-view="page"], [data-quest-play="drill"]) .answer-dock,
+body[data-quest-view] .feel-lesson-bar,
+body[data-quest-page="progress"][data-quest-view="page"] .study-shell > :not(.progress-drawer),
+body:not([data-quest-page="settings"]) .quest-page-foot { display: none !important; }
+
+body[data-quest-view] {
+  color-scheme: light;
+  --bg: #fbf5e7;
+  --panel: var(--q-paper);
+  --panel-strong: var(--q-sand);
+  --line: var(--q-line);
+  --line-soft: rgba(125, 82, 16, 0.16);
+  --text: var(--q-ink);
+  --muted: var(--q-soft);
+  --gold: var(--q-bronze);
+  color: var(--q-ink);
+  background: var(--q-sand);
+}
+html:has(body[data-quest-view]) { background: var(--q-sand); }
+html:has(body[data-quest-view="play"]) { background: var(--q-paper); }
+body[data-quest-view] .app-root { width: 100%; max-width: none; margin: 0; padding: 0; gap: 0; }
+.quest-icon { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+body[data-quest-view] button:focus-visible { outline: 3px solid #2d6cdf; outline-offset: 3px; }
+
+/* ---- ホーム ---- */
+body[data-quest-view="home"] .app-header { position: absolute; inset: 0 0 auto; z-index: 3; display: block; margin: 0; padding: calc(16px + env(safe-area-inset-top)) 18px 0; background: none; border: 0; box-shadow: none; pointer-events: none; }
+body[data-quest-view="home"] :is(.brand-mark, .brand p) { display: none; }
+body[data-quest-view="home"] .brand h1 { margin: 0; color: #fff; font: 900 25px/1.1 var(--q-serif); letter-spacing: 0.04em; text-shadow: 0 1px 0 var(--q-navy-deep), 0 3px 12px rgba(12, 26, 66, 0.55); }
+.quest-home { order: 1; padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+.quest-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  /* 騎士の足元（絵の上から8割）が、下の札のすぐ上に来るように絵をずらす */
+  --hero-h: max(520px, min(100svh, 900px) - 66px);
+  --art-h: max(150vw, min(100svh, 900px) - 146px);
+  min-height: var(--hero-h);
+  padding: 0 16px 22px;
+  background: #1f7de0 url("./assets/quest/hero.webp") 42% min(0px, calc(var(--hero-h) - 214px - var(--art-h) * 0.8)) / auto var(--art-h) no-repeat;
+}
+.quest-hero::after { content: ""; position: absolute; inset: auto 0 0; height: 190px; background: linear-gradient(rgba(246, 238, 220, 0), var(--q-sand) 56%); pointer-events: none; }
+@media (max-width: 374px) {
+  body[data-quest-view="home"] .brand h1 { font-size: 21px; }
+  .quest-chip { padding: 0 8px 0 6px; font-size: 12px; }
+}
+.quest-hero-stats { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 4; display: flex; gap: 6px; }
+.quest-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px 0 8px; color: #fff; background: rgba(20, 31, 61, 0.78); border: 1px solid rgba(255, 216, 115, 0.55); border-radius: 8px; font-size: 13px; font-weight: 700; }
+.quest-chip strong { font: 900 16px/1 var(--q-serif); }
+.quest-chip .quest-icon { width: 17px; height: 17px; color: var(--q-gold-light); }
+.quest-chip[data-active="false"] .quest-icon { color: #b9c0d2; }
+
+.quest-home-today { position: relative; z-index: 2; width: min(520px, 100%); margin: 0 auto; padding: 20px 18px 18px; color: #fff; background: linear-gradient(180deg, #263a6c, var(--q-navy-deep)); border: 1px solid var(--q-gold); border-radius: 14px; box-shadow: inset 0 0 0 3px var(--q-navy-deep), inset 0 0 0 4px rgba(244, 187, 58, 0.45), 0 14px 30px rgba(20, 31, 61, 0.35); text-align: center; }
+.quest-home-kicker { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); padding: 5px 20px; color: var(--q-navy-deep); background: linear-gradient(#ffe092, var(--q-gold)); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%, 9px 50%); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.quest-home-today h2 { margin: 6px 0 14px; color: #fff; font: 900 24px/1.35 var(--q-serif); text-wrap: balance; }
+.quest-home-start {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 16px 12px;
+  color: #3a2300;
+  background: linear-gradient(180deg, #ffe08a, var(--q-gold) 62%, #eaa722);
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 #fff3c9, 0 5px 0 #9a640b;
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 90ms, box-shadow 90ms;
+}
+.quest-home-start::after { content: ""; position: absolute; inset: 0 auto 0 -40%; width: 30%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.65), transparent); animation: quest-shine 4.6s 1.2s infinite; }
+@keyframes quest-shine { 0% { transform: none; } 22%, 100% { transform: translateX(520%); } }
+.quest-home-start:active { transform: translateY(4px); box-shadow: inset 0 1px 0 #fff3c9, 0 1px 0 #9a640b; }
+.quest-home-xp { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.quest-home-xp small { color: #d6dcef; font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.quest-home-xp-track { flex: 1; height: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.18); border-radius: 9px; }
+.quest-home-xp-track > span { display: block; width: 0; height: 100%; background: var(--q-gold); border-radius: inherit; transition: width 600ms var(--q-ease); }
+
+/* 旅の地図：絵の広場の上に単元を置く。位置は quest-home.js が百分率で渡す */
+.quest-home-road { position: relative; width: min(620px, 100%); margin: 26px auto 0; }
+.quest-home-road > header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 0 18px 12px; }
+.quest-home-road h3, .quest-home-worlds h3 { margin: 0; color: var(--q-ink); font: 900 22px/1.3 var(--q-serif); }
+.quest-home-road > header span { color: var(--q-bronze); font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.quest-road-map { position: relative; aspect-ratio: 2 / 3; overflow: hidden; background: #8fae6b center / 100% 100%; box-shadow: inset 0 0 0 1px rgba(125, 82, 16, 0.25); }
+.quest-road-map::before { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--q-sand), rgba(246, 238, 220, 0) 5%, rgba(246, 238, 220, 0) 94%, var(--q-sand)); pointer-events: none; }
+#questHomePath { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.quest-home-step { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; }
+.quest-home-step .quest-node { position: absolute; left: -29px; top: -31px; width: 58px; height: 58px; color: var(--q-ink); background: radial-gradient(circle at 50% 28%, #fff, #eee2c8); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #a98a52, 0 6px 0 1px #7c6236, 0 12px 14px rgba(20, 31, 20, 0.4); font: 900 22px/1 var(--q-serif); transition: transform 90ms; }
+.quest-home-step .quest-node:active { transform: translateY(4px); }
+.quest-home-step .quest-node[data-state="started"] { color: #fff; background: radial-gradient(circle at 50% 28%, #5d8fe0, #2a55a6); box-shadow: 0 0 0 2px #1d3c78, 0 6px 0 1px #16305f, 0 12px 14px rgba(20, 31, 20, 0.4); }
+.quest-home-step .quest-node:is([data-state="read"], [data-state="retained"]) { color: #4a2c00; background: radial-gradient(circle at 50% 28%, #ffeaa8, var(--q-gold)); box-shadow: 0 0 0 2px #a86e10, 0 6px 0 1px #855508, 0 12px 14px rgba(20, 31, 20, 0.4); }
+.quest-home-step .quest-node[data-here="true"] { color: #fff; background: radial-gradient(circle at 50% 28%, #ec6a55, #b8372b); box-shadow: 0 0 0 2px #7f1f16, 0 6px 0 1px #6b1810, 0 12px 14px rgba(20, 31, 20, 0.4); outline: 0; }
+.quest-home-step .quest-node[data-here="true"]::before { content: ""; position: absolute; inset: -9px; border: 3px solid #fff; border-radius: 50%; animation: quest-ping 2s ease-out infinite; }
+@keyframes quest-ping { from { transform: scale(0.86); opacity: 1; } 70%, to { transform: scale(1.35); opacity: 0; } }
+.quest-home-step-label { position: absolute; top: 0; width: max-content; max-width: 40vw; padding: 5px 11px; transform: translateY(-50%); color: #fff; background: rgba(20, 31, 61, 0.86); border-radius: 6px; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.quest-home-step[data-label="right"] .quest-home-step-label { left: 40px; }
+.quest-home-step[data-label="left"] .quest-home-step-label { right: 40px; }
+.quest-home-step-knight { position: absolute; bottom: 18px; left: -46px; width: 92px; height: 92px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 5px 4px rgba(10, 20, 30, 0.45)); pointer-events: none; animation: quest-breathe 3.2s ease-in-out infinite; transform-origin: bottom; }
+.quest-home-step[data-here="true"] { z-index: 2; }
+.quest-home-step[data-here="true"] .quest-home-step-label { top: 4px; color: var(--q-ink); background: #fff; box-shadow: 0 4px 12px rgba(10, 20, 30, 0.3); }
+@keyframes quest-breathe { 50% { transform: scale(1.02, 0.98); } }
+.quest-home-map { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); min-height: 50px; margin: 14px 16px 0; color: var(--q-navy); background: var(--q-paper); border: 1.5px solid var(--q-navy); border-radius: 10px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+
+/* 四つの地方 */
+.quest-home-worlds { width: min(1080px, 100%); margin: 34px auto 0; padding: 0 16px; }
+#questHomeAreas { display: grid; gap: 12px; margin-top: 12px; }
+.quest-home-area { position: relative; display: grid; align-content: end; justify-items: start; height: 132px; overflow: hidden; padding: 0 16px 14px; color: #fff; background: #35517f center 8% / cover; border: 0; border-radius: 12px; box-shadow: 0 6px 16px rgba(62, 44, 12, 0.22); font: inherit; text-align: left; cursor: pointer; transition: transform 140ms var(--q-ease); }
+.quest-home-area::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 23, 50, 0.86), rgba(14, 23, 50, 0.5) 46%, rgba(14, 23, 50, 0) 76%); }
+.quest-home-area[data-home-nav="business"] { background-image: url("./assets/quest/map-business.webp"); }
+.quest-home-area[data-home-nav="rights"] { background-image: url("./assets/quest/map-rights.webp"); }
+.quest-home-area[data-home-nav="restrictions"] { background-image: url("./assets/quest/map-restrictions.webp"); }
+.quest-home-area[data-home-nav="tax"] { background-image: url("./assets/quest/map-tax.webp"); }
+.quest-home-area > * { position: relative; }
+.quest-home-area > img { position: absolute; right: 2px; bottom: -4px; width: 136px; height: 128px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 6px rgba(8, 14, 30, 0.5)); }
+.quest-home-area strong { font: 900 22px/1.3 var(--q-serif); }
+.quest-home-area small { color: #e8ecf8; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.quest-home-area-track { width: 46%; height: 5px; margin-top: 7px; overflow: hidden; background: rgba(255, 255, 255, 0.28); border-radius: 9px; }
+.quest-home-area-fill { display: block; width: 0; height: 100%; background: var(--q-gold); border-radius: inherit; }
+.quest-home-area:active { transform: scale(0.985); }
+.quest-home-extra { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.quest-home-extra button { min-height: 54px; padding: 8px 12px; color: var(--q-ink); background: var(--q-paper); border: 1px solid var(--q-line); border-radius: 10px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+
+.quest-home-tabs { position: fixed; inset: auto 0 0; z-index: 40; display: flex; justify-content: center; padding: 5px 6px calc(5px + env(safe-area-inset-bottom)); background: var(--q-navy-deep); border-top: 2px solid var(--q-gold-deep); }
+.quest-home-tabs button { flex: 1; max-width: 130px; min-height: 54px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 0; color: #e9edf8; background: none; border: 0; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.quest-home-tabs .quest-icon { width: 23px; height: 23px; color: var(--q-gold-light); }
+
+/* ---- 科目・復習などの1ページ ---- */
+.quest-page-bar, .quest-play-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: calc(7px + env(safe-area-inset-top)) 12px 7px; color: #fff; background: var(--q-navy-deep); border-bottom: 2px solid var(--q-gold-deep); }
+.quest-page-bar { order: 0; }
+:is(.quest-page-bar, .quest-play-bar) button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; color: #fff; background: none; border: 0; border-radius: 8px; cursor: pointer; }
+.quest-page-bar h2 { margin: 0; color: #fff; font: 900 19px/1.3 var(--q-serif); }
+body[data-quest-view="page"] .app-root { padding-bottom: 48px; }
+body[data-quest-view="page"] .app-root > [data-quest-current] { width: min(760px, calc(100% - 24px)); margin: 16px auto 0; }
+body[data-quest-view="page"] :is(.business-mastery-panel, .restriction-mastery-panel, .vocabulary-panel, .pass-plan-panel, .calculation-drill-panel, .practical-drill-panel, .quest-card, .theme-drawer, .progress-drawer, .public-mode-note, .today-command-panel, .subject-navigator) { color: var(--q-ink); background: var(--q-paper); border: 1px solid var(--q-line); border-radius: 14px; box-shadow: 0 4px 14px rgba(94, 66, 18, 0.08); }
+body[data-quest-view="page"] .business-mastery-heading { display: none; }
+body[data-quest-view="page"] .business-knock-panel { padding: 0; background: none; border: 0; box-shadow: none; }
+body[data-quest-view="page"] :is(.business-mastery-heading > strong, .business-knock-heading > strong, .restriction-mastery-heading div > strong, .vocabulary-heading h2) { color: var(--q-ink); font-family: var(--q-serif); font-weight: 900; font-size: 21px; line-height: 1.4; }
+body[data-quest-view="page"] :is(.business-knock-stats, .restriction-mastery-metrics, .vocabulary-metrics) > div { background: var(--q-sand); border: 0; border-radius: 10px; }
+body[data-quest-view="page"] :is(.business-knock-stats, .restriction-mastery-metrics) strong { color: var(--q-ink); font-family: var(--q-serif); font-weight: 900; }
+body[data-quest-view="page"] :is(.business-knock-start, .restriction-mastery-primary, .today-command-primary):not(:disabled) { min-height: 54px; color: #3a2300; background: linear-gradient(180deg, #ffe08a, var(--q-gold) 62%, #eaa722); border: 0; border-radius: 10px; box-shadow: inset 0 1px 0 #fff3c9, 0 4px 0 #9a640b; font-size: 16px; font-weight: 800; }
+body[data-quest-view="page"] .restriction-mastery-actions > button:not(.restriction-mastery-primary) { min-height: 48px; color: var(--q-navy); background: #fff; border: 1.5px solid #b9c2da; border-radius: 10px; font-weight: 700; }
+body[data-quest-view="page"] :is(.quick-button, .save-transfer-button, .today-command-secondary):not(:disabled) { color: var(--q-navy); background: #fff; border: 1.5px solid #b9c2da; border-radius: 9px; box-shadow: none; font-weight: 700; }
+body[data-quest-view="page"] select { color: var(--q-ink); background-color: #fff; border: 1.5px solid #cdbf9f; border-radius: 9px; font-size: 16px; }
+.quest-page-foot { order: 90; width: min(760px, calc(100% - 24px)); margin: 16px auto 0; }
+.quest-page-foot button { width: 100%; min-height: 50px; color: var(--q-navy); background: #fff; border: 1.5px solid #b9c2da; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* ---- 問題だけの画面 ---- */
+body[data-quest-view="play"] { background: var(--q-paper); }
+body[data-quest-view="play"] .app-root { display: block; min-height: 100svh; }
+.quest-play-track { flex: 1; height: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.18); border-radius: 9px; }
+.quest-play-track > span { display: block; width: 0; height: 100%; background: linear-gradient(180deg, #ffe08a, #eaa722); border-radius: inherit; transition: width 500ms var(--q-ease); }
+.quest-play-count { min-width: 3.2em; text-align: center; font: 900 16px/1 var(--q-serif); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.quest-stage { position: relative; height: 148px; overflow: hidden; background: #6ea1cf url("./assets/battle/grassland-route.webp") 50% 66% / cover; }
+.quest-stage[data-area="rights"] { background-image: url("./assets/quest/map-rights.webp"); background-position: 50% 12%; }
+.quest-stage[data-area="restrictions"] { background-image: url("./assets/quest/map-restrictions.webp"); background-position: 50% 12%; }
+.quest-stage[data-area="tax"] { background-image: url("./assets/quest/map-tax.webp"); background-position: 50% 12%; }
+.quest-stage img { position: absolute; bottom: 4px; height: 122px; width: 42%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 5px rgba(10, 20, 30, 0.4)); }
+.quest-stage-knight { left: 4%; }
+.quest-stage-enemy { right: 3%; transition: opacity 400ms; }
+.quest-stage p { position: absolute; top: 10px; left: 10px; margin: 0; padding: 4px 10px; color: #fff; background: rgba(20, 31, 61, 0.82); border-radius: 6px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+body.feel-pulse-correct .quest-stage-knight { animation: quest-lunge 520ms var(--q-ease); }
+body.feel-pulse-correct .quest-stage-enemy { animation: quest-hit 620ms 140ms; }
+body.feel-pulse-wrong .quest-stage-enemy { animation: quest-lunge-back 520ms var(--q-ease); }
+body.feel-pulse-wrong .quest-stage-knight { animation: quest-hit 620ms 140ms; }
+@keyframes quest-lunge { 45% { transform: translateX(34%) rotate(3deg); } }
+@keyframes quest-lunge-back { 45% { transform: translateX(-34%) rotate(-3deg); } }
+@keyframes quest-hit { 15% { filter: brightness(2.6); transform: translateX(6px); } 35% { transform: translateX(-7px); } 55% { filter: brightness(1.5); transform: translateX(4px); } }
+
+body[data-quest-play="drill"] .practical-drill-panel { overflow: visible; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+body[data-quest-play="drill"] .practical-drill-panel > summary { display: none; }
+body[data-quest-play="drill"] .practical-drill-body { padding: 0; }
+body[data-quest-play="drill"] :is(.practical-drill-session, .practical-drill-complete) { width: min(720px, 100%); margin: 0 auto; padding: 18px 18px 40px; background: none; border: 0; }
+body[data-quest-play="drill"] .practical-drill-session:not([hidden]) { display: flex; flex-direction: column; }
+body[data-quest-play="drill"] .practical-drill-head { order: 20; display: grid; grid-template-columns: 1fr; justify-items: center; margin-top: 30px; }
+body[data-quest-play="drill"] .practical-drill-head .practical-drill-head-actions { display: block; width: auto; }
+body[data-quest-play="drill"] :is(.practical-drill-head > div:first-child, #practicalDrillCancelButton) { display: none; }
+body[data-quest-play="drill"] #practicalDrillDiscardButton { min-height: 44px; padding: 0 14px; color: var(--q-soft); background: none; border: 0; box-shadow: none; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+body[data-quest-play="drill"] .practical-drill-meta { order: 1; margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--q-line); }
+body[data-quest-play="drill"] .practical-drill-meta :is(span, strong) { color: var(--q-bronze); font-size: 13px; font-weight: 700; }
+body[data-quest-play="drill"] .practical-drill-prompt { order: 2; margin: 16px 0 18px; color: var(--q-ink); font-size: 17px; font-weight: 500; line-height: 1.85; outline: 0; }
+body[data-quest-play="drill"] .practical-prompt-intro { color: inherit; font-size: 17px; font-weight: 500; line-height: 1.85; }
+body[data-quest-play="drill"] .practical-prompt-items { gap: 0; border-top: 1px solid var(--q-line); }
+body[data-quest-play="drill"] .practical-prompt-item { grid-template-columns: 30px minmax(0, 1fr); gap: 6px 12px; padding: 14px 0; background: none; border: 0; border-bottom: 1px solid var(--q-line); border-radius: 0; }
+body[data-quest-play="drill"] .practical-prompt-marker { width: 30px; height: 30px; color: #fff; background: var(--q-navy); border: 0; border-radius: 6px; font-size: 16px; font-weight: 800; }
+body[data-quest-play="drill"] :is(.practical-prompt-judgment, .practical-prompt-premise) { gap: 2px; padding: 0; color: var(--q-ink); background: none; border: 0; border-radius: 0; }
+body[data-quest-play="drill"] .practical-prompt-judgment > .practical-prompt-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body[data-quest-play="drill"] .practical-prompt-premise { color: var(--q-soft); }
+body[data-quest-play="drill"] :is(.practical-prompt-judgment p, .practical-prompt-premise ul) { font-size: 16px; font-weight: 500; line-height: 1.75; }
+body[data-quest-play="drill"] .practical-prompt-shared, body[data-quest-play="drill"] .restriction-case-conditions { color: var(--q-ink); background: var(--q-sand); border: 0; border-radius: 10px; }
+body[data-quest-play="drill"] :is(.practical-prompt-shared > strong, .restriction-case-conditions > strong) { color: var(--q-bronze); }
+body[data-quest-play="drill"] .practical-prompt-shared-targets { color: #fff; background: var(--q-navy); }
+body[data-quest-play="drill"] .practical-confidence-hint { order: 6; margin: 14px 0 0; color: var(--q-soft); font-size: 13px; line-height: 1.7; }
+body[data-quest-play="drill"] .practical-drill-forecast { order: 3; margin: 0 0 14px; padding: 12px; background: var(--q-sand); border: 0; border-radius: 12px; }
+body[data-quest-play="drill"] .practical-drill-confidence > span { color: var(--q-ink); font-size: 14px; font-weight: 700; }
+body[data-quest-play="drill"] .practical-drill-confidence button { min-height: 48px; padding: 6px 4px; color: var(--q-navy); background: #fff; border: 1.5px solid #cdbf9f; border-radius: 9px; font-size: 14px; font-weight: 700; }
+body[data-quest-play="drill"] .practical-drill-confidence button.is-selected { color: #fff; background: var(--q-navy); border-color: var(--q-navy); }
+body[data-quest-play="drill"] .practical-grounding-checklist { order: 4; padding: 12px; background: #eaf1f6; border: 0; border-radius: 12px; }
+body[data-quest-play="drill"] .practical-drill-choices { order: 5; gap: 10px; }
+body[data-quest-play="drill"] .practical-drill-choice { min-height: 58px; padding: 12px 14px; color: var(--q-ink); background: #fff; border: 2px solid #d9cdb1; border-bottom-width: 4px; border-radius: 12px; font-size: 16px; font-weight: 600; line-height: 1.65; transition: transform 90ms, border-color 120ms; }
+body[data-quest-play="drill"] .practical-choice-option { margin: 0; }
+body[data-quest-play="drill"] .practical-drill-choice:not(:disabled):hover { border-color: #8b9cc7; }
+body[data-quest-play="drill"] .practical-drill-choice:not(:disabled):active { transform: translateY(2px); border-bottom-width: 2px; }
+body[data-quest-play="drill"] .practical-drill-choice:disabled { opacity: 1; color: #6b6f7d; background: #fbf7ec; }
+body[data-quest-play="drill"] .practical-choice-marker { width: 30px; height: 30px; color: var(--q-navy); background: #e8ecf7; border: 0; border-radius: 6px; font-weight: 800; }
+body[data-quest-play="drill"] .practical-choice-number { color: var(--q-navy); }
+body[data-quest-play="drill"] .practical-choice-premise { padding: 0 0 6px; color: var(--q-soft); background: none; border: 0; }
+body[data-quest-play="drill"] .practical-drill-choice.is-correct { color: #14431d; background: #e6f4e3; border-color: #3c9a49; }
+body[data-quest-play="drill"] .practical-drill-choice.is-wrong { color: #6e1b12; background: #fce9e4; border-color: #d2503f; }
+body[data-quest-play="drill"] .practical-drill-save-error { order: 7; }
+body[data-quest-play="drill"] .practical-drill-feedback { order: 8; gap: 16px; margin: 22px -18px 0; padding: 20px 18px 0; background: none; border: 0; border-top: 8px solid var(--q-sand); }
+body[data-quest-play="drill"] #practicalDrillVerdict { color: var(--q-ink); font-size: 18px; font-weight: 800; line-height: 1.6; }
+body[data-quest-play="drill"] #practicalDrillConfidence { order: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; background: var(--q-sand); border-radius: 12px; }
+body[data-quest-play="drill"] #practicalDrillConfidence[hidden] { display: none; }
+body[data-quest-play="drill"] #practicalDrillConfidence > span { grid-column: 1 / -1; }
+body[data-quest-play="drill"] .practical-drill-reasoning { order: 2; }
+body[data-quest-play="drill"] .practical-drill-sources { order: 3; }
+body[data-quest-play="drill"] .practical-drill-feedback > .chatgpt-help { order: 4; margin: 0; background: #edf3ea; border: 0; border-radius: 12px; }
+body[data-quest-view] .chatgpt-help-link { color: #fff; }
+body[data-quest-play="drill"] #practicalDrillNextButton { order: 5; }
+body[data-quest-play="drill"] .practical-drill-session:has(#practicalDrillFeedback:not([hidden])) > .practical-confidence-hint { display: none; }
+body[data-quest-play="drill"] .practical-drill-reasoning > li > span { color: #fff; background: var(--q-navy); border: 0; }
+body[data-quest-play="drill"] .practical-drill-feedback > #practicalDrillNextButton { justify-self: stretch; min-height: 58px; color: #3a2300; background: linear-gradient(180deg, #ffe08a, var(--q-gold) 62%, #eaa722); border: 0; border-radius: 12px; box-shadow: inset 0 1px 0 #fff3c9, 0 5px 0 #9a640b, 0 0 0 8px var(--q-paper); font-size: 18px; font-weight: 800; }
+body[data-quest-play="drill"] .practical-drill-feedback > #practicalDrillNextButton:not(:disabled) { position: sticky; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 5; }
+body[data-quest-play="drill"] .practical-drill-feedback > #practicalDrillNextButton:disabled { color: #7b7565; background: #ece3cd; box-shadow: 0 0 0 8px var(--q-paper); }
+body[data-quest-play="drill"] .practical-drill-complete { justify-items: stretch; text-align: center; }
+body[data-quest-play="drill"] .practical-drill-complete > strong { color: var(--q-ink); font: 900 26px/1.4 var(--q-serif); }
+body[data-quest-play="drill"] .practical-drill-complete p { font-size: 15px; line-height: 1.8; text-align: left; }
+body[data-quest-play="drill"] .practical-drill-complete-actions { display: grid; gap: 12px; }
+body[data-quest-play="drill"] .practical-drill-complete-actions button { min-height: 54px; border-radius: 10px; font-size: 16px; }
+
+/* 単元の問題：既存の戦闘画面をそのまま舞台にし、周りの数字だけ整理する */
+body[data-quest-play="chapter"] .study-shell { display: block; width: 100%; margin: 0; padding: 0 0 130px; }
+body[data-quest-play="chapter"] .study-shell > :not(.battle-card):not(.quiz-card) { display: none; }
+body[data-quest-play="chapter"] .battle-card { position: relative; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+body[data-quest-play="chapter"] .battle-card > :not(.battle-field):not(.battle-hud-line):not(.battle-copy) { display: none; }
+body[data-quest-play="chapter"] .battle-field { height: 206px; min-height: 0; margin: 0; border: 0; border-radius: 0; }
+body[data-quest-play="chapter"] .battle-vignette { display: none; }
+body[data-quest-play="chapter"] .battle-copy { position: absolute; top: 10px; right: 10px; z-index: 3; display: block; width: min(56%, 260px); margin: 0; padding: 0; background: none; border: 0; }
+body[data-quest-play="chapter"] .battle-copy :is(.battle-score, .enemy-class-label, #sourceLabel) { display: none; }
+body[data-quest-play="chapter"] .battle-copy h2 { margin: 0; padding: 6px 10px 18px; color: #fff; background: rgba(20, 31, 61, 0.84); border-radius: 7px; font: 900 16px/1.3 var(--q-serif); }
+body[data-quest-play="chapter"] .battle-hud-line { position: absolute; top: 40px; right: 20px; z-index: 4; display: block; width: calc(min(56%, 260px) - 20px); margin: 0; padding: 0; background: none; border: 0; }
+body[data-quest-play="chapter"] :is(.focus-hud, .hp-line) { display: none; }
+body[data-quest-play="chapter"] .hp-track { height: 7px; background: rgba(255, 255, 255, 0.25); border: 0; border-radius: 9px; }
+body[data-quest-play="chapter"] .quiz-card { width: min(720px, 100%); margin: 0 auto; padding: 18px; background: none; border: 0; box-shadow: none; }
+body[data-quest-play="chapter"] .quiz-meta { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--q-line); }
+body[data-quest-play="chapter"] .quiz-meta > :is(#roundLabel, #tagBadge) { min-height: 0; padding: 0; color: var(--q-bronze); background: none; border: 0; box-shadow: none; font-size: 14px; font-weight: 700; }
+body[data-quest-play="chapter"] .mark-button { width: auto; margin-left: auto; padding: 0 12px; min-height: 44px; color: var(--q-navy); background: #fff; border: 1.5px solid #cdbf9f; border-radius: 9px; font-size: 14px; }
+body[data-quest-play="chapter"] .question-text { margin: 16px 0 18px; color: var(--q-ink); font-size: 18px; font-weight: 600; line-height: 1.8; outline: 0; }
+body[data-quest-play="chapter"] .choice-list { gap: 10px; }
+body[data-quest-play="chapter"] .choice-button { min-height: 62px; color: var(--q-ink); background: #fff; border: 2px solid #d9cdb1; border-bottom-width: 4px; border-radius: 12px; box-shadow: none; font-size: 16px; font-weight: 600; }
+body[data-quest-play="chapter"] .choice-button.is-correct { color: #14431d; background: #e6f4e3; border-color: #3c9a49; }
+body[data-quest-play="chapter"] .choice-button.is-wrong { color: #6e1b12; background: #fce9e4; border-color: #d2503f; }
+body[data-quest-play="chapter"] .choice-button > span:first-child { color: #fff; background: var(--q-navy); border: 0; border-radius: 6px; box-shadow: none; }
+body[data-quest-play="chapter"] .feedback { color: var(--q-ink); background: var(--q-sand); border: 0; border-radius: 12px; }
+
+body[data-quest-play="chapter"] .answer-dock { inset: auto 0 0; width: 100%; max-width: none; margin: 0; padding: 0; transform: none; }
+body[data-quest-play="chapter"] .answer-dock .answer-dock-inner { display: grid; grid-template: none; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; max-width: none; min-height: 0; margin: 0; padding: 12px max(16px, calc(50vw - 342px)) calc(16px + env(safe-area-inset-bottom)); background: var(--q-paper); border: 0; border-top: 3px solid #3c9a49; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(62, 44, 12, 0.16); }
+body[data-quest-play="chapter"] .answer-dock[data-result="wrong"] .answer-dock-inner { border-top-color: #d2503f; }
+body[data-quest-play="chapter"] .answer-dock .dock-status { display: contents; }
+body[data-quest-play="chapter"] #dockTargetText { display: none; }
+body[data-quest-play="chapter"] #dockResultText { order: 1; min-width: 0; color: var(--q-soft); font-size: 13px; font-weight: 700; line-height: 1.5; text-align: left; white-space: normal; }
+body[data-quest-play="chapter"] #dockResultText::before { display: block; font: 900 22px/1.3 var(--q-serif); }
+body[data-quest-play="chapter"] .answer-dock .answer-dock-inner :is(#dockUnsureButton, #dockExplainButton) { position: static; grid-area: auto; align-self: center; width: auto; min-width: 0; height: 44px; min-height: 44px; margin: 0; padding: 0 12px; display: block; color: var(--q-navy); background: #fff; border: 1.5px solid #b9c2da; border-radius: 9px; box-shadow: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
+body[data-quest-play="chapter"] .dock-unsure-button { order: 2; }
+body[data-quest-play="chapter"] .dock-explain-button { order: 3; }
+body[data-quest-play="chapter"] .dock-explain-mark { display: none; }
+body[data-quest-play="chapter"] .answer-dock[data-result] #dockNextButton:not(:disabled) { order: 4; grid-area: auto; grid-column: 1 / -1; width: 100%; min-height: 56px; color: #3a2300; background: linear-gradient(180deg, #ffe08a, var(--q-gold) 62%, #eaa722); border: 0; border-radius: 12px; box-shadow: inset 0 1px 0 #fff3c9, 0 5px 0 #9a640b; font-size: 18px; font-weight: 800; }
+body[data-quest-play="chapter"] .feedback { margin-top: 20px; padding: 16px; }
+body[data-quest-play="chapter"] .feedback #nextButton { color: #3a2300; background: var(--q-gold); border: 0; border-radius: 10px; }
+
+/* 解説：肢ごとの札は白地に、正誤は左の帯と判定の色で見せる */
+body[data-quest-play="drill"] .practical-drill-reasoning strong { color: var(--q-bronze); }
+body[data-quest-play="drill"] :is(.practical-statement-shared-premise, .practical-statement-review-card) { color: var(--q-ink); background: #fff; border: 1px solid var(--q-line); border-left: 5px solid #b9c2da; border-radius: 10px; }
+body[data-quest-play="drill"] .practical-statement-review-card.is-correct { border-left-color: #3c9a49; }
+body[data-quest-play="drill"] .practical-statement-review-card.is-wrong { border-left-color: #d2503f; }
+body[data-quest-play="drill"] .practical-statement-review-card :is(header, dl > div) { background: none; border-color: var(--q-line); }
+body[data-quest-play="drill"] .practical-statement-review-card > header strong { color: var(--q-ink); font: 900 18px/1.3 var(--q-serif); }
+body[data-quest-play="drill"] .practical-statement-review-card.is-correct .practical-statement-verdict { color: #1f6b2b; font-weight: 800; }
+body[data-quest-play="drill"] .practical-statement-review-card.is-wrong .practical-statement-verdict { color: #a42c1d; font-weight: 800; }
+body[data-quest-play="drill"] .practical-statement-review-card dt { color: var(--q-soft); }
+body[data-quest-play="drill"] .practical-statement-review-card dd { color: var(--q-ink); }
+body[data-quest-play="drill"] .practical-drill-sources a { color: var(--q-navy); }
+
+/* 1ページ表示の中の細部：紺・金・生成りにそろえる */
+body[data-quest-view="page"] [data-quest-current] :is(p, small, label, dd, dt, span, summary, li):not(.quick-button *) { color: inherit; }
+body[data-quest-view="page"] [data-quest-current] :is(small, .business-knock-note, .vocabulary-status, .save-transfer-help) { color: var(--q-soft); }
+body[data-quest-view="page"] [data-quest-current] strong { color: var(--q-ink); }
+body[data-quest-view="page"] [data-quest-current] a { color: var(--q-navy); text-underline-offset: 3px; }
+body[data-quest-view="page"] [data-quest-current] > summary span:first-child > span:first-child,
+body[data-quest-view="page"] [data-quest-current] :is(.panel-kicker, .section-kicker) { color: var(--q-bronze); }
+body[data-quest-view="page"] :is(.pass-readiness-card, .subject-sprint-card, .current-year-checks, .official-ledger, .pass-roadmap, .official-exam-runner, .adaptive-coach, .practical-drill-principles li, .pass-roadmap li, .pass-metric-grid > div, .exam-countdown, .storage-notice, .business-legacy-drawer, .business-fullscore-gates article, .business-mastery-tile) { background: var(--q-paper); border-color: var(--q-line); }
+body[data-quest-view="page"] :is(.pass-subject-grid article, .restriction-mastery-topics article, .business-mastery-metrics, .business-mastery-pace, .business-mastery-status, .pass-roadmap li.is-current, .exam-countdown) { background: var(--q-sand); border-color: transparent; border-radius: 10px; }
+body[data-quest-view="page"] :is(.subject-sprint-actions button, .restriction-topic-actions button, .business-archive-start, .business-mastery-tile button, .rights-mastery-topic-picker button, .quest-button, .calculation-drill-panel button, .progress-drawer :is(.radio-card, .radio-link)):not(:disabled) { min-height: 48px; color: var(--q-navy); background: #fff; border: 1.5px solid #b9c2da; border-radius: 10px; box-shadow: none; font-size: 14px; font-weight: 700; }
+body[data-quest-view="page"] :is(.quick-button, .quest-button, .subject-sprint-actions button):disabled, body[data-quest-view="page"] .today-command-secondary.is-disabled { color: #6d6757; background: #efe6d1; border: 0; opacity: 1; }
+body[data-quest-view="page"] input:not([type="checkbox"]):not([type="radio"]) { color: var(--q-ink); background: #fff; border: 1.5px solid #cdbf9f; border-radius: 9px; font-size: 16px; }
+body[data-quest-view="page"] .quest-compact-toggle { color: var(--q-navy); background: #fff; border-color: #b9c2da; }
+body[data-quest-view="page"] :is(.quest-card-body, .campaign-route-wrap, .progress-panel, .pass-plan-body, .business-legacy-content, .chapter-optional) { border-color: var(--q-line); }
+body[data-quest-view="page"] .chapter-dot { background: #cdbf9f; border-color: #a98a52; }
+body[data-quest-view="page"] .chapter-row.is-active .chapter-dot { background: #b8372b; border-color: #7f1f16; }
+
+body[data-quest-view="page"] .calculation-drill-panel :is(.calculation-drill-stage, .calculation-drill-question) { background: var(--q-paper); border-color: var(--q-line); }
+body[data-quest-view="page"] .calculation-drill-prompt { font-size: 17px; line-height: 1.8; }
+body[data-quest-view="page"] .calculation-drill-choices button { min-height: 54px; font-size: 16px; }
+
+/* ---- 地図と実績 ---- */
+.quest-map { background: rgba(14, 23, 50, 0.72); }
+.quest-map-panel { padding: 0 0 22px; color: #1b2540; background: #fbf5e7; border: 2px solid #b4770f; border-radius: 16px; }
+.quest-map-header { position: sticky; top: 0; z-index: 3; padding: 10px 10px 10px 18px; background: #141f3d; }
+.quest-map-header h2 { color: #fff; font: 900 21px/1.3 var(--q-serif); }
+.quest-map-close { color: #fff; background: transparent; border: 1px solid rgba(255, 255, 255, 0.5); }
+.quest-map-lead, .quest-map-legend { padding: 0 18px; color: #5b6072; font-size: 14px; }
+.quest-region { margin-top: 18px; padding: 0 0 6px; border: 0; }
+.quest-region-head { position: relative; align-items: flex-end; min-height: 112px; padding: 0 18px 12px; background: #35517f center 6% / cover; }
+.quest-region-head::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(14, 23, 50, 0.05), rgba(14, 23, 50, 0.82)); }
+.quest-region-head > * { position: relative; }
+.quest-region[data-area="business"] .quest-region-head { background-image: url("./assets/quest/map-business.webp"); }
+.quest-region[data-area="rights"] .quest-region-head { background-image: url("./assets/quest/map-rights.webp"); }
+.quest-region[data-area="restrictions"] .quest-region-head { background-image: url("./assets/quest/map-restrictions.webp"); }
+.quest-region[data-area="tax"] .quest-region-head { background-image: url("./assets/quest/map-tax.webp"); }
+.quest-region-head h3 { color: #fff; font: 900 20px/1.3 var(--q-serif); }
+.quest-region-head span { color: #fff; font-size: 14px; }
+.quest-region-bar { height: 6px; margin: 0; border-radius: 0; background: #e3d7bd; }
+.quest-region-bar > div { background: #f4bb3a; border-radius: 0; }
+.quest-map .quest-path { position: relative; gap: 0; margin: 8px 18px 0; }
+.quest-map .quest-node-wrap { gap: 14px; min-height: 62px; padding-left: 0; }
+.quest-map .quest-node-wrap:not(:last-child)::after { content: ""; position: absolute; left: 22px; top: 52px; height: 22px; border-left: 3px dotted #b99f6c; }
+.quest-map .quest-node { width: 46px; height: 46px; color: #1b2540; background: #fff; border: 2px solid #b99f6c; box-shadow: 0 3px 0 #b99f6c; font: 900 18px/1 var(--q-serif); }
+.quest-map .quest-node[data-state="started"] { color: #fff; background: #2a55a6; border-color: #1d3c78; box-shadow: 0 3px 0 #1d3c78; }
+.quest-map .quest-node:is([data-state="read"], [data-state="retained"]) { color: #4a2c00; background: #f4bb3a; border-color: #a86e10; box-shadow: 0 3px 0 #a86e10; }
+.quest-map .quest-node[data-here="true"] { color: #fff; background: #b8372b; border-color: #7f1f16; box-shadow: 0 3px 0 #7f1f16; outline: 0; }
+.quest-map .quest-node-label { color: #1b2540; font-size: 15px; font-weight: 600; line-height: 1.5; }
+.quest-map .quest-node-here { padding: 3px 8px; color: #fff; background: #b8372b; border-radius: 5px; font-size: 12px; font-weight: 700; }
+.quest-achievements { padding: 12px 18px 0; border-top: 0; }
+.quest-achievements h3 { color: #1b2540; font: 900 20px/1.3 var(--q-serif); }
+.quest-badge { background: #fffcf4; border-color: #e3d7bd; }
+.quest-badge strong { font-size: 14px; }
+.quest-badge small { color: #5b6072; font-size: 12px; }
+.quest-badge[data-unlocked="false"] { opacity: 1; background: #f3ead6; }
+.quest-badge[data-unlocked="false"] .quest-badge-icon { opacity: 0.45; }
+
+/* ---- 広い画面 ---- */
+@media (min-width: 600px) {
+  .quest-hero { min-height: 600px; background-image: url("./assets/quest/hero-wide.webp"); background-position: 50% 60%; background-size: cover; }
+  .quest-hero::after { height: 110px; background: linear-gradient(rgba(246, 238, 220, 0), var(--q-sand)); }
+}
+@media (min-width: 860px) {
+  .quest-hero { min-height: min(680px, 78svh); padding: 0 max(40px, calc(50vw - 540px)) 64px; }
+  .quest-home-today { width: 430px; margin: 0; }
+  body[data-quest-view="home"] .app-header { padding: 26px max(40px, calc(50vw - 540px)) 0; }
+  body[data-quest-view="home"] .brand h1 { font-size: 34px; }
+  .quest-hero-stats { top: 26px; right: max(40px, calc(50vw - 540px)); }
+  .quest-home-lower { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 36px; align-items: start; width: min(1080px, calc(100% - 80px)); margin: 0 auto; }
+  .quest-home-road, .quest-home-worlds { width: 100%; margin: 28px 0 0; padding: 0; }
+  .quest-home-road > header { padding: 0 0 12px; }
+  .quest-road-map { border-radius: 14px; }
+  .quest-road-map::before { display: none; }
+  .quest-home-step-label { max-width: 240px; }
+  .quest-home-map { width: 100%; margin: 14px 0 0; }
+  .quest-home-area { height: 150px; }
+  .quest-stage { height: 200px; }
+  .quest-stage:is([data-area="rights"], [data-area="restrictions"], [data-area="tax"]) { background-position: 50% 21%; }
+  .quest-stage img { height: 170px; width: 24%; }
+  .quest-stage-knight { left: calc(50% - 330px); }
+  .quest-stage-enemy { right: calc(50% - 330px); }
+  body[data-quest-play="chapter"] .battle-field { height: 280px; }
+}
+@media (hover: hover) {
+  .quest-home-area:hover { transform: translateY(-2px); }
+  .quest-home-start:hover { filter: brightness(1.05); }
+  .quest-home-tabs button:hover { background: rgba(255, 255, 255, 0.09); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quest-home *, .quest-home *::before, .quest-home *::after, .quest-stage img { animation: none !important; transition: none !important; }
+}
