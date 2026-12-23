@@ -93,7 +93,7 @@ async function answerWithCheck(page, scope, label) {
     assert.notEqual(await page.locator(".qcheck").getAttribute("data-state"), "wrong");
     await page.locator("#questPlayClose").click();
     await page.waitForFunction(() => document.body.dataset.questView === "home");
-    assert.equal(await page.locator(".qcheck").isVisible(), false, "the bar leaves with the question screen");
+    await page.locator(".qcheck").waitFor({ state: "hidden", timeout: 2000 }); // the bar leaves with the question screen
 
     // 単元の問題：同じ答え方。
     await page.locator('#questHomePath .quest-node[data-here="true"]').click();
