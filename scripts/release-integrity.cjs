@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..");
 const VERSION_TOKEN = "__TAKKEN_RELEASE_VERSION__";
-const TEXT_EXTENSIONS = new Set([".css", ".html", ".js", ".json", ".svg", ".webmanifest", ".xml"]);
+const TEXT_EXTENSIONS = new Set([".css", ".html", ".js", ".json", ".svg", ".txt", ".webmanifest", ".xml"]);
 const VERSION_CONTRACT_FILES = Object.freeze([
   ".github/workflows/pages.yml",
   "Audit-TakkenCalculationDrill.js",

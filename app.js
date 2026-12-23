@@ -1042,6 +1042,37 @@
     chapter,
     chapterIndex: CURRICULUM_CHAPTERS.length + legacyIndex
   }));
+  // Read-only view for the adventure map and achievements (quest-map.js). Starting a unit
+  // goes through the same selectChapter() as the chapter list, with the same exam guard.
+  window.TAKKEN_QUEST_PROVIDER = Object.freeze({
+    regions: () => STUDY_GROUPS.map((group) => ({
+      id: group.id,
+      label: group.label,
+      units: group.entries.map(({ chapter, chapterIndex }) => {
+        const snapshot = unitLearningSnapshot(chapter);
+        return {
+          chapterIndex,
+          label: chapter.topicLabel || chapter.label,
+          total: snapshot.baseIds.length,
+          contacted: snapshot.baseContacted,
+          retained: snapshot.baseRetained,
+          active: chapter.ids.includes(currentId())
+        };
+      })
+    })),
+    totals: () => ({
+      answers: (Number(state.attempts) || 0) +
+        (Number(state.practicalDrill?.attempts) || 0) +
+        (Number(state.calculationDrill?.attempts) || 0),
+      chestsOpened: Number(state.chestsOpened) || 0
+    }),
+    canStart: () => !isMockMode(),
+    start: (chapterIndex) => {
+      if (isMockMode() || !CHAPTERS[chapterIndex]) return false;
+      selectChapter(chapterIndex);
+      return true;
+    }
+  });
 
   const TOPIC_REFS = {
     "免許": "第1分冊 宅建業法 / 免許",
@@ -16088,6 +16119,7 @@
     state.officialExamExposure = preservedExposure;
     if (!saveState({ replace: true, preserveExposure: true })) return;
     FEEL?.clearHistory();
+    window.TAKKEN_QUEST_MAP?.clearAchievements();
     window.location.reload();
   }
 

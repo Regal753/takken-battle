@@ -1,9 +1,9 @@
 "use strict";
 
-const VERSION = "20261221-answer-feel-56cd9dfb94e1";
+const VERSION = "20261223-quest-home-60f662957852";
 const CACHE_NAME = `takken-battle-${VERSION}`;
 const IMMUTABLE = [
-  "styles.css", "reiwa-exam.css", "rules/rules.css", "exam-blueprint.js", "exam-question-core.js", "exam-questions-rights.js",
+  "styles.css", "reiwa-exam.css", "quest-home.css", "rules/rules.css", "exam-blueprint.js", "exam-question-core.js", "exam-questions-rights.js",
   "exam-questions-restrictions.js", "exam-questions-tax-other.js", "exam-questions-business.js", "current-law-source-ledger.js", "reiwa-exam-bank.js", "reiwa-question-view.js",
   "case-exam-rights.js", "case-exam-restrictions.js", "case-exam-tax-other.js", "case-exam-business.js", "case-exam-bank.js",
   "restrictions-supplement-bank.js", "restrictions-cases-city-land.js", "restrictions-cases-building-readjustment.js", "restrictions-cases-agriculture-fill.js", "restrictions-authored-bank.js", "tax-cases-v59.js", "tax-authored-bank.js", "subject-sprint-bank.js", "business-fullscore-supplement.js", "business-fullscore-bank.js",
@@ -11,16 +11,18 @@ const IMMUTABLE = [
   "business-fresh-front.js", "business-fresh-contracts.js", "business-fresh-practice.js", "business-hard-bank.js",
   "guarantee-association-drill.js",
   "vocabulary-expansion-data.js", "vocabulary-bank.js", "reform-2026-bank.js", "reform-2026-queue.js",
-  "practical-question-bank.js", "question-bank.js", "question-balance.js", "reward-system.js", "feel.js",
+  "practical-question-bank.js", "question-bank.js", "question-balance.js", "reward-system.js", "feel.js", "quest-map.js", "quest-home.js", "usage-counter.js",
   "official-exam-data.js", "official-law-baseline.js", "official-topic-map.js", "calculation-drill.js",
   "save-store.js", "save-transfer.js", "state-sync.js", "business-mastery.js", "business-knock.js",
   "exam-plan.js", "spaced-review.js", "rule-cards.js", "rule-transfer-questions.js", "business-pace.js", "exam-daily-coverage.js", "rights-transfer-bank.js", "pass-readiness.js", "exam-current-year-2026.js", "pwa-runtime.js", "app.js",
-  "manifest.webmanifest", "release-integrity.json", "assets/pwa-icon-192.svg", "assets/pwa-icon-512.svg",
+  "manifest.webmanifest", "release-integrity.json", "assets/quest-icon-180.png", "assets/quest-icon-192.png", "assets/quest-icon-512.png",
   "assets/battle/grassland-route.webp", "assets/characters/contract-mimic.webp",
   "assets/characters/deadline-warden.webp", "assets/characters/law-citadel-boss.webp",
   "assets/characters/license-sentinel.webp", "assets/characters/notice-gargoyle.webp",
   "assets/characters/registry-sphinx.webp", "assets/characters/study-knight.webp",
-  "assets/characters/vault-tortoise.webp"
+  "assets/characters/vault-tortoise.webp",
+  "assets/fonts/quest-serif.woff2", "assets/quest/hero.webp", "assets/quest/hero-wide.webp",
+  "assets/quest/map-business.webp", "assets/quest/map-rights.webp", "assets/quest/map-restrictions.webp", "assets/quest/map-tax.webp"
 ].map((path) => new URL(`${path}?v=${VERSION}`, self.registration.scope).toString());
 const IMMUTABLE_BY_PATH = new Map(IMMUTABLE.map((url) => [new URL(url).pathname, url]));
 const SHELL = new URL("./", self.registration.scope).toString();

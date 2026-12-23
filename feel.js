@@ -508,6 +508,7 @@
     resultCard = card;
     document.addEventListener("keydown", onResultKey, true);
     const stats = statsPanel({ questComplete, progression });
+    if (stats.perfect) root.TAKKEN_QUEST_MAP?.check({ perfect: true, combo: sessionCombo, streak: currentStreak().count, frozenDays: store.frozen.length, today: lastToday });
     const showStats = () => {
       mountPanel(card, stats.panel, closeResult);
       play(stats.perfect ? "perfect" : "fanfare");
@@ -566,6 +567,13 @@
     else if (chestOpened) play("chest");
     pulse(isCorrect);
     if (isCorrect) popXp(gained, anchor);
+    const streakNow = currentStreak();
+    if (isDay(today)) {
+      root.TAKKEN_USAGE?.event("study-day", today);
+      if (questComplete) root.TAKKEN_USAGE?.event("quest-complete", today);
+      [3, 7, 30, 100].filter((day) => streakNow.count >= day).forEach((day) => root.TAKKEN_USAGE?.event(`streak-${day}`));
+    }
+    root.TAKKEN_QUEST_MAP?.check({ combo: sessionCombo, streak: streakNow.count, frozenDays: store.frozen.length, today });
     if (resultDue) {
       root.setTimeout(() => showResult({ questComplete, progression, settle }), reducedMotion() ? 0 : 650);
     }

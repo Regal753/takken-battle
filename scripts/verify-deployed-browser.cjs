@@ -6,7 +6,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const pageUrl = process.argv[2];
-const expectedVersion = process.argv[3] || "20261221-answer-feel-56cd9dfb94e1";
+const expectedVersion = process.argv[3] || "20261223-quest-home-60f662957852";
 const chromePath = process.env.TAKKEN_CHROME_PATH || undefined;
 const canonicalIndex = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const expectedScriptCount = [...canonicalIndex.matchAll(/<script\b[^>]*\bsrc=/gi)].length;
@@ -34,6 +34,7 @@ assert.ok(expectedScriptCount > 0, "canonical index has no runtime scripts");
 
     const url = new URL(pageUrl);
     url.searchParams.set("deploy_browser", `${Date.now()}`);
+    url.searchParams.set("view", "all"); // ホームを挟まず、全メニューを直接確かめる
     await page.goto(url.toString(), { waitUntil: "networkidle", timeout: 30000 });
     await page.waitForFunction(() => Boolean(
       window.TAKKEN_SPACED_REVIEW?.fromHistory &&
