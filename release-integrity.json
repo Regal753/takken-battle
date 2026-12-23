@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20261223-quest-home-253e11a29bd4",
-  "digest": "sha256:253e11a29bd4de63fb5a248ba444f0330b439229c0c7980b59ff7446d6c81a86",
+  "version": "20261223-quest-home-60f662957852",
+  "digest": "sha256:60f66295785296367a13b8aefce24efe4df26cf16f940cec36ca0288f156f9d1",
   "assetCount": 100,
   "assets": [
     {
@@ -250,7 +250,7 @@
     },
     {
       "path": "quest-home.css",
-      "sha256": "8a04afaffabfff2ba246bf0c71c71d5862850c4aaa252b8cbf9233d43f6c23fc"
+      "sha256": "6e8e846fbd6b2123782b1ecf70c27d67822fd6f04bf9bcb63d1b3e93f49e439c"
     },
     {
       "path": "quest-home.js",

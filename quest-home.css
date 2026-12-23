@@ -51,6 +51,9 @@ body[data-quest-view] {
   background: var(--q-sand);
 }
 html:has(body[data-quest-view]) { background: var(--q-sand); }
+/* ホームの上端（時計の欄や引っ張ったとき）は空の色につなげる */
+html:has(body[data-quest-view="home"]), body[data-quest-view="home"] { background: #1273ea; }
+body[data-quest-view="home"] .quest-home { background: var(--q-sand); }
 html:has(body[data-quest-view="play"]) { background: var(--q-paper); }
 body[data-quest-view] .app-root { width: 100%; max-width: none; margin: 0; padding: 0; gap: 0; }
 .quest-icon { width: 1.5em; height: 1.5em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -263,6 +266,9 @@ body[data-quest-play="drill"] .practical-drill-complete > strong { color: var(--
 body[data-quest-play="drill"] .practical-drill-complete p { font-size: 15px; line-height: 1.8; text-align: left; }
 body[data-quest-play="drill"] .practical-drill-complete-actions { display: grid; gap: 12px; }
 body[data-quest-play="drill"] .practical-drill-complete-actions button { min-height: 54px; border-radius: 10px; font-size: 16px; }
+
+/* 実績の通知は、判定文に重ねず上の進み具合の帯に出す */
+body[data-quest-view="play"] .quest-achievement-toast { top: calc(8px + env(safe-area-inset-top)); min-height: 42px; padding: 6px 16px; color: #3a2300; background: linear-gradient(180deg, #ffe08a, var(--q-gold)); border: 0; border-radius: 10px; box-shadow: 0 4px 14px rgba(20, 31, 61, 0.4); font-size: 15px; white-space: nowrap; }
 
 /* 単元の問題：既存の戦闘画面をそのまま舞台にし、周りの数字だけ整理する */
 body[data-quest-play="chapter"] .study-shell { display: block; width: 100%; margin: 0; padding: 0 0 130px; }
