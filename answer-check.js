@@ -43,7 +43,6 @@
   if (typeof document === "undefined") return;
 
   const $ = (selector, scope = document) => scope.querySelector(selector);
-  const shown = (node) => Boolean(node) && !node.hidden && node.getClientRects().length > 0;
   const state = { pending: -1, pendingKind: "", bypass: false, details: false, sheet: null, answeredKey: "", forced: false };
 
   function make(tag, className, text) {
@@ -157,7 +156,11 @@
   }
 
   function canAskConfidence(kind) {
-    if (kind === "drill") return shown($(KINDS.drill.confidence));
+    // 解説の欄は帯の裏で隠しているので、見た目ではなく hidden で判断する。
+    if (kind === "drill") {
+      const group = $(KINDS.drill.confidence);
+      return Boolean(group && !group.hidden);
+    }
     const unsure = $(KINDS.chapter.unsure);
     return Boolean(unsure && !unsure.hidden && !unsure.disabled);
   }

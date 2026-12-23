@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "20261223-answer-check-f8e4b1783809",
-  "digest": "sha256:f8e4b1783809897f49dfae9c1f93cae3ad818943a1747a6bedc5f07f94843ed4",
+  "version": "20261223-answer-check-e055f9d400a5",
+  "digest": "sha256:e055f9d400a544b9a6dd6571f279925f1456e4bbc9561888ae2deb65aaa5aaea",
   "assetCount": 101,
   "assets": [
     {
       "path": "answer-check.js",
-      "sha256": "a41c0c75f64afced9f0ece5f7f2a8d25d489edd770d016eeccaf9a7aaf181d6a"
+      "sha256": "2c20eccb8af08798e5e1a555f3082d8ff102cf037d5ba96216b982f83e4b5b8d"
     },
     {
       "path": "app.js",
