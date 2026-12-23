@@ -1,6 +1,6 @@
 "use strict";
 
-const VERSION = "20261223-quest-home-60f662957852";
+const VERSION = "20261223-answer-check-f8e4b1783809";
 const CACHE_NAME = `takken-battle-${VERSION}`;
 const IMMUTABLE = [
   "styles.css", "reiwa-exam.css", "quest-home.css", "rules/rules.css", "exam-blueprint.js", "exam-question-core.js", "exam-questions-rights.js",
@@ -11,7 +11,7 @@ const IMMUTABLE = [
   "business-fresh-front.js", "business-fresh-contracts.js", "business-fresh-practice.js", "business-hard-bank.js",
   "guarantee-association-drill.js",
   "vocabulary-expansion-data.js", "vocabulary-bank.js", "reform-2026-bank.js", "reform-2026-queue.js",
-  "practical-question-bank.js", "question-bank.js", "question-balance.js", "reward-system.js", "feel.js", "quest-map.js", "quest-home.js", "usage-counter.js",
+  "practical-question-bank.js", "question-bank.js", "question-balance.js", "reward-system.js", "feel.js", "quest-map.js", "quest-home.js", "answer-check.js", "usage-counter.js",
   "official-exam-data.js", "official-law-baseline.js", "official-topic-map.js", "calculation-drill.js",
   "save-store.js", "save-transfer.js", "state-sync.js", "business-mastery.js", "business-knock.js",
   "exam-plan.js", "spaced-review.js", "rule-cards.js", "rule-transfer-questions.js", "business-pace.js", "exam-daily-coverage.js", "rights-transfer-bank.js", "pass-readiness.js", "exam-current-year-2026.js", "pwa-runtime.js", "app.js",

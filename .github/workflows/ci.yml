@@ -33,6 +33,7 @@ jobs:
       - run: node Audit-TakkenFeel.js
       - run: node Audit-TakkenQuestMap.js
       - run: node Audit-TakkenUsageCounter.js
+      - run: node Audit-TakkenAnswerCheck.js
       - run: node Audit-TakkenOfficialDrill.js
       - run: node Audit-TakkenOfficialExamData.js
       - run: node Audit-TakkenSaveStore.js

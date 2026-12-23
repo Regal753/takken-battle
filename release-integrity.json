@@ -1,9 +1,13 @@
 {
   "schemaVersion": 1,
-  "version": "20261223-quest-home-60f662957852",
-  "digest": "sha256:60f66295785296367a13b8aefce24efe4df26cf16f940cec36ca0288f156f9d1",
-  "assetCount": 100,
+  "version": "20261223-answer-check-f8e4b1783809",
+  "digest": "sha256:f8e4b1783809897f49dfae9c1f93cae3ad818943a1747a6bedc5f07f94843ed4",
+  "assetCount": 101,
   "assets": [
+    {
+      "path": "answer-check.js",
+      "sha256": "a41c0c75f64afced9f0ece5f7f2a8d25d489edd770d016eeccaf9a7aaf181d6a"
+    },
     {
       "path": "app.js",
       "sha256": "ac96639d946b0fab131a6cc7cabc2d4d095e93a48d9b0c3c42afe928ca7b6c4e"
@@ -218,7 +222,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "8eb3d83c31fb38e880d5518dc8a9ac068026d90fc768ea19e55ffa43593c2da6"
+      "sha256": "25d385daad8ac797a9a081ede0d94971d7181d76eea8054c1b2b9ee7f6fd51ef"
     },
     {
       "path": "manifest.webmanifest",
@@ -250,7 +254,7 @@
     },
     {
       "path": "quest-home.css",
-      "sha256": "6e8e846fbd6b2123782b1ecf70c27d67822fd6f04bf9bcb63d1b3e93f49e439c"
+      "sha256": "abb3934d1f4003d865ac6716cd4c0fa1e841d192be107312c270266a69c3c54a"
     },
     {
       "path": "quest-home.js",
@@ -362,7 +366,7 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "89b9a9e21f8595c60d6c11c5e0cd0ef2c7dc56925b6f9bf5979cfb7ae13489aa"
+      "sha256": "89d9ab8d95af925d89e04f63b8a3d835df2277b109720c228479e332af65d093"
     },
     {
       "path": "sitemap.xml",
