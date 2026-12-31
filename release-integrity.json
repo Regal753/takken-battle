@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20261231-usage-counts-b78bcb178262",
-  "digest": "sha256:b78bcb1782621acc8eb3557571a006c097c8a75c4e73c6456cf75b6b38e09e13",
+  "version": "20261231-goatcounter-2ccf71bff955",
+  "digest": "sha256:2ccf71bff955f37aa7ea72feb845c9492ecd983994d6cc2d9da9d61627ff73a6",
   "assetCount": 102,
   "assets": [
     {
@@ -222,7 +222,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "607ac109d32ce52c66e6fd2321ed8d274c0d59e83cd08a37830b95566e3b8ed4"
+      "sha256": "1bcc721569ea05362d12671f49a8d98436018146bc854b17d5eb8546289e6486"
     },
     {
       "path": "manifest.webmanifest",
@@ -398,7 +398,7 @@
     },
     {
       "path": "usage-counter.js",
-      "sha256": "4fbd55cc60bc9937ee3563b7fe539f2367172a543092f4e72d6e2a96af37f732"
+      "sha256": "0a870ef0d10545b85465f12050d67420c3a623fb4462f6676518d477f3db67b8"
     },
     {
       "path": "usage-counts.js",
