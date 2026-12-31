@@ -450,6 +450,11 @@
     ].forEach((key) => {
       merged[key] = mergeMonotonicCounter(safeBase[key], safeLocal[key], safeRemote[key], context);
     });
+    for (const key of ["ruleRepeatAttempts", "ruleRepeatCorrect"]) {
+      if ([safeBase, safeLocal, safeRemote].some((stats) => own(stats, key))) {
+        merged[key] = mergeMonotonicCounter(safeBase[key], safeLocal[key], safeRemote[key], context);
+      }
+    }
     maxNumericFields(merged, [safeBase, safeLocal, safeRemote], [
       "lastStep", "lastCorrectStep", "lastWrongStep"
     ]);
@@ -495,6 +500,9 @@
     copyGroupFromWinner(merged, understandingWinner, [
       "lastUnderstandingAt", "lastUnderstandingPassedAt", "lastUnderstandingPassed"
     ]);
+    // Keep an interval anchor and its retry step from the same outcome.
+    const reviewWinner = mostRecentObject(safeLocal.spacedReview, safeRemote.spacedReview, ["at"], context.preferred);
+    if (isObject(reviewWinner)) merged.spacedReview = clone(reviewWinner);
     preserveLatestTimestamps(merged, [safeBase, safeLocal, safeRemote], [
       "lastAnsweredAt", "lastCorrectAt", "lastWrongAt", "lastConfidenceAt",
       "lastExplanationAt", "lastExplanationShownAt", "lastCutCheckAt", "lastMistakeAt", "weakBreakAt",
@@ -908,6 +916,18 @@
       mergeQuestionStatsEntry,
       context
     );
+    if (safeBase.ruleTransferFirstAnswers || safeLocal.ruleTransferFirstAnswers || safeRemote.ruleTransferFirstAnswers) {
+      merged.ruleTransferFirstAnswers = mergeObjectMap(
+        safeBase.ruleTransferFirstAnswers, safeLocal.ruleTransferFirstAnswers, safeRemote.ruleTransferFirstAnswers,
+        (base, local, remote) => {
+          const first = [base, remote, local]
+            .filter((record) => validTimestamp(record?.firstAnsweredAt))
+            .sort((left, right) => parsedTime(left.firstAnsweredAt) - parsedTime(right.firstAnsweredAt))[0];
+          return first ? clone(first) : MISSING;
+        },
+        context
+      );
+    }
     merged.centralProgress = mergeCentralProgress(
       safeBase.centralProgress,
       safeLocal.centralProgress,

@@ -8,6 +8,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const screenshotDir = process.env.TAKKEN_SCREENSHOT_DIR || "";
+const EXAM_PREPARATION_TIME = "2026-10-14T13:00:00+09:00";
 
 function startStaticServer(root) {
   const types = {
@@ -684,6 +685,7 @@ async function installFullScoreProofFixture(page, mode) {
     timezoneId: "Asia/Tokyo"
   });
   const context = page.context();
+  await context.clock.setSystemTime(EXAM_PREPARATION_TIME);
   // This audit checks navigation after durable exposure tracking, not external
   // PDF availability. Make the document response deterministic and await it.
   await context.route(/^https:\/\/(?:www|goukaku)\.retio\.or\.jp\//, route => route.fulfill({
@@ -1138,6 +1140,7 @@ async function installFullScoreProofFixture(page, mode) {
       viewport: { width: 390, height: 844 },
       timezoneId: "Asia/Tokyo"
     });
+    await dailyRaceContext.clock.setSystemTime(EXAM_PREPARATION_TIME);
     const dailyRaceOwner = await dailyRaceContext.newPage();
     const dailyRaceUrl = reviewUrl(local.baseUrl);
     await dailyRaceOwner.goto(dailyRaceUrl, { waitUntil: "networkidle" });

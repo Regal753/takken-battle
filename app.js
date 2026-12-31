@@ -7,6 +7,7 @@
   // normalizes unknown IDs and the initial autosave can replace a saved queue.
   const sprintBankAtBoot = window.TAKKEN_SUBJECT_SPRINT_BANK;
   const missingQuestionBanks = [
+    ["間隔復習", typeof window.TAKKEN_SPACED_REVIEW?.fromHistory === "function"],
     ["試験カテゴリ", Boolean(window.TAKKEN_EXAM_DAILY_COVERAGE?.PRICE_IDS?.length === 4)],
     ["権利の条件判断", window.TAKKEN_RIGHTS_TRANSFER_BANK?.QUESTIONS?.length === 6],
     ["計算・金額", window.TAKKEN_CALCULATION_DRILL?.QUESTIONS?.length === 35],
@@ -62,9 +63,15 @@
     ? String(URL_PARAMS.get("review") || URL_PARAMS.get("sandbox") || "default").replace(/[^a-z0-9-]/gi, "").slice(0, 24)
     : "";
   const STORAGE_ID = `takken-battle-study-clean-v2-hard${REVIEW_MODE ? `-review-${REVIEW_NAMESPACE || "default"}` : ""}`;
+  const STORAGE_NOTICE_ID = `takken-storage-notice:${STORAGE_ID}`;
+  const STORAGE_PERSIST_ATTEMPT_ID = `takken-storage-persist-attempt:${STORAGE_ID}`;
+  const BACKUP_REMINDER_AGE_MS = 7 * 86400000;
+  const UNEXPORTED_NOTICE_PREFIX = "unexported:";
+  let pendingUnexportedReminder = "";
   const EVENT_OUTBOX_ID = `${STORAGE_ID}-event-outbox`;
   const CLEAR_RECALL_MIN_INTERVAL_MS = 12 * 60 * 60 * 1000;
   const SAVE_STORE = window.TAKKEN_SAVE_STORE;
+  const SPACED_REVIEW = window.TAKKEN_SPACED_REVIEW;
   const STATE_SYNC = window.TAKKEN_STATE_SYNC;
   const OFFICIAL_EXAM_DATA = window.TAKKEN_OFFICIAL_EXAMS;
   const OFFICIAL_LAW_BASELINE = window.TAKKEN_OFFICIAL_LAW_BASELINE;
@@ -623,9 +630,10 @@
   const MOCK_DURATION_MS = MOCK_DURATION_MINUTES * 60 * 1000;
   const MIN_INTERNAL_MOCK_ELAPSED_MINUTES = 30;
   const OFFICIAL_PAST_EXAMS_URL = "https://www.retio.or.jp/exam/past_ques_ans/other/";
-  const FIRST_PASS_DEADLINE = "2026-08-31";
-  const FIRST_PASS_DEADLINE_LABEL = "8/31";
-  const EXAM_DATE = "2026-10-18";
+  const EXAM_PLAN = window.TAKKEN_EXAM_PLAN;
+  const { firstPassDeadlineKey: FIRST_PASS_DEADLINE, examDayKey: EXAM_DATE } = EXAM_PLAN;
+  const FIRST_PASS_DEADLINE_LABEL = monthDayLabel(FIRST_PASS_DEADLINE);
+  const EXAM_DATE_LABEL = `${monthDayLabel(EXAM_DATE)}（暫定）`;
   const DAILY_STUDY_MINUTES = 90;
   const PASS_MIN_DAILY_MINUTES = 75;
   const OFFICIAL_DRILL_EVIDENCE_VERSION = 3;
@@ -844,6 +852,8 @@
   ];
   const STUDY_SCOPE_IDS = new Set(STUDY_SCOPES.map((scope) => scope.id));
   const REWARD_SYSTEM = window.TAKKEN_REWARDS;
+  // Optional answer feel (sound, bounce, streak, result card). Missing feel.js never blocks study.
+  const FEEL = window.TAKKEN_FEEL || null;
   const SAVE_TRANSFER = window.TAKKEN_SAVE_TRANSFER;
   const PROGRESSION_VERSION = REWARD_SYSTEM?.VERSION || 2;
   const QUESTION_BALANCE_VERSION = window.TAKKEN_BALANCE?.VERSION || 0;
@@ -1011,6 +1021,8 @@
     })));
   const CURRICULUM_CHAPTERS = [...TEXTBOOK_CHAPTERS, ...FALLBACK_CURRICULUM_CHAPTERS];
   const STUDY_ORDER = [...CURRICULUM_ORDER, ...SUPPLEMENTAL_ORDER];
+  const RULE_CARDS = window.TAKKEN_RULE_CARDS || {};
+  const RULE_TRANSFERS = window.TAKKEN_RULE_TRANSFERS || [];
   const ORDER = [...STUDY_ORDER, ...LEGACY_ORDER];
   const CHAPTERS = [...CURRICULUM_CHAPTERS, ...LEGACY_CHAPTERS];
   let selectedTextbookChapterId = "";
@@ -1030,6 +1042,37 @@
     chapter,
     chapterIndex: CURRICULUM_CHAPTERS.length + legacyIndex
   }));
+  // Read-only view for the adventure map and achievements (quest-map.js). Starting a unit
+  // goes through the same selectChapter() as the chapter list, with the same exam guard.
+  window.TAKKEN_QUEST_PROVIDER = Object.freeze({
+    regions: () => STUDY_GROUPS.map((group) => ({
+      id: group.id,
+      label: group.label,
+      units: group.entries.map(({ chapter, chapterIndex }) => {
+        const snapshot = unitLearningSnapshot(chapter);
+        return {
+          chapterIndex,
+          label: chapter.topicLabel || chapter.label,
+          total: snapshot.baseIds.length,
+          contacted: snapshot.baseContacted,
+          retained: snapshot.baseRetained,
+          active: chapter.ids.includes(currentId())
+        };
+      })
+    })),
+    totals: () => ({
+      answers: (Number(state.attempts) || 0) +
+        (Number(state.practicalDrill?.attempts) || 0) +
+        (Number(state.calculationDrill?.attempts) || 0),
+      chestsOpened: Number(state.chestsOpened) || 0
+    }),
+    canStart: () => !isMockMode(),
+    start: (chapterIndex) => {
+      if (isMockMode() || !CHAPTERS[chapterIndex]) return false;
+      selectChapter(chapterIndex);
+      return true;
+    }
+  });
 
   const TOPIC_REFS = {
     "免許": "第1分冊 宅建業法 / 免許",
@@ -1157,6 +1200,10 @@
     studyModeNav: $("#studyModeNav"),
     studyModeNavStatus: $("#studyModeNavStatus"),
     subjectNavigator: $("#subjectNavigator"),
+    storageNotice: $("#storageNotice"),
+    storageNoticeMessage: $("#storageNoticeMessage"),
+    storageNoticeOpenBackup: $("#storageNoticeOpenBackup"),
+    storageNoticeDismiss: $("#storageNoticeDismiss"),
     publicModeNote: $(".public-mode-note"),
     attemptLabel: $("#attemptLabel"),
     attemptCount: $("#attemptCount"),
@@ -1221,6 +1268,8 @@
     todayCommandKicker: $("#todayCommandKicker"),
     todayCommandTitle: $("#todayCommandTitle"),
     todayCommandText: $("#todayCommandText"),
+    todaySpacedReviewCount: $("#todaySpacedReviewCount"),
+    todaySpacedReviewButton: $("#todaySpacedReviewButton"),
     todayCommandStartButton: $("#todayCommandStartButton"),
     todayCommandPracticalButton: $("#todayCommandPracticalButton"),
     todayCommandCalculationButton: $("#todayCommandCalculationButton"),
@@ -1285,6 +1334,7 @@
     passPlanPanel: $("#passPlanPanel"),
     passPhaseTitle: $("#passPhaseTitle"),
     passPhaseText: $("#passPhaseText"),
+    examTargetDate: $("#examTargetDate"),
     examCountdown: $("#examCountdown"),
     foundationGateStatus: $("#foundationGateStatus"),
     coreCoverageStatus: $("#coreCoverageStatus"),
@@ -1588,6 +1638,7 @@
     adaptive: false,
     studyScope: DEFAULT_STUDY_SCOPE,
     questionStats: {},
+    ruleTransferFirstAnswers: {},
     centralMarked: {},
     centralProgress: {},
     marked: {},
@@ -1803,7 +1854,7 @@
         ? input.planIds.filter((id) => STUDY_ORDER.includes(id)).slice(0, DAILY_TARGET)
         : [],
       planVersion: Number(input.planVersion) || 0,
-      planMode: ["mastery", "unit"].includes(input.planMode) ? input.planMode : "coverage",
+      planMode: ["mastery", "unit", "spaced"].includes(input.planMode) ? input.planMode : "coverage",
       planScope: STUDY_SCOPE_IDS.has(input.planScope) ? input.planScope : DEFAULT_STUDY_SCOPE,
       planUnitId: TEXTBOOK_CHAPTERS.some((chapter) => chapter.id === input.planUnitId)
         ? String(input.planUnitId)
@@ -3201,6 +3252,11 @@
       ? input.studyScope
       : DEFAULT_STUDY_SCOPE;
     next.questionStats = next.questionStats || {};
+    // A missing or changed optional bank must not erase previously saved attempts.
+    next.ruleTransferFirstAnswers = Object.fromEntries(Object.entries(input?.ruleTransferFirstAnswers || {})
+      .filter(([id, record]) => /^wh-[a-z]+-\d{2,}$/.test(id) && Number.isInteger(record?.selected) &&
+        record.selected >= 0 && record.selected < 4 && Number.isFinite(Date.parse(record.firstAnsweredAt)))
+      .map(([id, { selected, firstAnsweredAt }]) => [id, { selected, firstAnsweredAt }]));
     next.centralMarked = next.centralMarked || {};
     next.centralProgress = next.centralProgress || {};
     next.questionChoiceOrders = next.questionChoiceOrders || {};
@@ -3701,6 +3757,7 @@
       render();
       return false;
     }
+    FEEL?.importData?.(input?.feel);
     setSaveTransferStatus(`引継ぎ完了: ${summary}`);
     render();
     return true;
@@ -3715,7 +3772,10 @@
 
   function createSaveBackupAsset() {
     const savePackage = SAVE_TRANSFER.createSavePackage(state);
-    const json = JSON.stringify(savePackage, null, 2);
+    // The streak/freeze record lives outside the study save; it rides along beside the
+    // integrity-checked package, and older versions simply ignore the extra field.
+    const feel = FEEL?.exportData?.();
+    const json = JSON.stringify(feel ? { ...savePackage, feel } : savePackage, null, 2);
     const fileName = `takken-battle-save-${todayKey().replace(/-/g, "")}.json`;
     const mimeType = "application/json";
     const blob = new Blob([json], { type: `${mimeType};charset=utf-8` });
@@ -3737,6 +3797,7 @@
       );
       return false;
     }
+    if (elements.storageNotice) elements.storageNotice.hidden = true;
     setSaveTransferStatus(
       `${actionLabel}：${savePackageSummary(savePackage)}（照合 ${state.saveMeta.lastExportHash || "なし"}）。`
     );
@@ -4001,7 +4062,7 @@
       ids,
       items,
       source,
-      mode: ["mastery", "unit"].includes(payload?.mode) ? payload.mode : "coverage",
+      mode: ["mastery", "unit", "spaced"].includes(payload?.mode) ? payload.mode : "coverage",
       scope: STUDY_SCOPE_IDS.has(payload?.scope) ? payload.scope : state.studyScope,
       target: Number(payload?.target) || DAILY_TARGET,
       message: ids.length > 0
@@ -4042,7 +4103,7 @@
     return STUDY_ORDER.indexOf(leftId) - STUDY_ORDER.indexOf(rightId);
   }
 
-  function interleaveDailyPlan(newIds, reviewIds, fallbackIds) {
+  function interleaveDailyPlan(newIds, reviewIds) {
     const result = [];
     const reviewSlots = new Set(
       reviewIds.map((_, index) =>
@@ -4058,27 +4119,70 @@
         : (fresh.shift() || review.shift());
       if (next && !result.includes(next)) result.push(next);
     }
-    for (const id of fallbackIds) {
-      if (result.length >= DAILY_TARGET) break;
-      if (!result.includes(id)) result.push(id);
-    }
     return result;
   }
 
-  function focusedQuestPlan(scopeId = state.studyScope) {
-    const newPool = scopeNewIds(scopeId).filter((id) => !isContacted(id));
-    const reviewPool = scopeReviewIds(scopeId)
-      .filter((id) => isContacted(id) && !answeredToday(id) && !isRetained(id))
+  function spacedSchedule(id, day = todayKey()) {
+    const stats = statsFor(id);
+    const hesitationAt = ["unsure", "cuts"].includes(stats.lastConfidence) ? stats.lastConfidenceAt : "";
+    const failedDay = localDateKey(latestAt(stats.lastWrongAt, stats.centralLastWrongAt, hesitationAt,
+      stats.lastCutCheckAllCorrect === false ? stats.lastCutCheckAt : ""));
+    return SPACED_REVIEW.fromHistory({
+      clearDays: normalizedComprehensionDayKeys(stats),
+      failedDay,
+      checkpoint: stats.spacedReview,
+      today: day,
+      examDay: EXAM_DATE,
+      id
+    });
+  }
+
+  function spacedReviewIds(ids = STUDY_ORDER) {
+    const day = todayKey();
+    if (day > EXAM_DATE) return [];
+    return ids.flatMap((id) => {
+      if (state.examProfile === EXAM_PROFILE_FIVE_EXEMPT && QUESTIONS[id]?.sectionId === "other") return [];
+      const stats = statsFor(id);
+      if (!effectiveAttempts(stats) || localDateKey(latestAt(stats.lastAnsweredAt, stats.centralLastAnsweredAt)) === day) return [];
+      const due = SPACED_REVIEW.dueDay(spacedSchedule(id, day), EXAM_DATE, id);
+      return due && due <= day ? [{ id, due }] : [];
+    }).sort((a, b) => a.due.localeCompare(b.due) || compareMasteryPriority(a.id, b.id))
+      .map(({ id }) => id);
+  }
+
+  function pendingSpacedRetry(id, day = todayKey()) {
+    const stats = statsFor(id);
+    const retry = stats.spacedReview;
+    return day <= EXAM_DATE && retry?.anchorDay === day && retry.retryStep > 0 && retry.retryStep === stats.lastStep;
+  }
+
+  function readySpacedRetry(ids = STUDY_ORDER) {
+    const day = todayKey();
+    return ids.find((id) => pendingSpacedRetry(id, day) &&
+      STUDY_ORDER.filter((other) => other !== id && statsFor(other).lastStep > statsFor(id).lastStep &&
+        localDateKey(statsFor(other).lastAnsweredAt) === day).length >= SPACED_REVIEW.RETRY_GAP);
+  }
+
+  function focusedQuestPlan(scopeId = state.studyScope, globalReview = false) {
+    const eligible = (id) => state.examProfile !== EXAM_PROFILE_FIVE_EXEMPT || QUESTIONS[id]?.sectionId !== "other";
+    const reviewIds = globalReview ? STUDY_ORDER.filter(eligible) : scopeReviewIds(scopeId).filter(eligible);
+    const dueIds = spacedReviewIds(reviewIds);
+    const dueSet = new Set(dueIds);
+    const scopedNew = scopeNewIds(scopeId).filter(eligible);
+    const newPool = (globalReview ? [...new Set([...scopedNew, ...STUDY_ORDER.filter(eligible)])] : scopedNew)
+      .filter((id) => !isContacted(id));
+    const reviewPool = reviewIds
+      .filter((id) => !dueSet.has(id) && isContacted(id) && !answeredToday(id) && !isRetained(id) &&
+        ((state.marked[id] && !state.autoMarked[id]) || !spacedSchedule(id)))
       .sort(compareMasteryPriority);
-    const maxReview = newPool.length >= 6 ? 4 : DAILY_TARGET;
-    const selectedReview = reviewPool.slice(0, maxReview);
-    const selectedNew = newPool.slice(0, DAILY_TARGET - selectedReview.length);
-    const fallback = scopeReviewIds(scopeId)
-      .filter((id) => !answeredToday(id))
-      .sort(compareMasteryPriority);
+    const maxReview = SPACED_REVIEW.reviewSlots(dueIds.length, newPool.length, DAILY_TARGET);
+    const selectedDue = dueIds.slice(0, maxReview);
+    const selectedReview = reviewPool.slice(0, maxReview - selectedDue.length);
+    const selectedNew = newPool.slice(0, DAILY_TARGET - selectedDue.length - selectedReview.length);
+    const selected = interleaveDailyPlan(selectedNew, selectedReview);
     return {
-      ids: interleaveDailyPlan(selectedNew, selectedReview, fallback),
-      mode: newPool.length > 0 ? "coverage" : "mastery"
+      ids: [...selectedDue, ...selected],
+      mode: globalReview ? "spaced" : newPool.length > 0 ? "coverage" : "mastery"
     };
   }
 
@@ -4124,16 +4228,19 @@
     const unitPlan = state.daily.planMode === "unit" &&
       Boolean(state.daily.planUnitId) &&
       savedPlan.length > 0;
-    const focusedPlan = state.studyScope === "all" && remainingFirstPassCount() === 0
+    const spacedPlan = state.daily.planMode === "spaced" && savedPlan.length > 0;
+    const focused = focusedQuestPlan(state.studyScope);
+    const focusedPlan = state.studyScope === "all" && remainingFirstPassCount() === 0 &&
+        !spacedReviewIds(scopeReviewIds()).length
       ? { ids: masteryQuestPlan(), mode: "mastery" }
-      : focusedQuestPlan(state.studyScope);
-    const ids = unitPlan
+      : focused;
+    const ids = unitPlan || spacedPlan
       ? savedPlan
-      : savedPlan.length === DAILY_TARGET
+      : savedPlan.some(answeredToday)
         ? savedPlan
         : [...focusedPlan.ids];
-    const mode = unitPlan ? "unit" : focusedPlan.mode;
-    const target = unitPlan ? ids.length : DAILY_TARGET;
+    const mode = unitPlan ? "unit" : spacedPlan ? "spaced" : focusedPlan.mode;
+    const target = ids.length || DAILY_TARGET;
     state.daily.planIds = ids.slice(0, DAILY_TARGET);
     state.daily.planVersion = STUDY_PLAN_VERSION;
     state.daily.planMode = mode;
@@ -4184,6 +4291,7 @@
   async function loadTodayQuest() {
     if (PUBLIC_STATIC_MODE) {
       const hasActiveDailyProgress = (state.daily.planIds || []).some(answeredToday) ||
+        (state.daily.planMode === "spaced" && state.daily.planIds.length > 0) ||
         Number(state.daily.answers) > 0;
       if (
         !foundationCoverageComplete() &&
@@ -4317,10 +4425,14 @@
     void loadTodayQuest().then(() => renderCurrentView());
   }
 
-  function backupAgeLabel(value) {
+  function backupAgeMs(value) {
     const timestamp = Date.parse(value);
-    if (!Number.isFinite(timestamp)) return "JSONバックアップ未作成";
-    const elapsed = Math.max(0, Date.now() - timestamp);
+    return Number.isFinite(timestamp) ? Math.max(0, Date.now() - timestamp) : NaN;
+  }
+
+  function backupAgeLabel(value) {
+    const elapsed = backupAgeMs(value);
+    if (!Number.isFinite(elapsed)) return "JSONバックアップ未作成";
     const days = Math.floor(elapsed / 86400000);
     if (days >= 1) return `JSONバックアップ${days}日前`;
     const hours = Math.floor(elapsed / 3600000);
@@ -4328,11 +4440,90 @@
     return "JSONバックアップ1時間以内";
   }
 
+  function showStorageNotice() {
+    if (!elements.storageNotice || !elements.storageNoticeMessage || saveStoreSession.writeBlocked) return;
+    const exportedAt = state.saveMeta?.lastExportedAt || "";
+    let firstRun;
+    let overdue;
+    try {
+      const marker = localStorage.getItem(STORAGE_NOTICE_ID);
+      firstRun = marker === null;
+      if (exportedAt) {
+        overdue = backupAgeMs(exportedAt) >= BACKUP_REMINDER_AGE_MS && exportedAt !== marker;
+        if (firstRun || overdue) localStorage.setItem(STORAGE_NOTICE_ID, overdue ? exportedAt : "");
+      } else {
+        // Legacy notices store an empty string or the export timestamp. Keep the
+        // never-exported clock in this same key, separate from progress saves.
+        let anchor = marker?.startsWith(UNEXPORTED_NOTICE_PREFIX)
+          ? marker.slice(UNEXPORTED_NOTICE_PREFIX.length)
+          : "";
+        if (!Number.isFinite(Date.parse(anchor))) {
+          const now = Date.now();
+          const recorded = [
+            ...studyTimestamps(),
+            ...Object.keys(state.missionLog || {}).map((day) => `${day}T00:00:00`)
+          ].map((value) => Date.parse(value)).filter(Number.isFinite);
+          anchor = new Date(Math.min(now, ...recorded)).toISOString();
+          localStorage.setItem(STORAGE_NOTICE_ID, UNEXPORTED_NOTICE_PREFIX + anchor);
+        }
+        overdue = backupAgeMs(anchor) >= BACKUP_REMINDER_AGE_MS;
+        if (overdue) pendingUnexportedReminder = UNEXPORTED_NOTICE_PREFIX + anchor;
+      }
+    } catch {
+      return;
+    }
+    if (!firstRun && !overdue) return;
+    const intro = "進捗はこの端末のブラウザに自動保存されます。";
+    const reminder = overdue ? `${backupAgeLabel(exportedAt)}。` : "";
+    elements.storageNoticeMessage.textContent =
+      `${firstRun ? intro : ""}${reminder}「JSON保存・共有」で進捗をファイルに保管できます。`;
+    elements.storageNotice.hidden = false;
+  }
+
+  function dismissStorageNotice() {
+    elements.storageNotice.hidden = true;
+    if (!pendingUnexportedReminder || state.saveMeta?.lastExportedAt) return;
+    try {
+      // A second tab may already have dismissed this reminder.
+      if (localStorage.getItem(STORAGE_NOTICE_ID) === pendingUnexportedReminder) {
+        localStorage.setItem(STORAGE_NOTICE_ID, UNEXPORTED_NOTICE_PREFIX + new Date().toISOString());
+      }
+    } catch {
+      // Storage errors do not prevent closing the notice.
+    }
+    pendingUnexportedReminder = "";
+  }
+
+  async function requestPersistentStorage() {
+    try {
+      const storage = navigator.storage;
+      if (typeof storage?.persist !== "function") return;
+      try {
+        // A browser may show a permission prompt. Try once in this tab session.
+        if (sessionStorage.getItem(STORAGE_PERSIST_ATTEMPT_ID)) return;
+        sessionStorage.setItem(STORAGE_PERSIST_ATTEMPT_ID, "1");
+      } catch {
+        // A blocked session store still allows a best-effort request.
+      }
+      await storage.persist();
+    } catch {
+      // The browser can refuse persistence. Keep the normal save path usable.
+    }
+  }
+
+  function requestStorageOnFirstClick(event) {
+    if (!event.isTrusted) return;
+    document.removeEventListener("click", requestStorageOnFirstClick, true);
+    if (!saveStoreSession.writeBlocked) void requestPersistentStorage();
+  }
+
   async function refreshStorageEstimate() {
-    if (storageEstimatePending || !navigator.storage?.estimate) return;
+    if (storageEstimatePending) return;
     storageEstimatePending = true;
     try {
-      const estimate = await navigator.storage.estimate();
+      const storage = navigator.storage;
+      if (typeof storage?.estimate !== "function") return;
+      const estimate = await storage.estimate();
       const usage = Math.max(0, Number(estimate?.usage) || 0);
       const quota = Math.max(0, Number(estimate?.quota) || 0);
       storageEstimate = quota > 0
@@ -4677,6 +4868,7 @@
       : `${projectedTier.label}宝箱まで ${nextChest}体`;
     elements.chestText.dataset.tier = projectedTier.id;
     elements.adventureDaysText.textContent = `冒険${Math.max(1, days)}日目`;
+    FEEL?.syncStreak(Object.keys(state.adventureDays || {}), todayKey());
     elements.battleField.dataset.armoryRank = String(state.armoryRank || 0);
     elements.chestPips.replaceChildren();
     for (let index = 0; index < 5; index += 1) {
@@ -4852,7 +5044,7 @@
       contacted: newIds.filter(isContacted).length,
       retained: retainedCount(newIds),
       total: newIds.length,
-      due: reviewIds.filter((id) => isContacted(id) && !answeredToday(id) && !isRetained(id)).length
+      due: spacedReviewIds(reviewIds).length
     };
   }
 
@@ -4980,9 +5172,7 @@
       .find((item) => item.baseContacted < item.baseIds.length);
     if (nextInput) return { kind: "unit", snapshot: nextInput };
 
-    const dueIds = scopeReviewIds(scopeId).filter((id) =>
-      isContacted(id) && !answeredToday(id) && !isRetained(id)
-    );
+    const dueIds = spacedReviewIds(scopeReviewIds(scopeId));
     if (dueIds.length) return { kind: "review", dueIds };
 
     const nextScope = nextFoundationScope(scopeId);
@@ -5145,7 +5335,8 @@
         setStudyNavigationStatus(`${activeResumeLabel(active)}。問題の位置と解答は変えていません。`);
         return;
       }
-      focusStudyNavigationTarget(elements.todayCommandPanel, { focusSelector: "#todayCommandStartButton" });
+      focusStudyNavigationTarget(elements.todayCommandPanel, { focusSelector: elements.todaySpacedReviewButton?.hidden === false
+        ? "#todaySpacedReviewButton" : "#todayCommandStartButton" });
       setStudyNavigationStatus("今日の指示を開きました。開始するには、ここで問題へのボタンを押します。");
       return;
     }
@@ -5160,7 +5351,7 @@
       other: { target: elements.passPlanPanel, focusSelector: '[data-subject-sprint="other"]', label: "その他12問の開始設定" },
       all: { target: elements.themeDrawer, focusSelector: "#studyScopeSelect", label: "全科目の日課範囲メニュー" },
       calculation: { target: elements.calculationDrillPanel, focusSelector: "#calculationDrillResetButton", label: "計算・金額35問の開始設定" },
-      review: { target: elements.questCard, focusSelector: "#weakQuestButton", label: "通常問題の弱点狩り（復習メニュー）" },
+      review: { target: elements.questCard, focusSelector: "#weakQuestButton", label: "通常問題の期限復習・弱点狩り" },
       exam: { target: elements.passPlanPanel, focusSelector: "#officialExamStartButton", label: "本番形式・公式過去問の計測開始設定" },
       progress: { target: elements.progressDrawer, label: "学習記録" },
       settings: { target: elements.publicModeNote, label: "保存と設定" }
@@ -5476,7 +5667,12 @@
       .sort((left, right) => left.date.localeCompare(right.date))[0] || null;
   }
 
-  function daysUntil(dateKey) {
+  function monthDayLabel(dateKey) {
+    const [, month, day] = dateKey.split("-").map(Number);
+    return `${month}/${day}`;
+  }
+
+  function daysUntil(dateKey, fromDayKey = todayKey()) {
     const ordinal = (key) => {
       const [year, month, day] = String(key || "").split("-").map(Number);
       return [year, month, day].every(Number.isFinite)
@@ -5484,20 +5680,21 @@
         : NaN;
     };
     const target = ordinal(dateKey);
-    const current = ordinal(todayKey());
+    const current = ordinal(fromDayKey);
     return Number.isFinite(target) && Number.isFinite(current) ? target - current : 0;
   }
 
   function passPhaseFor(date = todayKey()) {
+    const inFinalWeek = daysUntil(EXAM_DATE, date) <= 7;
     if (!foundationCoverageComplete()) {
-      if (date > "2026-10-11") {
+      if (inFinalWeek) {
         return {
           id: "foundation-final",
           title: "最終7日・得点を固定",
           text: "新規の全範囲一周は止める。公式50問の誤答、業法18点と法令6点の得点源、2026改正・統計、受験準備だけに絞る。"
         };
       }
-      if (date > "2026-09-30") {
+      if (date >= EXAM_PLAN.repairStartDayKey) {
         return {
           id: "foundation-repair",
           title: "本試験測定と弱点補修",
@@ -5513,25 +5710,25 @@
       }
       return {
         id: "foundation",
-        title: "8/31まで高速一周",
+        title: `${FIRST_PASS_DEADLINE_LABEL}まで高速一周`,
         text: `業法20問は維持し、税その他→法令→権利の順で未接触単元を潰す。事例実戦${examProfileSummary()}は弱点診断に使い、RETIO公式未見は保全する。`
       };
     }
-    if (date <= "2026-08-31") {
+    if (date <= FIRST_PASS_DEADLINE) {
       return {
         id: "august",
         title: "一周後の得点補強",
         text: "非業法80素材の章別補強と既存実践で、科目別18・9・7・2・4の不足点を回収する。"
       };
     }
-    if (date <= "2026-09-30") {
+    if (date < EXAM_PLAN.repairStartDayKey) {
       return {
         id: "september",
         title: "本試験演習",
         text: "本試験の測定は未見の公式過去問で行い、別3試験回・別3日で得点を確認する。事例実戦と複合練習は弱点診断用で、合格の証拠には算入しない。"
       };
     }
-    if (date <= "2026-10-11") {
+    if (!inFinalWeek) {
       return {
         id: "october",
         title: "弱点補修",
@@ -5541,7 +5738,7 @@
     return {
       id: "final",
       title: "最終固定",
-      text: "40点の再現、受験票・会場・睡眠を固定し、10/18の13時にピークを合わせる。"
+      text: `40点の再現、受験票・会場・睡眠を固定し、${EXAM_DATE_LABEL}の本試験に備える。`
     };
   }
 
@@ -6875,9 +7072,7 @@
     const scopePracticalIds = [...new Set(scopeChapters.flatMap((chapter) =>
       practicalQuestionsForUnit(chapter.id).map((question) => question.id)
     ))];
-    const due = scopeReviewIds().filter((id) =>
-      isContacted(id) && !answeredToday(id) && !isRetained(id)
-    ).length;
+    const due = spacedReviewIds(scopeReviewIds()).length;
 
     elements.todayCommandKicker.textContent = `今やる・${descriptor.stage}`;
     elements.todayCommandTitle.textContent = descriptor.title;
@@ -7116,14 +7311,18 @@
     });
   }
 
-  function latestStudyTimestamp() {
-    const values = [
+  function studyTimestamps() {
+    return [
       ...Object.values(state.questionStats || {}).map((item) => item?.lastAnsweredAt),
       ...Object.values(state.practicalDrill?.history || {}).map((item) => item?.lastAnsweredAt),
       ...(state.mockHistory || []).map((item) => item?.completedAt),
       ...(state.officialExamHistory || []).map((item) => item?.completedAt)
-    ].filter((value) => Number.isFinite(Date.parse(value)));
-    return values.sort((left, right) => Date.parse(right) - Date.parse(left))[0] || "";
+    ];
+  }
+
+  function latestStudyTimestamp() {
+    return studyTimestamps().filter((value) => Number.isFinite(Date.parse(value)))
+      .sort((left, right) => Date.parse(right) - Date.parse(left))[0] || "";
   }
 
   function nextPassThemeChapter(themeKey) {
@@ -7422,8 +7621,8 @@
     }
 
     elements.todayCommandKicker.textContent = snapshot.finalStretch?.active
-      ? `本試験まで${snapshot.daysToExam}日・${snapshot.finalStretch.label}`
-      : `D-${snapshot.daysToExam}・8/31まで高速一周`;
+      ? `本試験（暫定）まで${snapshot.daysToExam}日・${snapshot.finalStretch.label}`
+      : `D-${snapshot.daysToExam}（暫定）・${FIRST_PASS_DEADLINE_LABEL}まで高速一周`;
     elements.todayCommandTitle.textContent = active
       ? active.label
       : !businessDone && (!sundayDay || sundayMode === "short-review")
@@ -7523,6 +7722,11 @@
     pendingReview
   }) {
     if (!elements.todayCommandPanel) return;
+    const spacedDue = spacedReviewIds().length;
+    const resumeSpaced = state.daily.planMode === "spaced" && Boolean(nextDailyQuestId());
+    elements.todaySpacedReviewCount.textContent = `忘れかけ（復習期限）${spacedDue}問`;
+    elements.todaySpacedReviewButton.hidden = Boolean(activeLearningSession()) || !(spacedDue || resumeSpaced);
+    elements.todaySpacedReviewButton.textContent = resumeSpaced ? "期限の復習の続きを解く" : "期限の復習から始める";
     if (PASS_READINESS?.calculatePassReadiness && !(pendingReview?.date < todayKey())) {
       renderPassReadinessTodayCommand(mission);
       return;
@@ -7642,7 +7846,7 @@
   }
 
   function renderPassReadinessCard(snapshot = passReadinessSnapshot()) {
-    if (!elements.passReadinessCard || !snapshot?.valid) return;
+    if (!elements.passReadinessCard || !snapshot) return;
     if (elements.examProfileSelect && document.activeElement !== elements.examProfileSelect) {
       elements.examProfileSelect.value = state.examProfile;
     }
@@ -7654,6 +7858,13 @@
     if (elements.passTimeAllocation) {
       elements.passTimeAllocation.textContent = examProfileTimeAllocation(state.examProfile);
     }
+    if (snapshot.reason === "exam-window-closed") {
+      elements.passReadinessKicker.textContent = `${EXAM_PLAN.year}年の合格準備`;
+      elements.passReadinessTitle.textContent = `${EXAM_PLAN.year}年の判定期間は終了`;
+      elements.passReadinessPace.textContent = "科目別目標は参考";
+      elements.passReadinessNote.textContent = "科目別の演習や本番形式で引き続き弱点を確認できます。";
+    }
+    if (!snapshot.valid) return;
     const metrics = passSubjectMetrics();
     const latestMock = latestMockAttempt();
     const targetByKey = Object.fromEntries(snapshot.targets.subjects.map((subject) => [subject.key, subject]));
@@ -7690,8 +7901,8 @@
     const latestAt = latestStudyTimestamp();
     const staleDays = latestAt ? daysBetween(localDateKey(latestAt), todayKey()) : -1;
     elements.passReadinessKicker.textContent = snapshot.finalStretch?.active
-      ? `10/18 本試験まで${snapshot.daysToExam}日・${snapshot.finalStretch.label}`
-      : `8/31 一周締切まで${passDays > 0 ? `${passDays}日` : "期限超過"}`;
+      ? `${EXAM_DATE_LABEL} 本試験まで${snapshot.daysToExam}日・${snapshot.finalStretch.label}`
+      : `${FIRST_PASS_DEADLINE_LABEL} 一周締切${passDays > 0 ? `まで${passDays}日` : "超過"}`;
     elements.passReadinessPace.textContent = snapshot.finalStretch?.active
       ? `基礎の未接触${remainingUnits}単元・今日は1テーマ8〜12問から補修`
       : remainingUnits
@@ -7705,7 +7916,7 @@
     elements.passReadinessNote.textContent = snapshot.finalStretch?.active
       ? `${snapshot.finalStretch.note} 基礎一周の完了を待たず公式未見を測定します。内部演習の点数は本試験の得点証拠に混ぜません。`
       : textbookPlan.status === "infeasible"
-      ? `現在の残数では最低${textbookPlan.requiredMinutesPerDay}分/日が必要です。90分枠のまま「8/31完了」とは表示せず、未接触単元を最優先にします。`
+      ? `現在の残数では最低${textbookPlan.requiredMinutesPerDay}分/日が必要です。90分枠のまま「${FIRST_PASS_DEADLINE_LABEL}完了」とは表示せず、未接触単元を最優先にします。`
       : staleDays > 1
       ? `最終学習から${staleDays}日空いています。今日は未接触を減らしつつ、業法20問で再起動します。`
       : `演習目標は${snapshot.targets.total}/${snapshot.targets.questions}。内部演習は弱点診断用です。未測定は弱点と決めつけず、公式初見の結果と現行法確認を分けて扱います。`;
@@ -7828,8 +8039,11 @@
     const minutesDone = mission.minutes >= PASS_MIN_DAILY_MINUTES;
     const missionCount = [battleDone, officialDone, reviewDone, minutesDone].filter(Boolean).length;
 
-    elements.passPhaseTitle.textContent = phase.title;
-    elements.passPhaseText.textContent = phase.text;
+    elements.passPhaseTitle.textContent = examDays < 0 ? "本番形式で現在地を測る" : phase.title;
+    elements.passPhaseText.textContent = examDays < 0
+      ? "事例実戦で弱点を見つけ、公式過去問で時間配分と得点を測ります。"
+      : phase.text;
+    elements.examTargetDate.textContent = `${EXAM_PLAN.year}年本試験 ${EXAM_DATE_LABEL}`;
     elements.examCountdown.textContent = examDays > 0
       ? `D-${examDays}`
       : examDays === 0
@@ -7842,7 +8056,9 @@
     elements.foundationGateStatus.textContent = `単元 ${completedTextbookUnits} / ${foundation.totalUnits}`;
     elements.foundationGateStatus.title = foundationComplete
       ? `高速一周の接触完了。${examProfileQuestionCount()}問測定と不足点補強へ進めます。`
-      : `8/31まで残り${foundation.totalUnits - completedTextbookUnits}単元。令和実戦${examProfileSummary()}は現在地診断として利用できます。`;
+      : examDays < 0
+      ? `一周まで残り${foundation.totalUnits - completedTextbookUnits}単元。`
+      : `${FIRST_PASS_DEADLINE_LABEL}まで残り${foundation.totalUnits - completedTextbookUnits}単元。令和実戦${examProfileSummary()}は現在地診断として利用できます。`;
     elements.textbookCoverageStatus.textContent =
       `接触 ${foundation.contactedQuestions} / ${foundation.totalQuestions}`;
     elements.textbookRetentionStatus.textContent =
@@ -7911,7 +8127,7 @@
       `再試験 ${readiness.retests.length} / ${OFFICIAL_RETEST_TARGET}`;
     elements.passPlanPanel
       .querySelectorAll("[data-pass-phase]")
-      .forEach((item) => item.classList.toggle("is-current", item.dataset.passPhase === phase.id));
+      .forEach((item) => item.classList.toggle("is-current", examDays >= 0 && item.dataset.passPhase === phase.id));
     renderOfficialExamYearOptions();
     renderOfficialExamSession();
     renderOfficialExamHistory();
@@ -8328,7 +8544,7 @@
     if (isChapterMode()) {
       return nextChapterModeId() ? "次のテーマ問題へ" : "テーマ結果を見る";
     }
-    if (isDailyQuestQuestion(currentId()) && dailyQuestDoneCount() >= dailyQuestIds().length) {
+    if (isDailyQuestQuestion(currentId()) && dailyQuestIsComplete()) {
       const questionCount = dailyQuestIds().length || DAILY_TARGET;
       return state.daily.planMode === "unit"
         ? `読後${questionCount}問を終了`
@@ -8361,6 +8577,8 @@
     elements.answerDock.classList.toggle("is-mock-mode", visible && mockMode);
     document.body.classList.toggle("has-answer-dock", visible);
     if (!visible) return;
+    // Colors the dock like a correct/wrong feedback sheet; timed exams keep their neutral look.
+    elements.answerDock.dataset.result = mockMode ? "" : (answered.correct ? "correct" : "wrong");
 
     if (mockMode) {
       const targetId = nextTargetId();
@@ -8390,7 +8608,7 @@
     elements.dockResultText.textContent = `${resultParts.join("・")}${xpResult}`;
 
     const dailyComplete = !isChapterMode() && Boolean(
-      isDailyQuestQuestion(currentId()) && dailyQuestDoneCount() >= dailyQuestIds().length
+      isDailyQuestQuestion(currentId()) && dailyQuestIsComplete()
     );
     const targetId = nextTargetId();
     const targetQuestion = targetId ? QUESTIONS[targetId] : null;
@@ -8662,8 +8880,15 @@
       drill.retryIds = addCalculationId(drill.retryIds, item.id);
       drill.masteredIds = removeCalculationId(drill.masteredIds, item.id);
     }
-    saveState();
+    const calculationSaved = saveState();
     renderCalculationDrill();
+    if (calculationSaved) {
+      FEEL?.onAnswer({
+        correct,
+        today: todayKey(),
+        anchor: elements.calculationDrillChoices?.querySelectorAll(".calculation-drill-choice")[selected]
+      });
+    }
     const keepSelectedChoiceInPlace = () => {
       if (state.calculationDrill?.currentAttempt?.id !== item.id || !Number.isFinite(selectedChoiceTop)) return;
       const renderedChoice = elements.calculationDrillChoices
@@ -11044,7 +11269,9 @@
           ? Math.max(0, Number(actionState.due) || 0)
           : Math.max(0, Number(pace?.existingLoad?.knownActionable) || 0);
         elements.businessMasteryPace.textContent =
-          `日程警告: 定着起点の期限${pace?.latestFirstExposureKey || "2026-08-23"}を超過しています。` +
+          (pace?.latestFirstExposureKey
+            ? `日程警告: 定着起点の期限${pace.latestFirstExposureKey}を超過しています。`
+            : "日程警告: 定着起点の期限を算出できません。") +
           `今日の定着起点${todayPending}問＋期限復習${todayDue}問を実行し、` +
           `残りの起点未確立${pace?.firstStepPending ?? businessFirstStepPending()}問を再計画します。`;
       } else if ((pace.firstStepPending || 0) > 0) {
@@ -11975,6 +12202,7 @@
     renderPracticalDrill();
     renderBusinessMastery();
     renderPassPlan();
+    FEEL?.onAnswer({ correct, today: todayKey() });
     const keepSelectedChoiceInPlace = () => {
       if (state.practicalDrill !== answeredDrill || answeredDrill.currentAttempt !== answeredAttempt ||
           answeredAttempt?.id !== question.id || !Number.isFinite(selectedChoiceTop)) return;
@@ -12294,7 +12522,7 @@
     elements.sourceLabel.textContent = isMockMode() && !state.mock.finalized
       ? "時間演習中・根拠条文と解説は終了後に表示"
       : sourceLocator
-      ? `令和8年度 / ${sourceLocator} / ${chapterText} / 基準日 ${question.legalBaseline}`
+      ? `${sourceLocator} / ${chapterText} / 法令基準日 ${question.legalBaseline}`
       : `旧問題アーカイブ / 参考用・現行の定着判定外 / ${chapterText}`;
     elements.enemyStateLabel.textContent = isMockMode() && answered
       ? "ANSWER LOCKED"
@@ -12546,7 +12774,7 @@
     const facts = lines.map((line, index) => {
       const marker = String(line).match(/[○×]/)?.[0];
       if (!marker) return null;
-      const reason = String(line)
+      const reason = question.ruleChoiceReasons?.[index] || String(line)
         .replace(/^\s*(?:[ア-ン]|[0-9０-９]+)\s*[○×]\s*/, "")
         .trim();
       return {
@@ -12917,6 +13145,7 @@
   function renderFeedback(question) {
     elements.feedbackBox.querySelectorAll(".reasoning-transfer").forEach(node => node.remove());
     const answered = state.answered;
+    elements.feedbackBox.querySelector(".rule-feedback")?.remove();
     elements.feedbackBox.querySelector(".chatgpt-help")?.remove();
     removeAdaptiveFeedback();
     removeConfidenceCheck();
@@ -12951,6 +13180,16 @@
       ? "解答・進捗をこの端末へ自動保存済み"
       : "解答・進捗はこの端末へ自動保存されます";
     elements.feedbackTitle.insertAdjacentElement("afterend", receipt);
+    const ruleCard = RULE_CARDS[question.ruleIds?.[0]];
+    if (ruleCard && !answered.mock) {
+      answerGrid.hidden = true;
+      elements.explainText.hidden = true;
+      elements.feedbackBox.querySelectorAll(".verdict-board, .memory-rule, .mistake-recall, .mistake-capture")
+        .forEach((node) => node.remove());
+      renderRuleFeedback(question, ruleCard);
+      elements.nextButton.textContent = nextActionLabel();
+      return;
+    }
     elements.correctAnswer.textContent = `${question.answer + 1}. ${question.choices[question.answer]}`;
     elements.trapText.textContent = question.trap || "正解肢だけでなく、他の肢を切れる理由まで確認する。";
     renderBookReference(question);
@@ -12966,7 +13205,7 @@
     elements.nextButton.textContent = nextActionLabel();
   }
 
-  function renderChoiceExplanations(question) {
+  function renderChoiceExplanations(question, destination) {
     elements.feedbackBox.querySelectorAll(".cut-list, .verdict-board").forEach((node) => node.remove());
     const facts = choiceCutFacts(question);
     if (!facts.length) {
@@ -13014,8 +13253,184 @@
     });
 
     wrapper.append(head, grid);
-    const answerGrid = elements.feedbackBox.querySelector(".answer-grid");
-    elements.feedbackBox.insertBefore(wrapper, answerGrid || elements.explainText);
+    if (destination) destination.append(wrapper);
+    else elements.feedbackBox.insertBefore(wrapper, elements.feedbackBox.querySelector(".answer-grid") || elements.explainText);
+  }
+
+  function ruleDetails(label, className, open = false) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = label;
+    details.className = className;
+    details.open = open;
+    details.append(summary);
+    return details;
+  }
+
+  function ruleText(tag, text, className = "") {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function ruleSources(sources, legalBaseline, verifiedAt) {
+    const details = ruleDetails("公式根拠・確認日", "rule-sources");
+    const list = document.createElement("ul");
+    for (const source of sources) {
+      const link = ruleText("a", `${source.label}｜${source.locator}`, "official-source-link");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      const item = document.createElement("li");
+      item.append(link);
+      list.append(item);
+    }
+    details.append(ruleText("p", `法令基準日 ${legalBaseline}／確認日 ${verifiedAt}`), list);
+    return details;
+  }
+
+  function renderRuleFeedback(question, card) {
+    const panel = document.createElement("section");
+    panel.className = "rule-feedback";
+    panel.dataset.ruleId = card.id;
+    const answered = state.answered;
+    const conclusion = ruleText("p", question.application, "rule-conclusion");
+    conclusion.prepend(ruleText("strong", "結論と理由"));
+    panel.append(
+      ruleText("p", `正解 ${question.answer + 1}. ${question.choices[question.answer]}`, "rule-answer"),
+      conclusion,
+      ruleText("p", `What｜${card.what.text}`, "rule-what")
+    );
+    if (!answered.correct) {
+      const chosen = choiceCutFacts(question).find((item) => item.index === answered.selected);
+      if (chosen) {
+        const trap = ruleText("p", `${choiceSourceLabel(question, chosen.index)}. ${chosen.reason}`, "rule-chosen-trap");
+        trap.prepend(ruleText("strong", "選んだ肢の落とし穴"));
+        panel.append(trap);
+      }
+    }
+
+    const how = ruleDetails("こう解く", "rule-how", !answered.correct);
+    const steps = document.createElement("ol");
+    steps.append(...card.decisionSteps.map((step) => ruleText("li", step.text)));
+    how.append(steps, ruleText("p", `条件が変わると？ ${card.reversalConditions[question.ruleReversalIndex].text}`));
+    panel.append(how);
+    const practice = document.createElement("section");
+    practice.className = "rule-transfer-practice";
+    practice.setAttribute("aria-label", "条件を変えた類題");
+    renderRuleTransferPractice(practice, card);
+    panel.append(practice);
+
+    const cardView = ruleDetails("覚えるルール・比較表", "rule-card-view");
+    const rows = document.createElement("dl");
+    for (const [label, facts] of [
+      ["要件", card.requirements], ["効果", card.effects], ["数字", card.numbers],
+      ["例外", card.exceptions], ["よくある落とし穴", card.trapPatterns]
+    ]) {
+      const row = document.createElement("div");
+      row.append(ruleText("dt", label), ...facts.map((fact) => ruleText("dd", fact.text)));
+      rows.append(row);
+    }
+    cardView.append(ruleText("h4", card.title), rows, ruleText("p", card.examYearNote, "rule-year-note"));
+    const choices = ruleDetails("全選択肢の解説", "rule-all-choices");
+    renderChoiceExplanations(question, choices);
+    panel.append(cardView, choices, ruleSources(Object.values(card.sources), card.legalBaseline, card.verifiedAt));
+    if (card.id === "stamp-tax") panel.append(ruleText("p", "印紙税の軽減措置は2027年度に要確認", "rule-year-note"));
+    const help = ruleDetails("ChatGPTに相談", "rule-help");
+    renderChatgptHelp(help, question, answered);
+    if (help.querySelector(".chatgpt-help")) panel.append(help);
+    elements.feedbackBox.insertBefore(panel, elements.nextButton);
+    if (!answered.correct) {
+      renderPriorMistakeRecall(question);
+      renderMistakeCapture(question);
+      const notes = ruleDetails("ミスを記録", "rule-mistake-notes");
+      notes.append(...elements.feedbackBox.querySelectorAll(".mistake-recall, .mistake-capture"));
+      panel.append(notes);
+    }
+  }
+
+  function renderRuleTransferPractice(host, card, focus = "") {
+    const questions = RULE_TRANSFERS.filter((question) => question.ruleId === card.id);
+    if (!questions.length) {
+      host.replaceChildren(ruleText("p", "類題を読み込めませんでした。再読み込みで再試行できます。"));
+      return;
+    }
+    const firstAnswers = state.ruleTransferFirstAnswers;
+    const active = questions.find((question) => question.id === state.answered.ruleTransferId);
+    const result = active && firstAnswers[active.id];
+    const next = questions.find((question) => !firstAnswers[question.id]);
+    host.replaceChildren();
+    if (active) {
+      host.dataset.questionId = active.id;
+      const heading = ruleText("h4", `${card.title}の類題`);
+      heading.tabIndex = -1;
+      host.append(heading, ruleText("p", active.text));
+      if (result) {
+        const correct = result.selected === active.answer;
+        const verdict = ruleText("p", `${correct ? "正解" : "不正解"}。正解は ${active.answer + 1}、選んだ肢は ${result.selected + 1}。`, "rule-transfer-verdict");
+        verdict.tabIndex = -1;
+        const details = ruleDetails("全選択肢の解説", "rule-transfer-reasons", true);
+        const list = document.createElement("ol");
+        active.choices.forEach((choice, index) => {
+          const item = document.createElement("li");
+          item.append(ruleText("strong", `${index === active.answer ? "○" : "×"} ${choice}`), ruleText("p", active.choiceExplanations[index]));
+          list.append(item);
+        });
+        details.append(list);
+        host.append(verdict, ruleText("p", `変えた条件｜${active.changedFact}`), details,
+          ruleSources(active.sources, active.legalBaseline, active.verifiedAt));
+      } else {
+        const choices = document.createElement("div");
+        choices.className = "rule-transfer-choices";
+        active.choices.forEach((choice, index) => {
+          const button = ruleText("button", `${index + 1}. ${choice}`);
+          button.type = "button";
+          button.addEventListener("click", () => commitRuleTransfer(host, card, active.id, index));
+          choices.append(button);
+        });
+        host.append(choices);
+      }
+    }
+
+    if (next && (!active || result)) {
+      const button = ruleText("button", "条件を変えてもう1問", "rule-transfer-start");
+      button.type = "button";
+      button.addEventListener("click", () => commitRuleTransfer(host, card, next.id));
+      host.append(button);
+    } else if (!next) {
+      host.append(ruleText("p", `この論点の類題 ${questions.length}問を解答済み`));
+    }
+    const repeats = card.questionIds.map((id) => state.questionStats[id]);
+    const total = (field) => repeats.reduce((sum, stats) => sum + (Number(stats?.[field]) || 0), 0);
+    const transferTotal = questions.filter((question) => firstAnswers[question.id]).length;
+    const transferCorrect = questions.filter((question) => firstAnswers[question.id]?.selected === question.answer).length;
+    const rate = (correct, attempts) => attempts ? `${Math.round(100 * correct / attempts)}%（${correct}/${attempts}）` : "—（0問）";
+    const stats = ruleText("p", `同一問題正答率 ${rate(total("ruleRepeatCorrect"), total("ruleRepeatAttempts"))} ／ 初見類題正答率 ${rate(transferCorrect, transferTotal)}`, "rule-transfer-stats");
+    stats.setAttribute("aria-live", "polite");
+    host.append(stats);
+    if (focus) host.querySelector(focus)?.focus();
+  }
+
+  function commitRuleTransfer(host, card, id, selected) {
+    const previousState = cloneStateForSync(state);
+    const answering = selected !== undefined;
+    if (!state.answered || state.answered.mock) return;
+    if (answering) {
+      if (state.answered.ruleTransferId !== id || state.ruleTransferFirstAnswers[id]) return;
+      state.ruleTransferFirstAnswers[id] = { selected, firstAnsweredAt: new Date().toISOString() };
+    } else {
+      state.answered.ruleTransferId = id;
+    }
+    if (!saveState()) {
+      state = previousState;
+      host.querySelector(".rule-transfer-error")?.remove();
+      const error = ruleText("p", "保存できませんでした。もう一度お試しください。", "rule-transfer-error");
+      error.setAttribute("role", "alert");
+      host.append(error);
+      return;
+    }
+    renderRuleTransferPractice(host, card, answering ? ".rule-transfer-verdict" : "h4");
   }
 
   function removeReasoningPath() {
@@ -13574,9 +13989,9 @@
       elements.dailyQuestButton.textContent = fixedIds.length
         ? (dailyRemaining > 0
             ? `${unitMode ? "読後" : "固定"}残り${dailyRemaining}`
-            : unitMode ? "読後完了" : "本日完走")
+            : readySpacedRetry(fixedIds) ? "再挑戦" : unitMode ? "読後完了" : "本日完走")
         : (dailyRemaining > 0 ? `残り${dailyRemaining}問` : "追加10問");
-      elements.dailyQuestButton.disabled = Boolean(fixedIds.length && dailyRemaining === 0);
+      elements.dailyQuestButton.disabled = dailyQuestIsComplete();
     }
     elements.dailyQuestFill.style.width = `${progress}%`;
     if (elements.dailyQuestSource) {
@@ -13592,12 +14007,14 @@
       elements.passQuestButton.disabled = firstPassRemaining === 0 || isMockMode();
     }
     if (isFirstPassMode()) elements.dailyQuestButton.disabled = false;
-    elements.weakQuestButton.disabled = weakIds().length === 0;
+    const reviewDue = spacedReviewIds().length;
+    elements.weakQuestButton.textContent = reviewDue ? `期限の復習 ${reviewDue}問` : "弱点狩り";
+    elements.weakQuestButton.disabled = !reviewDue && !readySpacedRetry() && weakIds().length === 0;
   }
 
   function dailyQuestIsComplete() {
     const ids = dailyQuestIds();
-    return Boolean(ids.length && dailyQuestDoneCount() >= ids.length);
+    return Boolean(ids.length && dailyQuestDoneCount() >= ids.length && !readySpacedRetry(ids));
   }
 
   function isDailyQuestPaused() {
@@ -13792,7 +14209,7 @@
 
     const targets = weakIds();
     elements.weakButton.textContent = `弱点 ${targets.length}`;
-    elements.weakButton.disabled = isMockMode() || targets.length === 0;
+    elements.weakButton.disabled = isMockMode() || (!spacedReviewIds().length && !targets.length && !readySpacedRetry());
     elements.chapterSelect.disabled = isMockMode();
     if (elements.studyScopeSelect) {
       elements.studyScopeSelect.value = state.studyScope;
@@ -13854,7 +14271,7 @@
       elements.coachTitle.textContent =
         `${scopeState.scope.shortLabel} 接触${scopeState.contacted}/${scopeState.total}・定着${scopeState.retained}/${scopeState.total}`;
       elements.coachText.textContent =
-        `未接触を優先しつつ、翌日以降の要復習を最大4問混ぜる。未学習分野は出さない。一度の正解では定着に数えない。`;
+        `期限の復習から出題し、復習が多い日は新問を減らす。一度の正解では定着に数えない。`;
       return;
     }
 
@@ -14068,8 +14485,13 @@
   }
 
   function jumpToWeakPoint() {
-    const targets = weakIds().filter((id) => id !== currentId());
-    const nextId = targets[0] || weakIds()[0];
+    if (spacedReviewIds().length || (state.daily.planMode === "spaced" && nextDailyQuestId())) {
+      startSpacedReviewQuest();
+      return;
+    }
+    if (resumeActiveLearningSession()) return;
+    const targets = weakIds().filter((id) => !pendingSpacedRetry(id));
+    const nextId = readySpacedRetry() || targets.find((id) => id !== currentId()) || targets[0];
     if (!nextId) return;
     state.runMode = "quest";
     state.chapterModeId = "";
@@ -14109,7 +14531,7 @@
   function nextDailyQuestId() {
     const ids = dailyQuestIds();
     if (ids.length === 0) return null;
-    return ids.find((id) => !answeredToday(id)) || null;
+    return readySpacedRetry(ids) || ids.find((id) => !answeredToday(id)) || null;
   }
 
   function dailyQuestDoneCount() {
@@ -14148,6 +14570,28 @@
     state.dailyFinishedDate = "";
     applyTodayQuest(publicTodayQuest());
     startDailyQuest();
+  }
+
+  function startSpacedReviewQuest() {
+    if (resumeActiveLearningSession()) return;
+    if (state.daily.planMode !== "spaced" || !nextDailyQuestId()) {
+      const plan = focusedQuestPlan(state.studyScope, true);
+      if (!plan.ids.length) return;
+      state.daily = {
+        ...normalizeDailyState(state.daily),
+        planIds: plan.ids,
+        planVersion: STUDY_PLAN_VERSION,
+        planMode: plan.mode,
+        planScope: state.studyScope,
+        planUnitId: "",
+        target: plan.ids.length
+      };
+      state.dailyFinishedDate = "";
+      state.questCompletion = null;
+      applyTodayQuest(publicTodayQuest());
+    }
+    startDailyQuest();
+    elements.quizCard?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   function startFirstPass() {
@@ -14369,6 +14813,11 @@
     const wasMarked = Boolean(state.marked[question.id]);
     const previous = state.questionStats[question.id] || { attempts: 0, correct: 0, wrong: 0 };
     const answeredAt = new Date().toISOString();
+    const day = localDateKey(answeredAt);
+    const reviewEnabled = STUDY_ORDER.includes(question.id) && day <= EXAM_DATE;
+    const previousReview = reviewEnabled ? spacedSchedule(question.id, day) : null;
+    const longReview = isCorrect && !cutCheckMissed &&
+      SPACED_REVIEW.isLongReview(previousReview, day, EXAM_DATE, question.id);
     const clearEvidence = updatedClearEvidence(previous, answeredAt, isCorrect);
     const alreadyCorrectToday = correctToday(question.id);
     const rewardEligible = Boolean(isCorrect && !alreadyCorrectToday);
@@ -14453,6 +14902,7 @@
     if (rewardEligible) {
       addReward("正答", REWARD_SYSTEM.BATTLE_REWARDS.correct.xp, REWARD_SYSTEM.BATTLE_REWARDS.correct.crystals);
       if (firstClear) addReward("初見撃破", REWARD_SYSTEM.BATTLE_REWARDS.firstClear.xp, REWARD_SYSTEM.BATTLE_REWARDS.firstClear.crystals);
+      if (longReview) addReward("長期復習", REWARD_SYSTEM.BATTLE_REWARDS.firstClear.xp, REWARD_SYSTEM.BATTLE_REWARDS.firstClear.crystals);
       if (weakBreak) addReward("弱点克服", REWARD_SYSTEM.BATTLE_REWARDS.weakBreak.xp, REWARD_SYSTEM.BATTLE_REWARDS.weakBreak.crystals);
       if (cutCheck && cutCheck.allCorrect) addReward("全肢正解", REWARD_SYSTEM.BATTLE_REWARDS.fullCut.xp, REWARD_SYSTEM.BATTLE_REWARDS.fullCut.crystals);
       const streakXp = Math.min(30, Math.max(0, nextStreak - 1) * 5);
@@ -14570,6 +15020,9 @@
           state.daily.weakAdded += 1;
         }
       }
+    } else if (previousReview?.intervalDays === 1 && day > previousReview.anchorDay && state.autoMarked[question.id]) {
+      delete state.marked[question.id];
+      delete state.autoMarked[question.id];
     }
     const nextStats = {
       ...previous,
@@ -14608,6 +15061,17 @@
       lastCutCheckAt: cutCheck ? state.answered.at : previous.lastCutCheckAt,
       lastCutCheckAllCorrect: cutCheck ? cutCheck.allCorrect : previous.lastCutCheckAllCorrect
     };
+    if (RULE_CARDS[question.ruleIds?.[0]] && previous.attempts > 0) {
+      nextStats.ruleRepeatAttempts = (previous.ruleRepeatAttempts || 0) + 1;
+      nextStats.ruleRepeatCorrect = (previous.ruleRepeatCorrect || 0) + (isCorrect ? 1 : 0);
+    }
+    if (reviewEnabled) {
+      nextStats.spacedReview = SPACED_REVIEW.recordOutcome(previousReview, {
+        id: question.id, day, examDay: EXAM_DATE, at: answeredAt,
+        clear: isCorrect && !cutCheckMissed,
+        wrongStep: isCorrect ? 0 : state.step
+      });
+    }
     state.questionStats[question.id] = nextStats;
     state.activeCutCheck = null;
     if (!saveState()) {
@@ -14619,6 +15083,18 @@
         ? (chestOpened || levelUp || milestone ? [28, 34, 42] : 24)
         : 58);
     }
+    FEEL?.onAnswer({
+      correct: isCorrect,
+      xp: xpReward,
+      levelUp,
+      chestOpened,
+      questComplete: questRewards.some((item) => item.id === "complete"),
+      progression: nextProgression,
+      adventureDays: Object.keys(state.adventureDays || {}),
+      today: todayKey(),
+      anchor: elements.choices?.querySelectorAll(".choice-button")[index],
+      combo: nextStreak
+    });
     logStudyEvent("answer", {
       question: {
         id: question.id,
@@ -14742,6 +15218,10 @@
     const shouldMark = value === "unsure" || value === "cuts";
     const recordedAt = new Date().toISOString();
     const clearEvidence = updatedClearEvidence(stats, recordedAt, value === "clear");
+    const day = localDateKey(recordedAt);
+    const review = shouldMark && STUDY_ORDER.includes(id) && day <= EXAM_DATE
+      ? SPACED_REVIEW.recordOutcome(spacedSchedule(id, day), { id, day, examDay: EXAM_DATE, at: recordedAt, clear: false })
+      : null;
     const currentLawGateDayKeys = (Array.isArray(stats.currentLawGateDayKeys)
       ? stats.currentLawGateDayKeys
       : [])
@@ -14760,6 +15240,7 @@
       ...(clearEvidence.clearAtHistory
         ? { clearAtHistory: clearEvidence.clearAtHistory }
         : {}),
+      ...(review ? { spacedReview: review } : {}),
       currentLawGateDayKeys: [...new Set(currentLawGateDayKeys)].sort().slice(-8)
     };
     state.daily = normalizeDailyState(state.daily);
@@ -15637,6 +16118,8 @@
     state = createState();
     state.officialExamExposure = preservedExposure;
     if (!saveState({ replace: true, preserveExposure: true })) return;
+    FEEL?.clearHistory();
+    window.TAKKEN_QUEST_MAP?.clearAchievements();
     window.location.reload();
   }
 
@@ -15733,6 +16216,7 @@
       startStudyScopePracticalReview();
     });
     elements.todayCommandCalculationButton?.addEventListener("click", openCalculationDrill);
+    elements.todaySpacedReviewButton?.addEventListener("click", startSpacedReviewQuest);
     elements.missionMinutesStep?.addEventListener("click", () => {
       if (elements.missionMinutesStep.dataset.action === "practical") {
         startStudyScopePracticalReview();
@@ -15833,6 +16317,14 @@
     elements.sprintButton?.addEventListener("click", toggleSprint);
     elements.codexBriefButton?.addEventListener("click", requestCodexBrief);
     elements.armoryButton?.addEventListener("click", forgeNextArmoryRank);
+    elements.storageNoticeOpenBackup?.addEventListener("click", () => {
+      dismissStorageNotice();
+      focusStudyNavigationTarget(elements.publicModeNote, { focusSelector: "#saveExportButton" });
+    });
+    elements.storageNoticeDismiss?.addEventListener("click", () => {
+      dismissStorageNotice();
+      elements.publicModeNote?.querySelector("summary")?.focus({ preventScroll: true });
+    });
     elements.saveExportButton?.addEventListener("click", exportSaveBackup);
     elements.saveShareButton?.addEventListener("click", shareSaveTransfer);
     elements.saveRestorePreviousButton?.addEventListener("click", restorePreviousSave);
@@ -15957,6 +16449,7 @@
     window.addEventListener("keydown", (event) => {
       if (saveStoreSession.writeBlocked) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.target instanceof Element && event.target.closest(".rule-feedback")) return;
       if (
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLSelectElement ||
@@ -16017,6 +16510,8 @@
     saveState();
   }
   renderCurrentView();
+  showStorageNotice();
+  document.addEventListener("click", requestStorageOnFirstClick, true);
   focusCurrentPracticalContext();
   applySaveWriteProtection();
   void (async () => {

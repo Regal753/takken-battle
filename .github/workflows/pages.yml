@@ -30,6 +30,7 @@ jobs:
       - run: node Audit-TakkenQuestionQuality.js
       - run: node Audit-TakkenExplanationMastery.js
       - run: node Audit-TakkenUnderstandingDepth.js
+      - run: node Audit-TakkenRuleCards.js
       - run: node Audit-Takken2026Coverage.js
       - run: node Audit-TakkenPracticalVariations.js
       - run: node Audit-TakkenQuestionBank.js
@@ -57,6 +58,7 @@ jobs:
       - run: node Audit-TakkenVocabularyBank.js
       - run: node Audit-TakkenReform2026.js
       - run: node Audit-TakkenPassReadiness.js
+      - run: node Audit-TakkenSpacedReview.js
       - run: node Audit-TakkenExamCurrentYear2026.js
       - run: node Audit-TakkenOfficialTopicMap.js
       - run: node Audit-TakkenPublicPerformance.js
@@ -72,6 +74,7 @@ jobs:
           test -f _site/index.html
           test -f _site/service-worker.js
           test -f _site/manifest.webmanifest
+          node Audit-TakkenRulePages.mjs _site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -96,10 +99,10 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
       - name: Verify deployed page
-        run: node scripts/verify-deployed-page.mjs "${{ steps.deployment.outputs.page_url }}" "20261014-reform-reading-7c0d4b13a868"
+        run: node scripts/verify-deployed-page.mjs "${{ steps.deployment.outputs.page_url }}" "20261223-answer-check-e055f9d400a5"
       - name: Verify deployed browser boot
         env:
           TAKKEN_CHROME_PATH: /usr/bin/google-chrome
         run: |
           google-chrome --version
-          node scripts/verify-deployed-browser.cjs "${{ steps.deployment.outputs.page_url }}" "20261014-reform-reading-7c0d4b13a868"
+          node scripts/verify-deployed-browser.cjs "${{ steps.deployment.outputs.page_url }}" "20261223-answer-check-e055f9d400a5"

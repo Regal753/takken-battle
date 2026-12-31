@@ -27,6 +27,9 @@ const required = [
   "Audit-TakkenCaseExamUi.cjs",
   "case-exam-rights.js", "case-exam-restrictions.js", "case-exam-tax-other.js", "case-exam-business.js", "case-exam-bank.js",
   "scripts/assemble-site.mjs",
+  "scripts/generate-rule-pages.mjs",
+  "Audit-TakkenRulePages.mjs",
+  "Audit-TakkenRulePagesUi.cjs",
   "scripts/release-integrity.cjs",
   "scripts/update-release-integrity.mjs",
   "scripts/verify-deployed-browser.cjs",
@@ -42,6 +45,9 @@ const required = [
   "tax-cases-v59.js", "tax-authored-bank.js",
   "Audit-TakkenRestrictionsAuthored.js", "Audit-TakkenRestrictionsAuthoredUi.cjs",
   "subject-sprint-bank.js",
+  "exam-plan.js",
+  "spaced-review.js",
+  "rule-cards.js", "rule-transfer-questions.js", "Audit-TakkenRuleCards.js", "Audit-TakkenRuleCardsUi.cjs",
   "pass-readiness.js",
   "exam-daily-coverage.js", "rights-transfer-bank.js", "Audit-TakkenDailyCoverage.js", "Audit-TakkenDailyCoverageUi.cjs",
   "exam-current-year-2026.js",
@@ -63,6 +69,18 @@ const required = [
   "save-transfer.js",
   "state-sync.js",
   "reward-system.js",
+  "feel.js",
+  "Audit-TakkenFeel.js",
+  "quest-map.js",
+  "quest-home.js",
+  "answer-check.js",
+  "quest-home.css",
+  "assets/fonts/quest-serif.woff2", "assets/fonts/OFL.txt",
+  "assets/quest/hero.webp", "assets/quest/hero-wide.webp",
+  "assets/quest/map-business.webp", "assets/quest/map-rights.webp", "assets/quest/map-restrictions.webp", "assets/quest/map-tax.webp",
+  "Audit-TakkenQuestMap.js",
+  "usage-counter.js",
+  "Audit-TakkenUsageCounter.js",
   "question-bank.js",
   "question-balance.js",
   "exam-blueprint.js",
@@ -129,13 +147,21 @@ browserAudits.validateRegistry();
 const ciBrowserAudits = browserAudits.SHARDS.flatMap(shard => browserAudits.selectShard(shard));
 assert.deepEqual([...ciBrowserAudits].sort(), [...browserAudits.AUDITS].sort(), "CI shards must run the complete browser registry exactly once");
 const assertCiBrowserAudit = file => assert.ok(ciBrowserAudits.includes(file), `missing CI browser audit: ${file}`);
+assertCiBrowserAudit("Audit-TakkenRuleCardsUi.cjs");
+assertCiBrowserAudit("Audit-TakkenRulePagesUi.cjs");
+assert.ok(index.indexOf("rule-cards.js?v=") < index.indexOf("rule-transfer-questions.js?v="));
+assert.ok(index.indexOf("rule-transfer-questions.js?v=") < index.indexOf("app.js?v="));
+for (const script of ["rule-cards.js", "rule-transfer-questions.js"]) {
+  assert.ok(index.includes(`${script}?v=`), `missing runtime dependency: ${script}`);
+  assert.ok(text("service-worker.js").includes(`"${script}"`), `missing offline asset: ${script}`);
+}
 
 assert.match(index, /name="takken-runtime" content="public-static"/);
-assert.match(index, /manifest\.webmanifest\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /pwa-runtime\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(text("service-worker.js"), /const VERSION = "20261014-reform-reading-7c0d4b13a868"/);
-assert.match(manifest, /pwa-icon-192\.svg\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(manifest, /pwa-icon-512\.svg\?v=20261014-reform-reading-7c0d4b13a868/);
+assert.match(index, /manifest\.webmanifest\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /pwa-runtime\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(text("service-worker.js"), /const VERSION = "20261223-answer-check-e055f9d400a5"/);
+assert.match(manifest, /quest-icon-192\.png\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(manifest, /quest-icon-512\.png\?v=20261223-answer-check-e055f9d400a5/);
 assert.match(app, /const PUBLIC_STATIC_MODE/);
 assert.match(app, /function publicTodayQuest/);
 assert.match(app, /const DEFAULT_STUDY_SCOPE = "business"/);
@@ -148,7 +174,7 @@ assert.match(app, /function renderQuestionPrompt/);
 assert.match(app, /function showDailyQuestFinished/);
 assert.match(app, /function rollbackFailedAnswer/);
 assert.match(app, /normalizedComprehensionDayKeys\(stats\)\.length < 2/);
-assert.match(app, /const maxReview = newPool\.length >= 6 \? 4 : DAILY_TARGET/);
+assert.match(app, /SPACED_REVIEW\.reviewSlots\(dueIds\.length, newPool\.length, DAILY_TARGET\)/);
 assert.match(app, /const CURRICULUM_ORDER/);
 assert.match(app, /const TEXTBOOK_IDS/);
 assert.match(app, /function textbookIdsForSections/);
@@ -281,19 +307,19 @@ assert.match(index, /① 宅建業法を固める/);
 assert.match(index, /② 第2分冊・権利関係を固める/);
 assert.match(index, /③ 法令・税その他へ進む/);
 assert.match(index, /④ 全分野を混ぜる/);
-assert.match(index, /styles\.css\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /reiwa-exam\.css\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /current-law-source-ledger\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /reiwa-exam-bank\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /reiwa-question-view\.js\?v=20261014-reform-reading-7c0d4b13a868/);
+assert.match(index, /styles\.css\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /reiwa-exam\.css\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /current-law-source-ledger\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /reiwa-exam-bank\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /reiwa-question-view\.js\?v=20261223-answer-check-e055f9d400a5/);
 assert.ok(
   index.indexOf("current-law-source-ledger.js") < index.indexOf("reiwa-exam-bank.js")
     && index.indexOf("reiwa-exam-bank.js") < index.indexOf("reiwa-question-view.js")
     && index.indexOf("reiwa-question-view.js") < index.indexOf("app.js"),
   "Reiwa current-law sources, bank, and view must load before the app",
 );
-assert.match(index, /restrictions-supplement-bank\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /subject-sprint-bank\.js\?v=20261014-reform-reading-7c0d4b13a868/);
+assert.match(index, /restrictions-supplement-bank\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /subject-sprint-bank\.js\?v=20261223-answer-check-e055f9d400a5/);
 assert.ok(
   index.indexOf("restrictions-supplement-bank.js") < index.indexOf("subject-sprint-bank.js"),
   "restrictions supplement must load before the subject sprint bank",
@@ -303,22 +329,22 @@ for (const [position, asset] of restrictionAssets.entries()) {
   assert.ok(index.includes(`${asset}?v=`), `missing authored restriction dependency: ${asset}`);
   if (position) assert.ok(index.indexOf(restrictionAssets[position - 1]) < index.indexOf(asset), `authored dependency order: ${asset}`);
 }
-assert.match(index, /pass-readiness\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /exam-current-year-2026\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /official-topic-map\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /business-mastery\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /business-knock\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /business-pace\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /business-fullscore-supplement\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /business-fullscore-bank\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /guarantee-association-drill\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /practical-question-bank\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /calculation-drill\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /app\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /save-store\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /official-exam-data\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /official-law-baseline\.js\?v=20261014-reform-reading-7c0d4b13a868/);
-assert.match(index, /state-sync\.js\?v=20261014-reform-reading-7c0d4b13a868/);
+assert.match(index, /pass-readiness\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /exam-current-year-2026\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /official-topic-map\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /business-mastery\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /business-knock\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /business-pace\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /business-fullscore-supplement\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /business-fullscore-bank\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /guarantee-association-drill\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /practical-question-bank\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /calculation-drill\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /app\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /save-store\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /official-exam-data\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /official-law-baseline\.js\?v=20261223-answer-check-e055f9d400a5/);
+assert.match(index, /state-sync\.js\?v=20261223-answer-check-e055f9d400a5/);
 assert.match(index, /save-transfer\.js/);
 assert.doesNotMatch(index, /href="\.\/study-state\//);
 assert.doesNotMatch(index, /understanding-system\.js/);
@@ -389,7 +415,7 @@ assert.match(ciWorkflow, /node Audit-TakkenCurrentLawSources\.js/);
 assert.match(pagesWorkflow, /node scripts\/verify-deployed-page\.mjs/);
 assert.match(pagesWorkflow, /node scripts\/verify-deployed-browser\.cjs/);
 assert.match(pagesWorkflow, /playwright@1\.62\.1/);
-assert.match(pagesWorkflow, /20261014-reform-reading-7c0d4b13a868/);
+assert.match(pagesWorkflow, /20261223-answer-check-e055f9d400a5/);
 assert.match(pagesWorkflow, /node scripts\/assemble-site\.mjs/);
 assert.match(ciWorkflow, /node Audit-TakkenBrowserCi\.js/);
 assert.match(ciWorkflow, /node Audit-TakkenReform2026\.js/);

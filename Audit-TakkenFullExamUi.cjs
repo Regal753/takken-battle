@@ -305,7 +305,8 @@ async function main() {
         return {
           id: item.id,
           sectionId: item.sectionId,
-          answer: item.answer
+          answer: item.answer,
+          ruleId: item.ruleIds?.[0] || ""
         };
       });
       visitedIds.push(question.id);
@@ -313,13 +314,16 @@ async function main() {
       await page.locator(`.choice-button[data-index="${question.answer}"]`).click();
       await page.locator("#feedbackBox").waitFor({ state: "visible" });
       const directExplanation = await page.evaluate(() => ({
-        title: document.querySelector(".reasoning-path-head strong")?.textContent?.trim() || "",
+        title: document.querySelector(".rule-how > summary, .reasoning-path-head strong")?.textContent?.trim() || "",
+        ruleId: document.querySelector(".rule-feedback")?.dataset.ruleId || "",
+        ruleHowOpen: document.querySelector(".rule-how")?.open ?? false,
         receipt: document.querySelector(".answer-save-receipt")?.textContent?.trim() || "",
         understandingInputs: document.querySelectorAll("[data-understanding-kind], .teachback-input").length,
         next: document.querySelector("#dockNextLabel")?.textContent?.trim() || ""
       }));
       if (
         directExplanation.title !== "こう解く" ||
+        directExplanation.ruleId !== question.ruleId || directExplanation.ruleHowOpen ||
         !directExplanation.receipt.includes("自動保存済み") ||
         directExplanation.understandingInputs !== 0 ||
         directExplanation.next === "判断軸を選ぶ"
@@ -329,9 +333,10 @@ async function main() {
       if (index === 0) {
         await capture(page, "direct-explanation-desktop.png");
       }
-      const sourceLink = await page.locator("#bookRef a.official-source-link").evaluate((link) => ({
+      const sourceSelector = question.ruleId ? ".rule-feedback > .rule-sources a.official-source-link" : "#bookRef a.official-source-link";
+      const sourceLink = await page.locator(sourceSelector).first().evaluate((link) => ({
         host: new URL(link.href).hostname,
-        text: link.textContent || "",
+        text: link.closest("details")?.querySelector("summary")?.textContent || link.textContent || "",
         target: link.target,
         rel: link.rel
       }));
@@ -911,7 +916,11 @@ async function main() {
     masteryPage.on("pageerror", (error) => masteryErrors.push(String(error)));
     const masteryNamespace = `mastery${Date.now().toString(36)}`;
     const masteryStorageId = `takken-battle-study-clean-v2-hard-review-${masteryNamespace}`;
+    await masteryPage.clock.setFixedTime(new Date("2027-01-10T04:00:00.000Z"));
     await masteryPage.addInitScript(({ storageId, foundationIds }) => {
+      // The fixed composition is the fallback when no scheduled review is due.
+      const at = "2027-01-10T00:00:00.000Z";
+      const correctDays = ["2027-01-09", "2027-01-10"];
       const ids = [
         ...Array.from({ length: 28 }, (_, index) => `r${String(index + 1).padStart(3, "0")}`),
         ...Array.from({ length: 16 }, (_, index) => `l${String(index + 1).padStart(3, "0")}`),
@@ -927,15 +936,15 @@ async function main() {
           correct: weakIds.has(id) ? 0 : 1,
           wrong: weakIds.has(id) ? 1 : 0,
           lastStep: index + 1,
-          lastAnsweredAt: "2026-06-01T00:00:00.000Z",
-          lastCorrectAt: weakIds.has(id) ? "" : "2026-06-01T00:00:00.000Z",
-          lastWrongAt: weakIds.has(id) ? "2026-06-01T00:00:00.000Z" : "",
-          correctDayKeys: weakIds.has(id) ? [] : ["2026-05-31", "2026-06-01"],
-          understandingDayKeys: weakIds.has(id) ? [] : ["2026-05-31", "2026-06-01"],
+          lastAnsweredAt: at,
+          lastCorrectAt: weakIds.has(id) ? "" : at,
+          lastWrongAt: weakIds.has(id) ? at : "",
+          correctDayKeys: weakIds.has(id) ? [] : correctDays,
+          understandingDayKeys: weakIds.has(id) ? [] : correctDays,
           lastUnderstandingPassed: !weakIds.has(id),
-          lastUnderstandingPassedAt: weakIds.has(id) ? "" : "2026-06-01T00:00:00.000Z",
+          lastUnderstandingPassedAt: weakIds.has(id) ? "" : at,
           lastConfidence: weakIds.has(id) ? "wrong" : "clear",
-          lastConfidenceAt: "2026-06-01T00:00:00.000Z"
+          lastConfidenceAt: at
         }
       ]));
       foundationIds.forEach((id, index) => {
@@ -945,15 +954,15 @@ async function main() {
           correct: 1,
           wrong: 0,
           lastStep: ids.length + index + 1,
-          lastAnsweredAt: "2026-06-01T00:00:00.000Z",
-          lastCorrectAt: "2026-06-01T00:00:00.000Z",
-          correctDayKeys: ["2026-05-31", "2026-06-01"],
-          clearDayKeys: ["2026-05-31", "2026-06-01"],
-          understandingDayKeys: ["2026-05-31", "2026-06-01"],
+          lastAnsweredAt: at,
+          lastCorrectAt: at,
+          correctDayKeys: correctDays,
+          clearDayKeys: correctDays,
+          understandingDayKeys: correctDays,
           lastUnderstandingPassed: true,
-          lastUnderstandingPassedAt: "2026-06-01T00:00:00.000Z",
+          lastUnderstandingPassedAt: at,
           lastConfidence: "clear",
-          lastConfidenceAt: "2026-06-01T00:00:00.000Z"
+          lastConfidenceAt: at
         };
       });
       localStorage.setItem(storageId, JSON.stringify({

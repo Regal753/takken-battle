@@ -362,7 +362,7 @@ async function main() {
     });
     await lateContext.addInitScript(() => {
       const RealDate = Date;
-      const fixedNow = new RealDate("2026-09-09T10:00:00+09:00").getTime();
+      const fixedNow = new RealDate("2027-09-08T10:00:00+09:00").getTime();
       class FixedDate extends RealDate {
         constructor(...args) {
           super(...(args.length ? args : [fixedNow]));
@@ -407,7 +407,7 @@ async function main() {
     });
     await finalContext.addInitScript(() => {
       const RealDate = Date;
-      const fixedNow = new RealDate("2026-10-12T10:00:00+09:00").getTime();
+      const fixedNow = new RealDate("2027-10-10T10:00:00+09:00").getTime();
       class FixedDate extends RealDate {
         constructor(...args) { super(...(args.length ? args : [fixedNow])); }
         static now() { return fixedNow; }

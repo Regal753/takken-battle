@@ -1,12 +1,16 @@
 {
   "schemaVersion": 1,
-  "version": "20261014-reform-reading-7c0d4b13a868",
-  "digest": "sha256:7c0d4b13a8680cebbb3007417c83f18da825bfe7f95b83c045131498f288d0a4",
-  "assetCount": 72,
+  "version": "20261223-answer-check-e055f9d400a5",
+  "digest": "sha256:e055f9d400a544b9a6dd6571f279925f1456e4bbc9561888ae2deb65aaa5aaea",
+  "assetCount": 101,
   "assets": [
     {
+      "path": "answer-check.js",
+      "sha256": "2c20eccb8af08798e5e1a555f3082d8ff102cf037d5ba96216b982f83e4b5b8d"
+    },
+    {
       "path": "app.js",
-      "sha256": "6de1b6cbda53c7e792b8b5edf2d835c1a35d14ee07c25e163f1bfd63851ab1db"
+      "sha256": "ac96639d946b0fab131a6cc7cabc2d4d095e93a48d9b0c3c42afe928ca7b6c4e"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -45,12 +49,56 @@
       "sha256": "e3b6c88ce36ae5bb2e297edb441c84bbd91fe2dd824724438d28c4b3262d2cba"
     },
     {
+      "path": "assets/fonts/OFL.txt",
+      "sha256": "250b4d4bc56f5222ff50dfed206f47bd9e6cf1363fffcba5bfd7bc0515e25284"
+    },
+    {
+      "path": "assets/fonts/quest-serif.woff2",
+      "sha256": "4ddb6bfccef4f5a13f3bbd7e813550b69b0278fbef777b136f651fba326b970a"
+    },
+    {
       "path": "assets/pwa-icon-192.svg",
       "sha256": "9074015cbf1fcd888ff8803d88ac2d2720aa612fcb5cfa8cf72e247c1812fab8"
     },
     {
       "path": "assets/pwa-icon-512.svg",
       "sha256": "f5f9041dff0f3ebd4c1bd9a25874ab32ef239a479cce66a8a6ed75d968258e15"
+    },
+    {
+      "path": "assets/quest-icon-180.png",
+      "sha256": "f13a4830725ea40e942fc5d082f6ee02192e48bc34a97e90e24b80a7c1dfc972"
+    },
+    {
+      "path": "assets/quest-icon-192.png",
+      "sha256": "b6f4bc4d8e6d95c2b4955cbfc49c738ae539349728e0a9cda1fe296bf7e12904"
+    },
+    {
+      "path": "assets/quest-icon-512.png",
+      "sha256": "527df94ffc6f4d68ed3a4f7dfc2d063c8e28c224ff6d83220c20b57b81997997"
+    },
+    {
+      "path": "assets/quest/hero-wide.webp",
+      "sha256": "168d0a92d15e9e1acb9fcc94569b9da188cf32113c38c63c9e3a79b08b4260b7"
+    },
+    {
+      "path": "assets/quest/hero.webp",
+      "sha256": "ce4d08464308270858d6b4a7c2c17898759376afaec86f60cddd21df36a5f4fb"
+    },
+    {
+      "path": "assets/quest/map-business.webp",
+      "sha256": "0981e391daeec3591646359157cf6bb19fd6076bbcdf50e9dabd1d847e7aece6"
+    },
+    {
+      "path": "assets/quest/map-restrictions.webp",
+      "sha256": "46f3a802c74716cdef005a43738f724957751db22744b8c2d8492085fc4443b9"
+    },
+    {
+      "path": "assets/quest/map-rights.webp",
+      "sha256": "f9cb8392defc63335939b465f9216612709d764780804a2e5575bd6675a610a6"
+    },
+    {
+      "path": "assets/quest/map-tax.webp",
+      "sha256": "9f9096bab8768e0671da9a10e3fdca9fd5b5d24fcefcbca1d033c263bdfed86e"
     },
     {
       "path": "business-fresh-contracts.js",
@@ -98,7 +146,7 @@
     },
     {
       "path": "business-pace.js",
-      "sha256": "c1dc6c302d034f15365736ab1e745c1a84fc5fe80c8567dc2064d48f8c57e907"
+      "sha256": "c528d333cbd93ab822962d16719662677350002ed4559b8e29fd0a2c231321d2"
     },
     {
       "path": "calculation-drill.js",
@@ -141,24 +189,32 @@
       "sha256": "a98a3fc44f7a0dc73d7815f4784ecaf97bc918b59fae89747ac39613879016f0"
     },
     {
+      "path": "exam-plan.js",
+      "sha256": "0309e3ed2d96fd181df8fd79f500550de0fcd9b7dbd875f8f5035801027c43c2"
+    },
+    {
       "path": "exam-question-core.js",
-      "sha256": "da6ae9e73d02995b9058f4b63cefee8407f3ec6765c79ca8b99cb09ad65d05e6"
+      "sha256": "c8c656c578646030286d817237586c90491543fb40dc56db8f1d2534b869c1eb"
     },
     {
       "path": "exam-questions-business.js",
-      "sha256": "b74ae2debe5a1bcca65281bab9d3f34d918bffca54dc7509c5fce63df3e9a715"
+      "sha256": "a6077f7f407f2888223f3937f2c9cb4bcba159fad15a02d231830c37b4f45269"
     },
     {
       "path": "exam-questions-restrictions.js",
-      "sha256": "8dab404420a0ea8832ce2c4af828ce253f1372b34ec8b4a7f51bcde949515e9a"
+      "sha256": "eb993973e07f32818b3b0976ebed84ecb789c12ed61c6b5560e2f96709f37b57"
     },
     {
       "path": "exam-questions-rights.js",
-      "sha256": "2e12525af30761a14e8f987d0597d5c06ba334497bdebe616d4d8242c078d544"
+      "sha256": "fe1a1069f5dea225462d333067db898b3a0caba03a52f7e0670e403f99658311"
     },
     {
       "path": "exam-questions-tax-other.js",
-      "sha256": "4457bebfafa743073c22c5f2002a369bf04a40ff708772f78033729f4718760b"
+      "sha256": "877e52a17df377be040820093264f0ab2fd80b7c747192af164dc5d071982e7f"
+    },
+    {
+      "path": "feel.js",
+      "sha256": "e1683fbbe85f9ac79ee55a04ce862fe486c978bfea4cd0e76c1b69afc0e0bdbe"
     },
     {
       "path": "guarantee-association-drill.js",
@@ -166,11 +222,11 @@
     },
     {
       "path": "index.html",
-      "sha256": "9e9f6796061aa197303132c118d9fc913dfbcdfb47feb09e428382f92119e3b0"
+      "sha256": "25d385daad8ac797a9a081ede0d94971d7181d76eea8054c1b2b9ee7f6fd51ef"
     },
     {
       "path": "manifest.webmanifest",
-      "sha256": "782762b628379c180c9480248bdc7835909ee3a76ab818e378b6d531b1b9adf7"
+      "sha256": "4dbc758aa54668437b029fa5c2191524c6d415469fe79ecd86d182b0ed0e3e3d"
     },
     {
       "path": "official-exam-data.js",
@@ -186,7 +242,7 @@
     },
     {
       "path": "pass-readiness.js",
-      "sha256": "a2d1619911a7853bce891f1d75997d43e4285cf5e734e1e13a6bf906100650e1"
+      "sha256": "e041e13dacb56aea23ac2bcc9592a30a083e403cc71c32b2550e74e5d060037b"
     },
     {
       "path": "practical-question-bank.js",
@@ -194,7 +250,19 @@
     },
     {
       "path": "pwa-runtime.js",
-      "sha256": "d77c4bf3ff2682dd0747b7338a647aa9db69be2c5331dd61722dc8af2b160889"
+      "sha256": "e7f218c23918cb5b848cfe6919364843c54477ac860abcbbeef99757ab6d788d"
+    },
+    {
+      "path": "quest-home.css",
+      "sha256": "abb3934d1f4003d865ac6716cd4c0fa1e841d192be107312c270266a69c3c54a"
+    },
+    {
+      "path": "quest-home.js",
+      "sha256": "70ed58e47bab122b58913a89f88e9742dac34266da0607d08abcdefcb2c582aa"
+    },
+    {
+      "path": "quest-map.js",
+      "sha256": "19e205462e30ee2f719b30ccc9be2b6207fbc5ce8f62253e4be84e53d460eef2"
     },
     {
       "path": "question-balance.js",
@@ -218,7 +286,7 @@
     },
     {
       "path": "reiwa-exam.css",
-      "sha256": "4b1541b4bcfd7d6b4ce73bf9528462d8374d0ee70feae4f1d388cacf2565b6d2"
+      "sha256": "c805abd8b44f21a0cbea90526474e47eba852055ffa84de9194cb4efd61066ee"
     },
     {
       "path": "reiwa-question-view.js",
@@ -253,6 +321,42 @@
       "sha256": "d0ed2776fb4aada4233429cbe647ca2f4b4ed58ab2717cfc395bd306af1ceeff"
     },
     {
+      "path": "rule-cards.js",
+      "sha256": "c634e10adc3eca6e3d40757be7038e31c692535ec87a7ef52e6d57632b8b5dc5"
+    },
+    {
+      "path": "rule-transfer-questions.js",
+      "sha256": "236e3e80e564caf84f9c56bcb61f5749acb5f71219bc3b1587a47b8c54d9d561"
+    },
+    {
+      "path": "rules/building-ratios/index.html",
+      "sha256": "0e62f998b589970faaf9f19cda7cf9ff15b5d77fbc38f71453190c68056e4eb0"
+    },
+    {
+      "path": "rules/co-ownership/index.html",
+      "sha256": "231d2032d95f919c1740021e1fbd119bfc8ac791f9c8b44642c2efa19b1c6442"
+    },
+    {
+      "path": "rules/index.html",
+      "sha256": "d20a2f540d6c4fccd6b11621ef8ec3b2923abf1b104ef3c9c085976a98bc654b"
+    },
+    {
+      "path": "rules/license/index.html",
+      "sha256": "61d9b39491983ed5456e2c3a5032826b293ef7e7ab73d82eb7fa22a139e92f81"
+    },
+    {
+      "path": "rules/nonconformity/index.html",
+      "sha256": "7b55433e311f03d136764db6e8107672093a17708cd9d213256dbc916eae9218"
+    },
+    {
+      "path": "rules/rules.css",
+      "sha256": "2e7faa465f93eaa86a7f1368d262f8dbeb8837b4c31b9e07b6754bcf3c1f7164"
+    },
+    {
+      "path": "rules/stamp-tax/index.html",
+      "sha256": "032550839fd824261c2102b9e3bc1e4d68141c8b794a4afee9c652710e763642"
+    },
+    {
       "path": "save-store.js",
       "sha256": "aaa1bf133f898fcd5e498060aafaa6d9ff0f6fca744eb62fb752547fdb9f692c"
     },
@@ -262,15 +366,23 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "3cf4e91d26bfec02175dbd03643e67c729f00f8db6e01b3b1486cccfa929fc2c"
+      "sha256": "89d9ab8d95af925d89e04f63b8a3d835df2277b109720c228479e332af65d093"
+    },
+    {
+      "path": "sitemap.xml",
+      "sha256": "c46356e6d83661aa432f229e8896e1d16c4e1a7dd6871bd2fed6435a706196c2"
+    },
+    {
+      "path": "spaced-review.js",
+      "sha256": "37126594764d8bc5d2361cb2df804ea2b56248a7743e4a4341fbf4852d0f30ba"
     },
     {
       "path": "state-sync.js",
-      "sha256": "4c99bf64a9eaf4d423176fa8744740c9e06bc9b88c4ede7bde2c905c0b087bf8"
+      "sha256": "45fae6dd7fd5aac90b6e290844efdb3e8d61d3c0c27c2cbc570144e2e72ecf4c"
     },
     {
       "path": "styles.css",
-      "sha256": "594becba68f28e29c491f0db13e3bfdecb3d3f518acabff6f3190cfa6f9f75f6"
+      "sha256": "8a66e8537fe6210bb0d169c355be797fd80614bf930d3222a2361fe7e4130e4f"
     },
     {
       "path": "subject-sprint-bank.js",
@@ -283,6 +395,10 @@
     {
       "path": "tax-cases-v59.js",
       "sha256": "33b37830c97717aee15dbd535f31702afd32ea4e3c4f4da7fca010e6fa2f4c62"
+    },
+    {
+      "path": "usage-counter.js",
+      "sha256": "4fbd55cc60bc9937ee3563b7fe539f2367172a543092f4e72d6e2a96af37f732"
     },
     {
       "path": "vocabulary-bank.js",

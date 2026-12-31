@@ -723,6 +723,10 @@
       explain,
       trap,
       memoryRule = explain,
+      ruleIds,
+      application,
+      ruleReversalIndex = 0,
+      ruleChoiceNotes,
       level = "本試験標準",
       verifiedAt = "2026-07-26",
       sourceLabelOverride = "",
@@ -764,6 +768,10 @@
       choiceFacts: balancedChoices,
       choiceTruths: balancedTruths,
       memoryRule,
+      // Normal-study feedback can add an application without changing the
+      // canonical text or reasons used by already-saved sprint variants.
+      ...(ruleIds ? { ruleIds, application, ruleReversalIndex,
+        ruleChoiceReasons: originIndexes.map((index) => ruleChoiceNotes?.[index] || null) } : {}),
       ...(input.reasoningChecks ? { reasoningChecks: Object.freeze(input.reasoningChecks.map(check => Object.freeze({ ...check }))) } : {}),
       sourceRef: sourceLabelOverride || source.label,
       sourceLocator: sourceLocator || sourceLocatorByQuestionId[id] || `${source.label}｜論点「${tag}」`,

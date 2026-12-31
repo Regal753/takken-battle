@@ -6,7 +6,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const pageUrl = process.argv[2];
-const expectedVersion = process.argv[3] || "20261014-reform-reading-7c0d4b13a868";
+const expectedVersion = process.argv[3] || "20261223-answer-check-e055f9d400a5";
 const chromePath = process.env.TAKKEN_CHROME_PATH || undefined;
 const canonicalIndex = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const expectedScriptCount = [...canonicalIndex.matchAll(/<script\b[^>]*\bsrc=/gi)].length;
@@ -34,8 +34,10 @@ assert.ok(expectedScriptCount > 0, "canonical index has no runtime scripts");
 
     const url = new URL(pageUrl);
     url.searchParams.set("deploy_browser", `${Date.now()}`);
+    url.searchParams.set("view", "all"); // ホームを挟まず、全メニューを直接確かめる
     await page.goto(url.toString(), { waitUntil: "networkidle", timeout: 30000 });
     await page.waitForFunction(() => Boolean(
+      window.TAKKEN_SPACED_REVIEW?.fromHistory &&
       window.TAKKEN_PASS_READINESS?.calculatePassReadiness &&
       window.TAKKEN_BUSINESS_FULLSCORE_BANK?.QUESTIONS?.length === 134 &&
       window.TAKKEN_BUSINESS_HARD_BANK?.QUESTIONS?.length === 180 &&
@@ -50,6 +52,7 @@ assert.ok(expectedScriptCount > 0, "canonical index has no runtime scripts");
 
     const inspect = async () => page.evaluate((version) => ({
       overflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      dueCount: document.querySelector("#todaySpacedReviewCount")?.textContent,
       schema: JSON.parse(localStorage.getItem("takken-battle-study-clean-v2-hard") || "null")?.stateSchemaVersion,
       scriptVersions: [...document.scripts]
         .map((script) => script.src)
@@ -66,6 +69,7 @@ assert.ok(expectedScriptCount > 0, "canonical index has no runtime scripts");
     const mobile320 = await inspect();
     for (const result of [mobile390, mobile320]) {
       assert.equal(result.overflow, 0, "deployed page has horizontal overflow");
+      assert.match(result.dueCount, /忘れかけ（復習期限）\d+問/);
       assert.equal(result.schema, 20, "deployed page did not initialize save schema v20");
       assert.equal(result.manifestVersion, expectedVersion, "deployed manifest version mismatch");
       assert.equal(result.scriptVersions.length, expectedScriptCount, "deployed runtime script count mismatch");

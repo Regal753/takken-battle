@@ -1,13 +1,13 @@
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === "object" && module.exports) module.exports = api;
+  const commonJS = typeof module === "object" && module.exports;
+  const api = factory(commonJS ? require("./exam-plan.js") : root.TAKKEN_EXAM_PLAN);
+  if (commonJS) module.exports = api;
   root.TAKKEN_PASS_READINESS = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (examPlan) {
   "use strict";
 
-  const EXAM_DAY_KEY = "2026-10-18";
+  const { examDayKey: EXAM_DAY_KEY, firstPassDeadlineKey: FIRST_PASS_DEADLINE_KEY } = examPlan;
   const LAW_BASELINE_DAY_KEY = "2026-04-01";
-  const FIRST_PASS_DEADLINE_KEY = "2026-08-31";
   const DEFAULT_DAILY_MINUTES = 90;
   const FIRST_PASS_UNIT_MINUTES = 12;
   const FIRST_PASS_FIXED_DAILY_MINUTES = 30;
@@ -240,7 +240,7 @@
   function finalStretchFrom(todayKey) {
     const daysToExam = daysBetween(todayKey, EXAM_DAY_KEY);
     const active = todayKey > FIRST_PASS_DEADLINE_KEY && daysToExam > 0;
-    const phase = !active ? "foundation" : todayKey <= "2026-09-15" ? "coverage" : daysToExam > 7 ? "repair" : "final-week";
+    const phase = !active ? "foundation" : todayKey <= examPlan.coverageEndDayKey ? "coverage" : daysToExam > 7 ? "repair" : "final-week";
     const label = { foundation: "基礎一周", coverage: "全科目の未接触を回収", repair: "測定して弱点を補修", "final-week": "誤答・数字・例外を最終確認" }[phase];
     const note = phase === "coverage"
       ? "9/15までに法令・税・その他の未接触を一周。問題から入り、分からなかった箇所だけ教科書へ戻ります。"

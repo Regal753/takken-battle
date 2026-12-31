@@ -159,7 +159,7 @@ async function main() {
     page.on("pageerror", (error) => errors.push(String(error)));
     page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
     await context.addInitScript(() => {
-      const NativeDate = Date; const fixed = new NativeDate("2026-08-16T10:00:00+09:00").getTime();
+      const NativeDate = Date; const fixed = new NativeDate("2027-08-15T10:00:00+09:00").getTime();
       class FixedDate extends NativeDate { constructor(...args) { super(...(args.length ? args : [fixed])); } static now() { return fixed; } }
       window.Date = FixedDate;
     });
@@ -224,7 +224,7 @@ async function main() {
         attempts: 1,
         correct: 1,
         wrong: 0,
-        lastAnsweredAt: "2026-08-15T10:00:00+09:00"
+        lastAnsweredAt: "2027-08-14T10:00:00+09:00"
       }]));
       localStorage.setItem(key, JSON.stringify(saved));
     }, { review: officialGateReview, ids: foundationIds });
@@ -283,11 +283,11 @@ async function main() {
         sectionScores
       });
       saved.mockHistory = [
-        attempt("reiwa-form-a", "2026-08-01"),
-        attempt("reiwa-form-b", "2026-08-02"),
-        attempt("reiwa-form-a", "2026-08-08"),
-        ...["09", "10", "11", "12", "13", "14", "15", "16"]
-          .map((day) => attempt("form-c", `2026-08-${day}`))
+        attempt("reiwa-form-a", "2027-08-01"),
+        attempt("reiwa-form-b", "2027-08-02"),
+        attempt("reiwa-form-a", "2027-08-08"),
+        ...["08", "09", "10", "11", "12", "13", "14", "15"]
+          .map((day) => attempt("form-c", `2027-08-${day}`))
       ];
       localStorage.setItem(key, JSON.stringify(saved));
     });
@@ -336,9 +336,9 @@ async function main() {
         sectionScores
       });
       saved.mockHistory = [
-        attempt("reiwa-form-b", "2026-08-01"),
+        attempt("reiwa-form-b", "2027-08-01"),
         ...Array.from({ length: 10 }, (_, index) =>
-          attempt("reiwa-form-a", `2026-08-${String(index + 2).padStart(2, "0")}`))
+          attempt("reiwa-form-a", `2027-08-${String(index + 2).padStart(2, "0")}`))
       ];
       localStorage.setItem(key, JSON.stringify(saved));
     });
@@ -374,7 +374,7 @@ async function main() {
       const rights = window.TAKKEN_SUBJECT_SPRINT_BANK.QUESTIONS
         .filter((question) => question.sectionId === "rights");
       if (rights.length !== 44) throw new Error(`rights sprint fixture ${rights.length}/44`);
-      const sprintAnsweredAt = "2026-08-15T10:00:00+09:00";
+      const sprintAnsweredAt = "2027-08-14T10:00:00+09:00";
       saved.practicalDrill.history = Object.fromEntries(rights.map((question, index) => [
         question.id,
         index < 30
@@ -387,8 +387,8 @@ async function main() {
               lastConfidence: "confident",
               lastAnsweredAt: sprintAnsweredAt,
               reviewLevel: 2,
-              masteryDueKey: "2026-08-18",
-              confidentDayKeys: ["2026-08-14", "2026-08-15"]
+              masteryDueKey: "2027-08-17",
+              confidentDayKeys: ["2027-08-13", "2027-08-14"]
             }
           : {
               attempts: 1,
@@ -404,16 +404,16 @@ async function main() {
             }
       ]));
       const target = rights[29];
-      const sourceWrongAt = "2026-08-16T09:00:00+09:00";
+      const sourceWrongAt = "2027-08-15T09:00:00+09:00";
       saved.questionStats[target.sourceQuestionId] = {
         attempts: 3,
         correct: 2,
         wrong: 1,
         lastAnsweredAt: sourceWrongAt,
-        lastCorrectAt: "2026-08-12T09:00:00+09:00",
+        lastCorrectAt: "2027-08-11T09:00:00+09:00",
         lastWrongAt: sourceWrongAt,
-        correctDayKeys: ["2026-08-10", "2026-08-12"],
-        clearDayKeys: ["2026-08-10", "2026-08-12"],
+        correctDayKeys: ["2027-08-09", "2027-08-11"],
+        clearDayKeys: ["2027-08-09", "2027-08-11"],
         lastConfidence: "wrong",
         lastConfidenceAt: sourceWrongAt
       };
@@ -432,7 +432,7 @@ async function main() {
         retained: Number(match[3])
       };
       const readiness = window.TAKKEN_PASS_READINESS.calculatePassReadiness({
-        todayKey: "2026-08-16",
+        todayKey: "2027-08-15",
         dailyAvailableMinutes: 90,
         subjects: {
           business: { total: 44, contacted: 0, retained: 0 },

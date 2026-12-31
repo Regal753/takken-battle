@@ -3,9 +3,16 @@ process.env.TZ = "Asia/Tokyo";
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
 const readiness = require("./pass-readiness.js");
 const browserContext = {};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "exam-plan.js"), "utf8"), browserContext);
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "pass-readiness.js"), "utf8"), browserContext);
 assert.equal(typeof browserContext.TAKKEN_PASS_READINESS?.calculatePassReadiness, "function");
-assert.equal(readiness.EXAM_DAY_KEY, "2026-10-18");
+assert.equal(readiness.EXAM_DAY_KEY, "2027-10-17");
+assert.equal(readiness.FIRST_PASS_DEADLINE_KEY, "2027-08-31");
+assert.equal(readiness.LAW_BASELINE_DAY_KEY, "2026-04-01");
+const decemberPlan = readiness.calculatePassReadiness({ todayKey: "2026-12-13" });
+assert.equal(decemberPlan.valid, true);
+assert.equal(decemberPlan.daysToExam, 308);
+assert.equal(decemberPlan.firstPass.daysRemainingInclusive, 262);
 assert.equal(readiness.TARGET_TOTAL, 40); assert.equal(readiness.QUESTION_TOTAL, 50);
 assert.equal(readiness.MIN_TIMED_MOCK_MINUTES, 30);
 assert.equal(readiness.FIRST_PASS_UNIT_MINUTES, 12);
@@ -55,13 +62,15 @@ weekdayPriority.forEach(([todayKey, expectedTheme]) => {
   assert.equal(result.dailyPlan.businessKnock.count, 20, "business law stays in maintenance without taking the priority slot");
 });
 const stable = readiness.calculatePassReadiness({ todayKey: "2026-09-04", subjects, mockHistory: attempts, officialHistory: officialAttempts, officialTransferHistory: officialTransfer, textbookFirstPass: textbookComplete, currentLawGate: gate, studyMinutesHistory: capacity, currentYearFreshness: freshness });
-const finalCoverage = readiness.calculatePassReadiness({ todayKey: "2026-09-10" });
-assert.equal(finalCoverage.daysToExam, 38);
+const finalCoverage = readiness.calculatePassReadiness({ todayKey: "2027-09-10" });
+assert.equal(finalCoverage.daysToExam, 37);
 assert.equal(finalCoverage.finalStretch.phase, "coverage");
-assert.equal(readiness.calculatePassReadiness({ todayKey: "2026-09-16" }).finalStretch.phase, "repair");
-assert.equal(readiness.calculatePassReadiness({ todayKey: "2026-10-11" }).finalStretch.phase, "final-week");
+assert.equal(readiness.calculatePassReadiness({ todayKey: "2027-09-15" }).finalStretch.phase, "coverage");
+assert.equal(readiness.calculatePassReadiness({ todayKey: "2027-09-16" }).finalStretch.phase, "repair");
+assert.equal(readiness.calculatePassReadiness({ todayKey: "2027-10-09" }).finalStretch.phase, "repair");
+assert.equal(readiness.calculatePassReadiness({ todayKey: "2027-10-10" }).finalStretch.phase, "final-week");
 for (const examProfile of ["general", "fiveExempt"]) {
-  const incompleteSeptember = readiness.calculatePassReadiness({ todayKey: "2026-09-13", examProfile, textbookFirstPass: { totalUnits: 45, completedUnits: 0 } });
+  const incompleteSeptember = readiness.calculatePassReadiness({ todayKey: "2027-09-12", examProfile, textbookFirstPass: { totalUnits: 45, completedUnits: 0 } });
   assert.equal(incompleteSeptember.dailyPlan.requiredMeasurement, "official-transfer", "September must not postpone official measurement until the entire textbook is finished");
   assert.equal(incompleteSeptember.dailyPlan.theme.requiredTimedMinutes, examProfile === "general" ? 120 : 110);
   assert.equal(incompleteSeptember.timed50.stable, false, "a new route never manufactures official evidence");
@@ -117,7 +126,7 @@ assert.equal(futureOfficial.timed50.officialTransfer.passed, false, "future-date
 const unstartedSunday = readiness.calculatePassReadiness({ todayKey: "2026-08-30", subjects, textbookFirstPass: { totalUnits: 45, completedUnits: 0 }, dailyAvailableMinutes: 90 });
 assert.equal(unstartedSunday.dailyPlan.requiredMeasurement, "internal-mock");
 assert.equal(unstartedSunday.dailyPlan.choices.length, 1, "short Sunday route is unavailable before the first pass and official transfer");
-const impossibleFirstPass = readiness.calculatePassReadiness({ todayKey: "2026-08-28", subjects, textbookFirstPass: { totalUnits: 45, completedUnits: 0, minutesPerUnit: 12 }, dailyAvailableMinutes: 90 });
+const impossibleFirstPass = readiness.calculatePassReadiness({ todayKey: "2027-08-28", subjects, textbookFirstPass: { totalUnits: 45, completedUnits: 0, minutesPerUnit: 12 }, dailyAvailableMinutes: 90 });
 assert.equal(impossibleFirstPass.behind, true); assert.equal(impossibleFirstPass.reason, "first-pass-plan-infeasible");
 assert.equal(impossibleFirstPass.firstPass.textbook.requiredUnitsPerDay, 12);
 assert.equal(impossibleFirstPass.firstPass.textbook.requiredMinutesPerDay, 174, "unit reading time reserves 30 minutes for the fixed daily business-law knock");
@@ -212,5 +221,6 @@ assert.equal(five.targets.questions, 45); assert.equal(five.targets.total, 36); 
 assert.equal(five.status, "on-track");
 const malformed = readiness.calculatePassReadiness({ todayKey: "2026-08-17", subjects: { business: { total: 20, contacted: 21, retained: 18 } } });
 assert.equal(malformed.valid, false); assert.equal(malformed.status, "invalid");
-for (const invalid of [readiness.calculatePassReadiness({ todayKey: "2026-02-30" }), readiness.calculatePassReadiness({ todayKey: "2026-08-16", dailyAvailableMinutes: 0 }), readiness.calculatePassReadiness({ todayKey: "2026-10-18" })]) { assert.equal(invalid.valid, false); assert.equal(invalid.status, "invalid"); }
+for (const invalid of [readiness.calculatePassReadiness({ todayKey: "2026-02-30" }), readiness.calculatePassReadiness({ todayKey: "2026-08-16", dailyAvailableMinutes: 0 }), readiness.calculatePassReadiness({ todayKey: "2027-10-17" })]) { assert.equal(invalid.valid, false); assert.equal(invalid.status, "invalid"); }
+assert.equal(readiness.calculatePassReadiness({ todayKey: "2027-10-17" }).reason, "exam-window-closed");
 console.log("Audit-TakkenPassReadiness: OK");

@@ -1,18 +1,19 @@
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === "object" && module.exports) module.exports = api;
+  const commonJS = typeof module === "object" && module.exports;
+  const api = factory(commonJS ? require("./exam-plan.js") : root.TAKKEN_EXAM_PLAN);
+  if (commonJS) module.exports = api;
   root.TAKKEN_BUSINESS_PACE = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (examPlan) {
   "use strict";
 
-  const EXAM_DAY_KEY = "2026-10-18";
-  const LAST_SUCCESS_DAY_KEY = "2026-10-17";
+  const EXAM_DAY_KEY = examPlan.examDayKey;
   const REVIEW_INTERVAL_DAYS = Object.freeze([1, 3, 7, 14, 30]);
   const REVIEW_LAG_DAYS = REVIEW_INTERVAL_DAYS.reduce((sum, days) => sum + days, 0);
   const DEFAULT_PLANNED_DAILY_NEW = 10;
   const MINIMUM_OFFICIAL_RESERVE = 3;
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
   const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const LAST_SUCCESS_DAY_KEY = addDays(EXAM_DAY_KEY, -1);
 
   function validDayKey(value) {
     if (typeof value !== "string") return "";

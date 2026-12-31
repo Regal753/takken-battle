@@ -1,7 +1,8 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261014-reform-reading-7c0d4b13a868";
+  const VERSION = "20261223-answer-check-e055f9d400a5";
+  const scope = document.currentScript?.dataset.scope || "./";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;
   let reloadRequested = false;
@@ -82,8 +83,8 @@
       lastCheckAt = Date.now();
       checkInFlight = (async () => {
         if (!registration) {
-          registration = await navigator.serviceWorker.register(`./service-worker.js?v=${VERSION}`, {
-            scope: "./", updateViaCache: "none"
+          registration = await navigator.serviceWorker.register(`${scope}service-worker.js?v=${VERSION}`, {
+            scope, updateViaCache: "none"
           });
           registration.addEventListener("updatefound", () => {
             const installing = registration.installing;

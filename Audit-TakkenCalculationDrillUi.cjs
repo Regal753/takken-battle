@@ -59,12 +59,14 @@ function startStaticServer() {
 }
 
 async function newContext(browser, viewport) {
-  return browser.newContext({
+  const context = await browser.newContext({
     viewport,
     reducedMotion: "reduce",
     locale: "ja-JP",
     timezoneId: "Asia/Tokyo"
   });
+  await context.clock.setSystemTime("2026-10-14T13:00:00+09:00");
+  return context;
 }
 
 async function gotoReview(page, baseUrl, namespace) {

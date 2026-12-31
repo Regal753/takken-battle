@@ -10,6 +10,8 @@ require("./exam-questions-rights.js");
 require("./exam-questions-restrictions.js");
 require("./exam-questions-tax-other.js");
 require("./exam-questions-business.js");
+require("./rule-cards.js");
+require("./rule-transfer-questions.js");
 
 const questions = Object.values(window.TAKKEN_EXAM_QUESTIONS || {});
 const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
@@ -40,6 +42,9 @@ requireText(app, "lastExplanationShownAt: state.answered.at", "explanation displ
 requireText(app, "CLEAR_RECALL_MIN_INTERVAL_MS = 12 * 60 * 60 * 1000", "cross-day recall spacing guard is missing");
 requireText(app, "retentionSpacingSatisfied(stats)", "retention does not require time-spaced recall evidence");
 requireText(html, "解答ごとにこの端末へ自動保存", "autosave header copy is missing");
+requireText(app, '"条件を変えてもう1問"', "optional same-rule question action is missing");
+requireText(app, '"こう解く", "rule-how", !answered.correct', "How should open automatically only for an incorrect answer");
+requireText(app, '"選んだ肢の落とし穴"', "selected-option feedback is missing");
 
 [
   "TEACHBACK_MIN_LENGTH",
@@ -98,7 +103,8 @@ const report = {
   questions: questions.length,
   directSteps: ["見る条件", "使う根拠", "この問題への当てはめ"],
   forcedTeachback: false,
-  perAnswerTransferQuestion: false,
+  perAnswerTransferQuestion: window.TAKKEN_RULE_TRANSFERS.length > 0,
+  optionalRuleLinkedQuestions: questions.filter((question) => question.ruleIds?.length).length,
   autosaveBeforeRender: Boolean(answerBody),
   b031: b031 ? {
     legalBaseline: b031.legalBaseline,
