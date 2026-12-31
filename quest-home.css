@@ -414,3 +414,40 @@ body[data-quest-view="page"] .calculation-drill-choices button { min-height: 54p
 @media (prefers-reduced-motion: reduce) {
   .quest-home *, .quest-home *::before, .quest-home *::after, .quest-stage img { animation: none !important; transition: none !important; }
 }
+
+/* ---- 答え合わせの帯（answer-check.js）：選んで「チェック」→下から緑か赤の帯→「続ける」 ---- */
+body.qcheck-on[data-quest-view="play"] { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+body.qcheck-on[data-quest-view="play"]:not(.qcheck-details) :is(#practicalDrillFeedback, #feedbackBox) { display: none !important; }
+body.qcheck-on[data-quest-view="play"] .answer-dock { display: none !important; }
+body.qcheck-on[data-quest-view="play"] :is(.practical-drill-choice, .choice-button).is-qcheck-pending {
+  border-color: #2d6cdf !important; background: #eaf2ff !important; color: #173f86 !important;
+  box-shadow: 0 4px 0 #2d6cdf !important;
+}
+.qcheck {
+  position: fixed; inset: auto 0 0; z-index: 40; color: var(--q-ink);
+  background: var(--q-paper); border-top: 2px solid var(--q-line);
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.qcheck[hidden] { display: none; }
+.qcheck-inner { width: min(720px, 100%); margin: 0 auto; }
+.qcheck:is([data-state="idle"], [data-state="ready"]) .qcheck-result { display: none; }
+.qcheck[data-state="correct"] { background: #e3f6e6; border-top-color: transparent; animation: qcheck-rise 260ms var(--q-ease); }
+.qcheck[data-state="wrong"] { background: #fbe5e2; border-top-color: transparent; animation: qcheck-rise 260ms var(--q-ease); }
+@keyframes qcheck-rise { from { transform: translateY(100%); } }
+.qcheck-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.qcheck-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; font-size: 20px; font-weight: 900; }
+.qcheck-verdict { font: 900 23px/1.2 var(--q-serif); }
+.qcheck[data-state="correct"] :is(.qcheck-verdict, .qcheck-mark) { color: var(--q-leaf); }
+.qcheck[data-state="wrong"] :is(.qcheck-verdict, .qcheck-mark, .qcheck-answer) { color: var(--q-ruby); }
+.qcheck-answer { margin: 0 0 4px; font-weight: 800; line-height: 1.6; }
+.qcheck-answer[hidden] { display: none; }
+.qcheck-more { margin: 0 0 10px; padding: 4px 0; border: 0; background: none; color: #2d6cdf; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.qcheck-actions { display: flex; gap: 10px; }
+.qcheck-btn { flex: 1; min-height: 52px; border: 0; border-radius: 14px; font: inherit; font-size: 17px; font-weight: 900; letter-spacing: 0.05em; cursor: pointer; transition: transform 60ms ease, box-shadow 60ms ease; }
+.qcheck-primary { color: var(--q-navy-deep); background: linear-gradient(180deg, var(--q-gold-light), var(--q-gold)); box-shadow: 0 5px 0 var(--q-gold-deep); }
+.qcheck[data-state="correct"] .qcheck-primary { color: #fff; background: var(--q-leaf); box-shadow: 0 5px 0 #1f5a28; }
+.qcheck[data-state="wrong"] .qcheck-primary { color: #fff; background: var(--q-ruby); box-shadow: 0 5px 0 #84241b; }
+.qcheck-ghost { flex: 0.7; color: var(--q-ink); background: #fff; border: 2px solid var(--q-line); box-shadow: 0 4px 0 var(--q-line); }
+.qcheck-btn:not(:disabled):active { transform: translateY(5px); box-shadow: none; }
+.qcheck-btn:disabled { color: var(--q-soft); background: var(--q-line); box-shadow: 0 5px 0 #cdbf9f; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .qcheck { animation: none !important; } }

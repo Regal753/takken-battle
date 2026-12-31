@@ -18,7 +18,8 @@ releaseIntegrityTools.assertVersionMatchesDigest(releaseIntegrity.version, relea
 // The adventure map, achievements (quest-map.js) and the opt-in visitor counter (usage-counter.js) add about 22 KB raw / 7 KB gzip.
 const MAX_PUBLIC_JS_BYTES = 2950000;
 // The home screen (quest-home.js) adds about 17 KB raw / 6 KB gzip.
-const MAX_PUBLIC_JS_GZIP_BYTES = 770000;
+// The select-then-check answer band (answer-check.js) adds about 11 KB raw / 3.5 KB gzip.
+const MAX_PUBLIC_JS_GZIP_BYTES = 775000;
 const RELEASE_CONTRACT_PATHS = [
   "index.html",
   "pwa-runtime.js",

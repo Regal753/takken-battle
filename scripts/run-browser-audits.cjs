@@ -7,7 +7,7 @@ const { spawn } = require("node:child_process");
 const { performance } = require("node:perf_hooks");
 
 const ROOT = path.resolve(__dirname, "..");
-const EXPECTED_AUDIT_COUNT = 40;
+const EXPECTED_AUDIT_COUNT = 41;
 const SHARDS = Object.freeze(["a", "b", "c"]);
 // Round-robin assignment spreads interaction and exam/save audits across independent runners.
 const AUDITS = Object.freeze([
@@ -50,7 +50,8 @@ const AUDITS = Object.freeze([
   "Audit-TakkenSpacedReviewUi.cjs",
   "Audit-TakkenRuleCardsUi.cjs",
   "Audit-TakkenRulePagesUi.cjs",
-  "Audit-TakkenQuestHomeUi.cjs"
+  "Audit-TakkenQuestHomeUi.cjs",
+  "Audit-TakkenAnswerCheckUi.cjs"
 ]);
 
 function validateRegistry(audits = AUDITS, fileExists = file => fs.existsSync(path.join(ROOT, file))) {

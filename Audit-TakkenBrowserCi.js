@@ -33,17 +33,18 @@ const required = [
   "Audit-TakkenReform2026Ui.cjs", "Audit-TakkenStorageProtectionUi.cjs", "Audit-TakkenSpacedReviewUi.cjs",
   "Audit-TakkenRuleCardsUi.cjs",
   "Audit-TakkenRulePagesUi.cjs",
-  "Audit-TakkenQuestHomeUi.cjs"
+  "Audit-TakkenQuestHomeUi.cjs",
+  "Audit-TakkenAnswerCheckUi.cjs"
 ];
 
 (async () => {
-  assert.equal(runner.EXPECTED_AUDIT_COUNT, 40);
+  assert.equal(runner.EXPECTED_AUDIT_COUNT, 41);
   assert.deepEqual([...runner.AUDITS].sort(), [...required].sort(), "the complete prior browser suite must be retained");
   runner.validateRegistry();
   const shards = runner.SHARDS.map(shard => runner.selectShard(shard));
-  assert.deepEqual(shards.map(shard => shard.length), [14, 13, 13]);
+  assert.deepEqual(shards.map(shard => shard.length), [14, 14, 13]);
   assert.deepEqual(shards.flat().sort(), [...required].sort(), "matrix shards must have no missing or duplicated audits");
-  assert.equal(new Set(shards.flat()).size, 40);
+  assert.equal(new Set(shards.flat()).size, 41);
   assert.throws(() => runner.selectShard("unknown"), /unknown/);
   assert.throws(() => runner.selectShard("a", []), /empty/);
   assert.throws(() => runner.validateRegistry(required.slice(1)), /count/);
