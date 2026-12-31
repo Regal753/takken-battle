@@ -14,8 +14,12 @@ releaseIntegrityTools.assertVersionMatchesDigest(releaseIntegrity.version, relea
 // add 115,278 raw / 22,478 level-9 gzip bytes over main ad6fba9
 // (2,700,342 / 704,810). The reading revision stays inside the staged ceilings.
 // Five cited rule cards, 15 transfer questions and their answer flow add about 44 KB raw / 15 KB gzip.
-const MAX_PUBLIC_JS_BYTES = 2908000;
-const MAX_PUBLIC_JS_GZIP_BYTES = 749000;
+// The answer-feel layer (feel.js: synthesized sounds, combo calls, streak with freezes and milestones, result cards, backup merge) adds about 28 KB raw / 9.5 KB gzip.
+// The adventure map, achievements (quest-map.js) and the opt-in visitor counter (usage-counter.js) add about 22 KB raw / 7 KB gzip.
+const MAX_PUBLIC_JS_BYTES = 2950000;
+// The home screen (quest-home.js) adds about 17 KB raw / 6 KB gzip.
+// The select-then-check answer band (answer-check.js) adds about 11 KB raw / 3.5 KB gzip.
+const MAX_PUBLIC_JS_GZIP_BYTES = 775000;
 const RELEASE_CONTRACT_PATHS = [
   "index.html",
   "pwa-runtime.js",
