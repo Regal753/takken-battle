@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20261231-goatcounter-4a574430ee6e",
-  "digest": "sha256:4a574430ee6e70e65f533305ab2a86f0d2ec3f191d8d568b361e789a375649f8",
+  "version": "20261231-goatcounter-2ccf71bff955",
+  "digest": "sha256:2ccf71bff955f37aa7ea72feb845c9492ecd983994d6cc2d9da9d61627ff73a6",
   "assetCount": 102,
   "assets": [
     {
@@ -398,7 +398,7 @@
     },
     {
       "path": "usage-counter.js",
-      "sha256": "b68cbcf8f8ae8de1ad8a75db8b63736cb22e54044fc2e828da27cc6d5c5d4b0e"
+      "sha256": "0a870ef0d10545b85465f12050d67420c3a623fb4462f6676518d477f3db67b8"
     },
     {
       "path": "usage-counts.js",

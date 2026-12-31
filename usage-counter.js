@@ -44,7 +44,16 @@
 
   function allowed({ code, hostname, webdriver, doNotTrack, globalPrivacyControl = false, search }) {
     return Boolean(endpointFor(code)) && hostname === PRODUCTION_HOST && !webdriver &&
-      doNotTrack !== "1" && globalPrivacyControl !== true && !/(?:^|[?&])(?:review|sandbox)=/.test(String(search || ""));
+      doNotTrack !== "1" && globalPrivacyControl !== true && !reviewOrSandbox(search);
+  }
+
+  function reviewOrSandbox(search) {
+    try {
+      const params = new URLSearchParams(String(search || ""));
+      return params.has("review") || params.has("sandbox");
+    } catch {
+      return true;
+    }
   }
 
   const api = { GOATCOUNTER_CODE, PRODUCTION_HOST, EVENTS, endpointFor, pagePath, referrerOrigin, countUrl, allowed };
