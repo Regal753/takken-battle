@@ -6076,6 +6076,9 @@
       );
       return false;
     }
+    if (Object.entries(next.answers).some(([id, value]) => value && value !== previous?.answers?.[id])) {
+      window.TAKKEN_USAGE_COUNTS?.firstAnswer();
+    }
     if (elements.officialExamProgress) {
       const questionCount = officialExamQuestionCountFor(next);
       const durationMinutes = officialExamDurationFor(next);
@@ -6827,6 +6830,9 @@
         true
       );
       return false;
+    }
+    if (Object.entries(form.answers).some(([id, value]) => value && value !== mission.officialDrill?.answers?.[id])) {
+      window.TAKKEN_USAGE_COUNTS?.firstAnswer();
     }
     elements.officialDrillSummary.textContent =
       `解答${Object.keys(form.answers).length}/${definition.questions.length}・` +
@@ -8881,6 +8887,7 @@
       drill.masteredIds = removeCalculationId(drill.masteredIds, item.id);
     }
     const calculationSaved = saveState();
+    if (calculationSaved) window.TAKKEN_USAGE_COUNTS?.firstAnswer();
     renderCalculationDrill();
     if (calculationSaved) {
       FEEL?.onAnswer({
@@ -9518,6 +9525,7 @@
     try {
       state.rightsTransferQuiz = RIGHTS_TRANSFER.answer(state.rightsTransferQuiz, id, selected, new Date().toISOString());
       if (!saveState()) { state = previous; document.querySelector("#rightsTransferMessage").textContent = "回答を保存できませんでした。加算していません。もう一度選んでください。"; return; }
+      window.TAKKEN_USAGE_COUNTS?.firstAnswer();
       renderRightsTransferQuiz();
       renderRightsTransferStatus();
     } catch { state = previous; document.querySelector("#rightsTransferMessage").textContent = "回答を保存できませんでした。もう一度選んでください。"; }
@@ -12195,6 +12203,7 @@
       );
       return;
     }
+    window.TAKKEN_USAGE_COUNTS?.firstAnswer();
     clearPracticalDrillSaveError();
     // Saving can replace state with its normalized snapshot.
     const answeredDrill = state.practicalDrill;
@@ -14770,6 +14779,7 @@
       rollbackFailedAnswer(previousState);
       return;
     }
+    window.TAKKEN_USAGE_COUNTS?.firstAnswer();
     // Saving may normalize state. Keep the clicked choice at the same viewport
     // position while feedback, the fixed answer dock and native anchoring settle.
     const answeredMock = state.mock;
@@ -15078,6 +15088,7 @@
       rollbackFailedAnswer(previousState);
       return;
     }
+    window.TAKKEN_USAGE_COUNTS?.firstAnswer();
     if (navigator.vibrate) {
       navigator.vibrate(isCorrect
         ? (chestOpened || levelUp || milestone ? [28, 34, 42] : 24)
@@ -16493,6 +16504,7 @@
 
   bindEvents();
   configurePublicStaticMode();
+  window.TAKKEN_USAGE_COUNTS?.open();
   void consumeSaveTransferHash();
   window.setInterval(() => {
     tickSprint();

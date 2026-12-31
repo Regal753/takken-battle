@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "20261223-answer-check-e055f9d400a5",
-  "digest": "sha256:e055f9d400a544b9a6dd6571f279925f1456e4bbc9561888ae2deb65aaa5aaea",
-  "assetCount": 101,
+  "version": "20261231-usage-counts-b78bcb178262",
+  "digest": "sha256:b78bcb1782621acc8eb3557571a006c097c8a75c4e73c6456cf75b6b38e09e13",
+  "assetCount": 102,
   "assets": [
     {
       "path": "answer-check.js",
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "ac96639d946b0fab131a6cc7cabc2d4d095e93a48d9b0c3c42afe928ca7b6c4e"
+      "sha256": "2048a552161b3ca7e968ed77a659d295389f13b5ad1f67c9dd81ccb8dff5f3ee"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -222,7 +222,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "25d385daad8ac797a9a081ede0d94971d7181d76eea8054c1b2b9ee7f6fd51ef"
+      "sha256": "607ac109d32ce52c66e6fd2321ed8d274c0d59e83cd08a37830b95566e3b8ed4"
     },
     {
       "path": "manifest.webmanifest",
@@ -366,7 +366,7 @@
     },
     {
       "path": "service-worker.js",
-      "sha256": "89d9ab8d95af925d89e04f63b8a3d835df2277b109720c228479e332af65d093"
+      "sha256": "9827237c1d1187081619a7ec44789aef3b95198061a95791dd335fcc792ed941"
     },
     {
       "path": "sitemap.xml",
@@ -382,7 +382,7 @@
     },
     {
       "path": "styles.css",
-      "sha256": "8a66e8537fe6210bb0d169c355be797fd80614bf930d3222a2361fe7e4130e4f"
+      "sha256": "00472a191cd1fbf2952e6200e7944b682f78065ede6dcbdb557165f0d43a4b8e"
     },
     {
       "path": "subject-sprint-bank.js",
@@ -399,6 +399,10 @@
     {
       "path": "usage-counter.js",
       "sha256": "4fbd55cc60bc9937ee3563b7fe539f2367172a543092f4e72d6e2a96af37f732"
+    },
+    {
+      "path": "usage-counts.js",
+      "sha256": "205adf520c56d894ee33c450cc04954b84551439da5097a17140e5824ad40b57"
     },
     {
       "path": "vocabulary-bank.js",
