@@ -26,6 +26,9 @@ assert.equal(usage.allowed({ ...base, hostname: "127.0.0.1" }), false, "local ru
 assert.equal(usage.allowed({ ...base, webdriver: true }), false, "automated browsers are not counted");
 assert.equal(usage.allowed({ ...base, doNotTrack: "1" }), false, "Do Not Track is respected");
 assert.equal(usage.allowed({ ...base, search: "?review=abc" }), false, "review URLs are not counted");
+assert.equal(usage.allowed({ ...base, search: "?sandbox=abc" }), false, "sandbox URLs are not counted");
+assert.equal(usage.allowed({ ...base, globalPrivacyControl: true }), false, "Global Privacy Control is respected");
+assert.equal(usage.GOATCOUNTER_CODE, "takken-quest", "the counter sends to the owner's GoatCounter site");
 assert.deepEqual([...usage.EVENTS], ["study-day", "quest-complete", "streak-3", "streak-7", "streak-30", "streak-100"]);
 
 const source = fs.readFileSync("usage-counter.js", "utf8");

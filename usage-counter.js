@@ -6,7 +6,7 @@
 (function exposeUsageCounter(root) {
   // GoatCounterで作ったサイトのコード（〇〇.goatcounter.com の〇〇）。空なら送信しない。
   // 入れるときは index.html の Content-Security-Policy の img-src に同じホストを足す（監査で確認）。
-  const GOATCOUNTER_CODE = "";
+  const GOATCOUNTER_CODE = "takken-quest";
   const PRODUCTION_HOST = "regal753.github.io";
   const ONCE_KEY = "takken-battle-usage-once-v1";
   const EVENTS = Object.freeze(["study-day", "quest-complete", "streak-3", "streak-7", "streak-30", "streak-100"]);
@@ -42,9 +42,9 @@
     return `${endpoint}?${params.toString()}`;
   }
 
-  function allowed({ code, hostname, webdriver, doNotTrack, search }) {
+  function allowed({ code, hostname, webdriver, doNotTrack, globalPrivacyControl = false, search }) {
     return Boolean(endpointFor(code)) && hostname === PRODUCTION_HOST && !webdriver &&
-      doNotTrack !== "1" && !/(?:^|[?&])review=/.test(String(search || ""));
+      doNotTrack !== "1" && globalPrivacyControl !== true && !/(?:^|[?&])(?:review|sandbox)=/.test(String(search || ""));
   }
 
   const api = { GOATCOUNTER_CODE, PRODUCTION_HOST, EVENTS, endpointFor, pagePath, referrerOrigin, countUrl, allowed };
@@ -57,6 +57,7 @@
     hostname: root.location?.hostname,
     webdriver: root.navigator?.webdriver,
     doNotTrack: root.navigator?.doNotTrack,
+    globalPrivacyControl: root.navigator?.globalPrivacyControl,
     search: root.location?.search
   });
 
