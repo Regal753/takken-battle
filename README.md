@@ -200,6 +200,10 @@ Pages配信後は公開HTMLを最大12回再取得し、HTMLが参照する全�
 
 本ツールの内容は合格、正確性、完全性を保証するものではありません。重要な判断には必ず最新の公式資料を利用してください。
 
+### 閲覧数（GoatCounter、有効）
+
+公開版は `usage-counter.js` から GoatCounter のサイト `takken-quest`（`https://takken-quest.goatcounter.com`）へ、閲覧と決まった出来事（`study-day` など）を送ります。集計は GoatCounter の管理画面で見ます。送り先を変えるときは `usage-counter.js` の `GOATCOUNTER_CODE` と、`index.html` の CSP の `img-src` のホストを同時に変えます。
+
 ### 公開版の利用状況（任意、初期状態は無効）
 
 公開アプリの入り口で `app_open`、解答を初めて保存したときに `first_answer` を、同じタブのセッション内で各1回まで送る補助計測です。集計したイベント数は訪問者の実人数・解答総数・翌日継続率ではありません。オフライン、送信拒否、計測ブロックがあると少なく見えることがあります。解説ページだけの閲覧は含みません。
