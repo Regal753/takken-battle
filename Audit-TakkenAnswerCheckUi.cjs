@@ -89,6 +89,9 @@ async function answerWithCheck(page, scope, label) {
       const prompt = document.querySelector(".practical-drill-prompt");
       return prompt && prompt.innerText.slice(0, 80) !== previous && document.querySelector(".qcheck")?.dataset.state !== "correct";
     }, before, { timeout: 5000 });
+    // 上の数字は次の描画で変わるので、変わるのを待ってから確かめる。
+    await page.waitForFunction(() => document.querySelector("#questPlayCount")?.textContent === "2/20", null, { timeout: 3000 })
+      .catch(() => {});
     assert.equal(await page.locator("#questPlayCount").textContent(), "2/20", "続ける moves to the next question");
     assert.notEqual(await page.locator(".qcheck").getAttribute("data-state"), "wrong");
     await page.locator("#questPlayClose").click();
