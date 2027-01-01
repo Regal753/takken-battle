@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20270102-quest-review-1d7bebf5d0df",
-  "digest": "sha256:1d7bebf5d0df3048eb24308ec0234578a735053a31de83eebe6d14e39ae071a7",
+  "version": "20270102-quest-review-e08b17360e14",
+  "digest": "sha256:e08b17360e14e1e8b7f25c81ae28aa63eeb664f0188f7aff23deb3f280ab221f",
   "assetCount": 99,
   "assets": [
     {
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "f63e0d7d442108ed253c5f34883cc4ec506723cb285c12a01d30d112912c8b34"
+      "sha256": "55a5aaecee34cf68154cd7990667512ee7318642a9cc5f91975a4208cc66785e"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -210,7 +210,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "416bdba3c3b230f0943f3cdc24b03c14b326b6f33ba303adc982ca234b57575b"
+      "sha256": "6ddc907b99862c980095c298c4516335591e122ce85632e57c5d9878eeb23cb9"
     },
     {
       "path": "manifest.webmanifest",
@@ -246,7 +246,7 @@
     },
     {
       "path": "quest-home.js",
-      "sha256": "d75e5ac44140a19830fd08bec385b5c83f4ea07f624c511a8eb1c4f097a72cec"
+      "sha256": "ddca2471c631f38973d6814a12983c6498bff5d8e1f475985379b6c9feab88eb"
     },
     {
       "path": "quest-map.js",
@@ -366,7 +366,7 @@
     },
     {
       "path": "state-sync.js",
-      "sha256": "2324c97cdff6fbb9a2e5f659663a090f9c62dca4738e58a27f1846947a5a491b"
+      "sha256": "8504e5e6824407b9991f05beb4a8f0fd2f50087bec9d180983510f1c48cc8aae"
     },
     {
       "path": "styles.css",

@@ -756,6 +756,9 @@ async function installFullScoreProofFixture(page, mode) {
     assert.match(dailyPopup.url(), /^https:\/\//);
     await dailyPopup.close();
     let dailySaved = await readSavedState(page);
+    assert.ok(await page.locator("#officialDrillPanel").isVisible(), "opening the PDF must not hide the timed sheet");
+    assert.ok(await page.locator("#officialDrillAnswerGrid").isVisible());
+    assert.equal(await page.locator("#officialDrillStartButton").textContent(), "計測中");
     assert.ok(dailySaved.missionLog[Object.keys(dailySaved.missionLog)[0]].officialDrill.startedAt);
     assert.ok(dailySaved.officialExamExposure["2025"], "daily PDF exposure must be saved before opening");
     await page.reload({ waitUntil: "networkidle" });

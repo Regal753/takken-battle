@@ -274,7 +274,9 @@ async function auditResumeFlows(browser, base) {
     await leave();
     await launch("restrictions", "#restrictionExamStart", "drill");
     await time(95);
-    await leave();
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    await page.locator("#questHomeStart").waitFor();
+    assert.ok((await saved()).practicalDrill.pausedAt);
     await launch("tax", "#taxAuthoredTen", "drill");
     assert.equal((await saved()).practicalDrill.scope, "taxOther");
     await leave();
@@ -287,6 +289,17 @@ async function auditResumeFlows(browser, base) {
     assert.equal(await page.locator("#questMockTime").innerText(), "118:50");
     assert.deepEqual((await saved()).mock.results, original.mock.results);
     assert.equal((await saved()).answered.selected, original.answered.selected);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    assert.ok((await saved()).mock.hiddenAt);
+    await time(4595);
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    assert.equal((await saved()).mock.pausedMs, 4525000);
     await leave();
     await launch("calculation", "#calculationDrillResetButton");
     await page.evaluate((key) => {
@@ -342,6 +355,10 @@ async function auditReviewPlans(browser, base) {
       if (!await page.locator("#passPlanPanel").evaluate((node) => node.open)) await tap("#passPlanPanel > summary");
     };
     const grade = async () => {
+      // Repeated mistakes can require the four true/false judgments first.
+      for (const row of await page.locator(".cut-check-row:visible").all()) {
+        await row.locator(".cut-check-button").first().tap();
+      }
       await tap("#choices .choice-button");
       await tap("[data-qcheck=check]");
       await page.locator(".qcheck-guard").waitFor({ state: "detached" });
@@ -452,6 +469,29 @@ async function auditReviewPlans(browser, base) {
       await home();
       await page.reload({ waitUntil: "networkidle" });
     }
+    await page.locator("#studyScopeSelect").evaluate((select) => {
+      select.value = "rights";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal((await saved()).studyScope, "rights");
+    await plan();
+    await tap("#passLawGateAction");
+    await grade();
+    await advance();
+    const before = (await saved()).daily.date;
+    await page.clock.setFixedTime(new Date("2027-01-13T02:00:00Z"));
+    await page.waitForFunction((date) => JSON.parse(localStorage["takken-battle-study-clean-v2-hard"]).daily.date !== date, before);
+    assert.equal((await saved()).daily.origin.date, before);
+    await home();
+    const newDay = await saved();
+    assert.equal(newDay.studyScope, "rights");
+    assert.equal(newDay.daily.planScope, "rights");
+    assert.equal(newDay.daily.origin, null);
+    assert.ok(newDay.daily.planIds.includes("r001"));
+    // New work is rights-only. Due questions from the previous volume also belong here.
+    assert.ok(newDay.daily.planIds.every(id => id.startsWith("r") ||
+      (id.startsWith("b") && newDay.questionStats[id]?.attempts > 0)));
   } finally {
     await context.close();
   }

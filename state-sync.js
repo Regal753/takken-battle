@@ -15,7 +15,7 @@
   const PRACTICAL_SESSION_FIELDS = [
     "version", "bankId", "bankVersion", "presentationKey", "presentationOverrides", "planMode", "knockPreset", "vocabularyPreset", "reformPreset", "stage", "scope", "unitId",
     "sessionSize", "sessionIds", "queue", "position", "preAnswerConfidence", "currentAttempt", "retryIds",
-    "sessionStartedAt", "completedAt", "restrictionExamSession", "paused", "pausedAt", "pausedMs"
+    "sessionStartedAt", "completedAt", "restrictionExamSession", "paused", "pausedAt", "pausedMs", "hiddenAt"
   ];
 
   function own(object, key) {

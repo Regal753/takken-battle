@@ -1,6 +1,6 @@
 "use strict";
 
-const VERSION = "20270102-quest-review-1d7bebf5d0df";
+const VERSION = "20270102-quest-review-e08b17360e14";
 const CACHE_NAME = `takken-battle-${VERSION}`;
 const IMMUTABLE = [
   "styles.css", "reiwa-exam.css", "quest-home.css", "rules/rules.css", "exam-blueprint.js", "exam-question-core.js", "exam-questions-rights.js",

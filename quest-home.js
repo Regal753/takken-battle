@@ -388,6 +388,10 @@
     $("#questHomeMap").addEventListener("click", () => root.TAKKEN_QUEST_MAP?.openMap());
     $("#questHomeReturn")?.addEventListener("click", open);
     $("#questPageBack").addEventListener("click", open);
+    $("#questExamDrill").addEventListener("click", () => {
+      openPage($("#todayCommandPanel"));
+      $("#officialDrillOpenButton").click();
+    });
     $("#questPlayClose").addEventListener("click", leavePlay);
     $("#practicalDrillPanel > summary").addEventListener("click", (event) => {
       if (view() === "page" && !$("#practicalDrillPanel").open &&
@@ -396,8 +400,13 @@
     $("#questPlaySound").addEventListener("click", () => $("#feelSoundToggle")?.click());
     $("#questShowAll").addEventListener("click", showAll);
     // タブの再読み込みでも「×」と同じ位置から再開する。
+    document.addEventListener("visibilitychange", () => {
+      if (view() === "play") root.TAKKEN_QUEST_PROVIDER.visibility(document.body.dataset.questPlay);
+    });
     root.addEventListener("pagehide", (event) => {
-      if (!event.persisted && view() === "play") root.TAKKEN_QUEST_PROVIDER.pause(document.body.dataset.questPlay);
+      if (view() !== "play") return;
+      if (event.persisted) open();
+      else root.TAKKEN_QUEST_PROVIDER.pause(document.body.dataset.questPlay);
     });
     document.addEventListener("click", (event) => {
       if (!view() || !event.target.closest?.(".quest-map .quest-node")) return;

@@ -1085,6 +1085,7 @@
     sessions: questSessions,
     recent: recentQuest,
     pause: pauseQuest,
+    visibility: updateTrainingVisibility,
     timer: () => isMockMode() && !state.mock.finalized ? mockTimeText() : "",
     choice: (play) => state.questChoices?.[choiceKey(play)],
     choiceKey,
@@ -1595,6 +1596,10 @@
       ),
       startedAt: String(input?.startedAt || ""),
       pausedAt: validPauseTime(input?.pausedAt),
+      hiddenAt: validPauseTime(input?.hiddenAt),
+      recordedMs: Math.max(0, Number(input?.recordedMs) || 0),
+      recordedDay: String(input?.recordedDay || ""),
+      recordedDayMs: Math.max(0, Number(input?.recordedDayMs) || 0),
       pausedMs: Math.max(0, Number(input?.pausedMs) || 0),
       finishedAt: finalized ? String(input?.finishedAt || "") : "",
       elapsedMs: finalized ? Math.max(0, Number(input?.elapsedMs) || 0) : 0,
@@ -2111,7 +2116,7 @@
     });
     const derivedMinutes =
       startedAt && Date.parse(submittedAt) >= Date.parse(startedAt)
-        ? Math.ceil((Date.parse(submittedAt) - Date.parse(startedAt)) / 60000)
+        ? Math.ceil(Math.floor((Date.parse(submittedAt) - Date.parse(startedAt)) / 1000) / 60)
         : 0;
     const elapsedMinutes = Math.min(
       180,
@@ -2449,7 +2454,9 @@
           predictedConfidence: answer.predictedConfidence
         }])
     );
-    return { version: 1, answers };
+    const elapsedMs = input.elapsedMs;
+    return Object.keys(answers).length === RESTRICTION_EXAM_SESSION_SIZE &&
+      Number.isFinite(elapsedMs) && elapsedMs >= 0 ? { version: 1, answers, elapsedMs } : { version: 1, answers };
   }
 
   function normalizeRestrictionExamResult(input) {
@@ -2583,7 +2590,7 @@
     const knockSize = BUSINESS_KNOCK_SIZES.includes(Number(rawKnockPreset?.size))
       ? Number(rawKnockPreset.size)
       : fresh.knockPreset.size;
-    const knockUnitId = validUnits.some((unit) => unit.id === rawKnockPreset?.unitId)
+    const knockUnitId = BUSINESS_FULLSCORE_UNITS.some((unit) => unit.id === rawKnockPreset?.unitId)
       ? String(rawKnockPreset.unitId)
       : "";
     const knockLastPresentationOffset = Number.isInteger(rawKnockPreset?.lastPresentationOffset) &&
@@ -2695,6 +2702,7 @@
       planMode,
       vocabularyPreset: normalizeVocabularyPreset(input?.vocabularyPreset),
       reformPreset: normalizeReformPreset(input?.reformPreset),
+      knockPreference: normalizeBusinessKnockPreset(input?.knockPreference || rawKnockPreset),
       knockPreset: {
         difficulty: rawKnockPreset?.difficulty === "basic" ? "basic" : "hard",
         mode: knockMode,
@@ -2720,6 +2728,7 @@
         ? String(input.sessionStartedAt).slice(0, 64)
         : "",
       pausedAt: validPauseTime(input?.pausedAt),
+      hiddenAt: validPauseTime(input?.hiddenAt),
       pausedMs: Math.max(0, Number(input?.pausedMs) || 0),
       restrictionExamSession,
       restrictionExamResult,
@@ -3069,6 +3078,9 @@
           chapterId: String(questCompletion.chapterId || "")
         }
       : null;
+    if (next.daily?.date !== todayKey() && STUDY_SCOPE_IDS.has(next.daily?.origin?.scope)) {
+      next.studyScope = next.daily.origin.scope;
+    }
     next.daily = normalizeDailyState(next.daily);
     next.sprint = normalizeSprintState(next.sprint);
     let normalizedQuestionId = ORDER[next.index];
@@ -3243,7 +3255,9 @@
           }
         });
       } else if (STATE_SYNC?.reconcileForSave) {
-        const base = syncBaseState || remote;
+        // Compare yesterday's snapshot on the same date basis as the persisted copy.
+        const base = syncBaseState?.daily?.date !== todayKey() && syncBaseState
+          ? normalizeState(syncBaseState) : syncBaseState || remote;
         const reconciliation = STATE_SYNC.reconcileForSave(base, state, remote, {
           updatedAt: savedAt,
           writerId: syncWriterId
@@ -3892,7 +3906,7 @@
     return ids.slice(0, DAILY_TARGET);
   }
 
-  function publicTodayQuest() {
+  function publicTodayQuest(persist = true) {
     const date = todayKey();
     const savedPlan = (
       state.daily.planVersion === STUDY_PLAN_VERSION &&
@@ -3922,7 +3936,7 @@
     state.daily.planScope = state.studyScope;
     if (!unitPlan) state.daily.planUnitId = "";
     state.daily.target = target;
-    saveState();
+    if (persist) saveState();
     return savedDailyQuest();
   }
 
@@ -4097,7 +4111,7 @@
     }
     if (document.body.dataset.questPlay === "chapter" && !isChapterMode() &&
         !isMockMode() && !isFirstPassMode() && state.daily.planIds.length) {
-      state.daily = { ...createDailyState(), ...reviewPlan(), target: state.daily.planIds.length };
+      state.daily = { ...createDailyState(), ...reviewPlan(), origin: state.daily.origin, target: state.daily.planIds.length };
       state.dailyFinishedDate = "";
       Object.assign(todayQuest, savedDailyQuest());
       saveState();
@@ -4947,18 +4961,54 @@
   }
 
   function pauseTimer(session) {
-    if (!session.pausedAt) session.pausedAt = new Date().toISOString();
+    if (!session.pausedAt) session.pausedAt = session.hiddenAt || new Date().toISOString();
+    session.hiddenAt = "";
+    if (session === state.mock) recordMockMinutes(Date.parse(session.pausedAt));
   }
 
   function resumeTimer(session) {
-    if (!session.pausedAt) return;
-    session.pausedMs = (session.pausedMs || 0) + Math.max(0, Date.now() - Date.parse(session.pausedAt));
+    const pausedAt = session.pausedAt || session.hiddenAt;
+    if (!pausedAt) return;
+    session.pausedMs = (session.pausedMs || 0) + Math.max(0, Date.now() - Date.parse(pausedAt));
+    session.hiddenAt = "";
     session.pausedAt = "";
   }
 
+  function updateTrainingVisibility(play) {
+    const session = play === "chapter" && isMockMode() && !state.mock.finalized ? state.mock
+      : play === "drill" && isRestrictionExamDrill() && drillSlot(state.practicalDrill) ? state.practicalDrill : null;
+    if (!session || session.pausedAt || Boolean(session.hiddenAt) === document.hidden) return;
+    const previous = cloneStateForSync(state);
+    if (document.hidden) {
+      session.hiddenAt = new Date().toISOString();
+      if (session === state.mock) recordMockMinutes(Date.now());
+    } else resumeTimer(session);
+    if (!saveState()) state = previous;
+  }
+
   function trainingElapsed(session, start, end = Date.now()) {
-    const stop = session.pausedAt ? Date.parse(session.pausedAt) : end;
+    const pause = session.pausedAt || session.hiddenAt;
+    const stop = pause ? Date.parse(pause) : end;
     return Math.max(0, stop - Date.parse(start) - (session.pausedMs || 0));
+  }
+
+  function recordMockMinutes(end) {
+    const mock = state.mock;
+    const elapsed = trainingElapsed(mock, mock.startedAt, end);
+    const delta = elapsed - (mock.recordedMs || 0);
+    if (!(delta > 0)) return;
+    // Only the interval since the last pause belongs to this visit.
+    let start = end - Math.min(delta, 180 * 86400000);
+    while (start < end) {
+      const day = localDateKey(start);
+      const until = Math.min(end, Date.parse(day + "T00:00:00+09:00") + 86400000);
+      mock.recordedDayMs = (mock.recordedDay === day ? mock.recordedDayMs : 0) + until - start;
+      mock.recordedDay = day;
+      const minutes = Math.min(600, Math.ceil(mock.recordedDayMs / 60000));
+      setMissionForDate(day, { minutes: Math.max(missionForDate(day).minutes, minutes) });
+      start = until;
+    }
+    mock.recordedMs = elapsed;
   }
 
   function pendingMock() {
@@ -5024,17 +5074,23 @@
   }
 
   function originalPlan() {
-    return state.daily.origin || { ...reviewPlan(), scope: state.studyScope, finished: state.dailyFinishedDate };
+    return state.daily.origin || { ...reviewPlan(), date: state.daily.date, scope: state.studyScope, finished: state.dailyFinishedDate };
   }
 
   function restoreDaily() {
     const original = state.daily.origin;
     if (!original) return;
-    const { scope, finished, ...plan } = original;
-    state.daily = normalizeDailyState({ ...state.daily, ...plan, origin: null, round: null, target: plan.planIds.length });
-    state.studyScope = scope;
-    state.dailyFinishedDate = finished;
+    const { scope, finished, date, ...plan } = original;
+    state.studyScope = STUDY_SCOPE_IDS.has(scope) ? scope : DEFAULT_STUDY_SCOPE;
     state.questCompletion = null;
+    if ((date && date !== todayKey()) || !Array.isArray(plan.planIds)) {
+      state.daily = normalizeDailyState({ ...state.daily, origin: null, round: null, planMode: "coverage", planIds: [], planUnitId: "" });
+      state.dailyFinishedDate = "";
+      Object.assign(todayQuest, publicTodayQuest(false));
+      return;
+    }
+    state.daily = normalizeDailyState({ ...state.daily, ...plan, origin: null, round: null, target: plan.planIds.length });
+    state.dailyFinishedDate = finished;
     Object.assign(todayQuest, savedDailyQuest());
   }
 
@@ -5055,7 +5111,8 @@
     if (timed) pauseTimer(drill);
     if (inMock) {
       if (!state.mock.finalized) pauseTimer(state.mock);
-      state.questFocus = state.mock.finalized ? "" : "mock";
+      if (!state.mock.finalized) state.questFocus = "mock";
+      else if (state.questFocus === "mock") state.questFocus = "";
       state.runMode = "quest";
       state.chapterModeId = "";
       state.index = 0;
@@ -5065,7 +5122,7 @@
     } else if (play === "chapter") {
       rememberChapter();
       const slot = state.chapterModeId || (isFirstPassMode() ? "pass" :
-        Object.hasOwn(REVIEW_LABELS, state.questFocus) ? state.questFocus : "daily");
+        state.daily.origin && Object.hasOwn(REVIEW_LABELS, state.questFocus) ? state.questFocus : "daily");
       if (!state.chapterModeId) {
         if (state.finished) delete state.questBookmarks[slot];
         else state.questBookmarks[slot] = {
@@ -5073,7 +5130,8 @@
           plan: slot === "pass" ? null : reviewPlan()
         };
       }
-      state.questFocus = state.finished ? "" : slot;
+      if (!state.finished) state.questFocus = slot;
+      else if (state.questFocus === slot) state.questFocus = "";
       restoreDaily();
     } else if (play === "drill") {
       state.questFocus = drillSlot(drill);
@@ -5159,7 +5217,7 @@
 
   // 出題順・採点・再戦位置だけ分ける。履歴と累計は全分野で共有する。
   function drillSession({ paused, history, attempts, correctAttempts, sessionsCompleted, restrictionExamResult,
-    knockPreset, vocabularyPreset, reformPreset, ...session }) {
+    knockPreset, knockPreference, vocabularyPreset, reformPreset, ...session }) {
     return session;
   }
 
@@ -5178,7 +5236,7 @@
     }
     delete paused[slot];
     state.questFocus = slot;
-    const next = { ...drill, pausedAt: "", pausedMs: 0, ...drill.paused?.[slot], paused };
+    const next = { ...drill, pausedAt: "", hiddenAt: "", pausedMs: 0, ...drill.paused?.[slot], paused };
     resumeTimer(next);
     return next;
   }
@@ -5904,10 +5962,14 @@
           button.className = "official-repair-button";
           button.textContent = "現行法の補強へ";
           button.addEventListener("click", () => {
-            if (resumeActiveLearningSession()) return;
             if (plan.primary.route === "business-knock") {
-              if (elements.businessKnockMode) elements.businessKnockMode.value = "weak-due";
-              startBusinessKnockSession();
+              if (resumeActiveLearningSession("business")) return;
+              const preset = { ...normalBusinessKnockPreset(), mode: "weak-due" };
+              if (!businessKnockPlan(preset)?.ids.length) {
+                setOfficialExamStatus("業法の復習対象がないため、全範囲から出題します。");
+                preset.mode = "all-random";
+              }
+              startBusinessKnockSession(0, { preset });
             } else {
               startSubjectSprint(plan.primary.taxonomyId);
             }
@@ -6068,7 +6130,12 @@
   }
 
   function startOfficialExam() {
-    if (resumeActiveLearningSession()) return;
+    const active = activeLearningSession();
+    if (active?.kind === "practical") {
+      setOfficialExamStatus(`${active.label}を終えてから計測してください。`, true);
+      return;
+    }
+    if (active && resumeActiveLearningSession()) return;
     if (!foundationCoverageComplete() && !businessFullScoreOfficialUnlocked()) {
       const progress = foundationProgress();
       setOfficialExamStatus(
@@ -6212,7 +6279,7 @@
     const completedAt = new Date().toISOString();
     const elapsedMinutes = Math.max(
       1,
-      Math.ceil((Date.parse(completedAt) - Date.parse(session.startedAt)) / 60000)
+      Math.ceil(Math.floor((Date.parse(completedAt) - Date.parse(session.startedAt)) / 1000) / 60)
     );
     const scored = scoreOfficialExamAnswers(session.examId, session.answers, session.examProfile);
     const entry = {
@@ -6324,11 +6391,20 @@
     };
   }
 
+  function officialDrillDay() {
+    const today = todayKey();
+    if (state.missionLog?.[today]?.officialDrill?.startedAt) return today;
+    return Object.keys(state.missionLog || {}).reverse().find(day => {
+      const drill = state.missionLog[day].officialDrill;
+      return drill?.startedAt && !drill.completed;
+    }) || today;
+  }
+
   function ensureOfficialDrillAnswerGrid(
     definition = officialDailyDrillDefinition(state.missionLog)
   ) {
     if (!elements.officialDrillAnswerGrid) return;
-    const mission = missionForDate();
+    const mission = missionForDate(officialDrillDay());
     const drill = mission.officialDrill?.setId === definition.id
       ? mission.officialDrill
       : null;
@@ -6429,7 +6505,7 @@
     definition = officialDrillDefinitionById(elements.officialDrillAnswerGrid?.dataset.setId) ||
       officialDailyDrillDefinition()
   ) {
-    const drill = missionForDate().officialDrill;
+    const drill = missionForDate(officialDrillDay()).officialDrill;
     const answers = { ...(drill?.answers || {}) };
     const confidence = { ...(drill?.confidence || {}) };
     const position = Math.min(
@@ -6454,15 +6530,14 @@
   }
 
   function moveOfficialDrill(position) {
-    const mission = missionForDate();
+    const mission = missionForDate(officialDrillDay());
     if (mission.officialDrill?.completed) return;
     const definition = officialDrillDefinitionFor(mission.officialDrill);
     const nextPosition = Math.min(
       definition.questions.length - 1,
       Math.max(0, Math.trunc(Number(position) || 0))
     );
-    saveOfficialDrillDraft(nextPosition);
-    ensureOfficialDrillAnswerGrid(definition);
+    if (saveOfficialDrillDraft(nextPosition)) ensureOfficialDrillAnswerGrid(definition);
   }
 
   function officialDrillSectionTotals(definition) {
@@ -6478,7 +6553,7 @@
     return "原問換算・要復習";
   }
 
-  function renderOfficialDrillTimer(drill = missionForDate().officialDrill) {
+  function renderOfficialDrillTimer(drill = missionForDate(elements.officialDrillPanel?.dataset.day || officialDrillDay()).officialDrill) {
     if (!elements.officialDrillTimer) return;
     const definition = officialDrillDefinitionFor(drill);
     elements.officialDrillTimer.classList.remove("is-over");
@@ -6565,9 +6640,10 @@
     );
   }
 
-  function renderOfficialDrillPanel(mission, step) {
+  function renderOfficialDrillPanel(mission, step, day = officialDrillDay()) {
     if (!elements.officialDrillPanel) return;
-    const drill = mission.officialDrill;
+    elements.officialDrillPanel.dataset.day = day;
+    const drill = day === todayKey() ? mission.officialDrill : missionForDate(day).officialDrill;
     const definition = officialDrillDefinitionFor(drill);
     const completedAttempts = officialDrillHistory()
       .filter((item) => item.drill.setId === definition.id).length;
@@ -6575,7 +6651,11 @@
       ? Math.max(1, completedAttempts)
       : completedAttempts + 1;
     ensureOfficialDrillAnswerGrid(definition);
-    const show = step === 2 || (step === 3 && drill?.completed);
+    const show = step === 2 || Boolean(drill?.startedAt || drill?.completed);
+    elements.questExamDrill.hidden = Boolean(state.officialExamSession) || (!drill?.startedAt &&
+      (!foundationCoverageComplete() || !dailyQuestIsComplete() || Boolean(pendingOfficialReview())));
+    elements.questExamDrill.textContent = drill?.completed ? "公式20問の結果を見る"
+      : drill?.startedAt ? "公式20問の続きへ" : "公式20問シートを開く";
     elements.officialDrillPanel.hidden = !show;
     if (!show) return;
 
@@ -6657,7 +6737,9 @@
   }
 
   function openOfficialDrill() {
-    if (!foundationCoverageComplete()) {
+    const mission = missionForDate(officialDrillDay());
+    const existing = mission.officialDrill?.startedAt;
+    if (!existing && !foundationCoverageComplete()) {
       const progress = foundationProgress();
       setTodayCommandStatus(
         `公式20問は基礎一周後に解放します。現在は単元${progress.completedUnits}/${progress.totalUnits}です。`,
@@ -6665,12 +6747,12 @@
       );
       return;
     }
-    if (!dailyQuestIsComplete()) {
+    if (!existing && !dailyQuestIsComplete()) {
       setTodayCommandStatus("先に固定10問を完了してください。", true);
       return;
     }
     const pendingReview = pendingOfficialReview();
-    if (pendingReview) {
+    if (!existing && pendingReview) {
       setTodayCommandStatus(
         `${pendingReview.date}の未復習を先に保存してください。`,
         true
@@ -6678,13 +6760,18 @@
       return;
     }
     if (elements.officialDrillPanel) {
-      elements.officialDrillPanel.hidden = false;
+      renderOfficialDrillPanel(mission, 2);
       elements.officialDrillPanel.open = true;
       elements.officialDrillPanel.scrollIntoView({ block: "start", behavior: "smooth" });
     }
   }
 
   function startOfficialDrill() {
+    const mission = missionForDate(officialDrillDay());
+    if (mission.officialDrill?.completed || mission.officialDrill?.startedAt) {
+      renderOfficialDrillTimer(mission.officialDrill);
+      return true;
+    }
     if (!foundationCoverageComplete()) {
       const progress = foundationProgress();
       setOfficialDrillStatus(
@@ -6693,7 +6780,6 @@
       );
       return false;
     }
-    const mission = missionForDate();
     const definition = officialDrillDefinitionFor(mission.officialDrill);
     if (!dailyQuestIsComplete()) {
       setOfficialDrillStatus("先に固定10問を完了してください。", true);
@@ -6706,10 +6792,6 @@
         true
       );
       return false;
-    }
-    if (mission.officialDrill?.completed || mission.officialDrill?.startedAt) {
-      renderOfficialDrillTimer(mission.officialDrill);
-      return true;
     }
     const previousState = cloneStateForSync(state);
     const startedAt = new Date().toISOString();
@@ -6772,7 +6854,8 @@
   }
 
   function saveOfficialDrillDraft(nextPosition = null) {
-    const mission = missionForDate();
+    const day = officialDrillDay();
+    const mission = missionForDate(day);
     if (mission.officialDrill?.completed) return false;
     const previousState = cloneStateForSync(state);
     const definition = officialDrillDefinitionFor(mission.officialDrill);
@@ -6780,7 +6863,7 @@
     const position = Number.isInteger(nextPosition)
       ? nextPosition
       : mission.officialDrill?.position || 0;
-    setMissionForDate(todayKey(), {
+    setMissionForDate(day, {
       officialDrill: {
         setId: definition.id,
         position,
@@ -6816,11 +6899,9 @@
 
   function submitOfficialDrill(event) {
     event?.preventDefault();
-    const mission = missionForDate();
-    if (!dailyQuestIsComplete()) {
-      setOfficialDrillStatus("先に固定10問を完了してください。", true);
-      return;
-    }
+    const day = officialDrillDay();
+    const mission = missionForDate(day);
+    if (mission.officialDrill?.completed) return;
     if (!mission.officialDrill?.startedAt) {
       setOfficialDrillStatus("先に「35分計測を開始」を押してください。", true);
       return;
@@ -6870,7 +6951,7 @@
     });
     const reviewComplete = completedDrill.reviewTargets.length === 0;
     const previousState = cloneStateForSync(state);
-    setMissionForDate(todayKey(), {
+    setMissionForDate(day, {
       officialQuestions: true,
       reviewed: reviewComplete,
       reviewNote: "",
@@ -6895,6 +6976,7 @@
       reviewTargets: completedDrill.reviewTargets
     });
     renderPassPlan();
+    if (day !== todayKey()) renderOfficialDrillPanel(missionForDate(day), 3, day);
     setOfficialDrillStatus(
       reviewComplete
         ? `${completedDrill.score}/20を記録しました。誤答・根拠なしは0件です。`
@@ -7457,14 +7539,13 @@
     const action = button?.dataset?.commandAction || "";
     if (!action) return false;
     if (action === "resume") {
-      resumeActiveLearningSession();
+      resumeActiveLearningSession(button === elements.passBusinessAction ? "business" : undefined);
     } else if (action === "guarantee-special") {
       startGuaranteeSpecialSession();
     } else if (action === "business-knock") {
-      const remaining = Math.max(1, 20 - businessAnswersToday());
-      if (elements.businessKnockSize) elements.businessKnockSize.value = "20";
-      if (elements.businessKnockMode) elements.businessKnockMode.value = "all-random";
-      startBusinessKnockSession(remaining, { daily: true });
+      const remaining = 20 - businessAnswersToday();
+      if (remaining > 0) startBusinessKnockSession(remaining, { daily: true });
+      else startPostTrainingBusinessKnock();
     } else if (action === "subject-sprint") {
       startSubjectSprint(button.dataset.scopeId, Number(button.dataset.sessionSize) || 0, button.dataset.topicId || "");
     } else if (action === "foundation-theme") {
@@ -7947,11 +8028,13 @@
     const active = activeLearningSession("business");
     const locked = !window.TAKKEN_QUEST_PROVIDER.canStart();
     const theme = snapshot.dailyPlan.theme;
+    const remainingBusiness = 20 - businessAnswersToday();
     const nextChapter = snapshot.finalStretch?.active ? null : nextPassThemeChapter(theme.key);
     setPassCommandAction(
       elements.passBusinessAction,
       active ? "resume" : "business-knock",
-      active ? activeResumeLabel(active) : `宅建業法を20問ノック`
+      active ? activeResumeLabel(active) : remainingBusiness <= 0 ? "宅建業法を追加で20問"
+        : remainingBusiness === 20 ? "宅建業法を20問ノック" : `宅建業法・残り${remainingBusiness}問`
     );
     if (elements.passThemeAction) {
       const themeAction = theme.key === "mock"
@@ -8146,7 +8229,7 @@
     const gate = $("#questExamGate");
     if (gate) gate.textContent = elements.officialExamStartButton?.title || "";
     if (elements.officialDrillOpenButton) {
-      elements.officialDrillOpenButton.disabled = !foundationComplete;
+      elements.officialDrillOpenButton.disabled = !foundationComplete && !missionForDate(officialDrillDay()).officialDrill?.startedAt;
     }
     renderFoundationRoutePanel();
   }
@@ -9335,7 +9418,7 @@
     const firstPass = drill.sessionIds
       .map((id) => answers[id])
       .filter(Boolean);
-    const elapsedMs = trainingElapsed(drill, drill.sessionStartedAt, Date.parse(completedAt));
+    const elapsedMs = drill.restrictionExamSession?.elapsedMs ?? trainingElapsed(drill, drill.sessionStartedAt, Date.parse(completedAt));
     if (!Number.isFinite(elapsedMs)) return null;
     return normalizeRestrictionExamResult({
       presentationKey: drill.presentationKey,
@@ -9365,7 +9448,7 @@
     }
     const startedAt = Date.parse(drill.sessionStartedAt || "");
     if (!Number.isFinite(startedAt)) return `残り ${RESTRICTION_EXAM_TARGET_MINUTES}:00`;
-    const remainingMs = RESTRICTION_EXAM_TARGET_MS - trainingElapsed(drill, drill.sessionStartedAt);
+    const remainingMs = RESTRICTION_EXAM_TARGET_MS - (drill.restrictionExamSession?.elapsedMs ?? trainingElapsed(drill, drill.sessionStartedAt));
     return remainingMs >= 0
       ? `残り ${formatElapsed(remainingMs)}`
       : `超過 +${formatElapsed(Math.abs(remainingMs))}`;
@@ -9378,7 +9461,7 @@
     const result = currentRestrictionExamResult(drill);
     const over = result
       ? result.elapsedMs > RESTRICTION_EXAM_TARGET_MS
-      : trainingElapsed(drill, drill.sessionStartedAt) > RESTRICTION_EXAM_TARGET_MS;
+      : (drill.restrictionExamSession?.elapsedMs ?? trainingElapsed(drill, drill.sessionStartedAt)) > RESTRICTION_EXAM_TARGET_MS;
     elements.practicalDrillRetryStatus.classList.toggle("is-over", Boolean(over));
     elements.practicalDrillRetryStatus.textContent =
       `${restrictionExamTimeText(drill)}・再出題 ${sessionRetryCount}`;
@@ -10814,11 +10897,18 @@
     };
   }
 
+  function nextBusinessFoundation() {
+    return businessFoundationChapters().find(chapter =>
+      chapter.ids.some(id => !isRetained(id) && !answeredToday(id)));
+  }
+
   function businessPrimaryAction(summary = businessFullScoreSummary()) {
     const active = activeLearningSession("business");
     if (active) return { kind: "resume", label: activeResumeLabel(active) };
     if (!BUSINESS_FULLSCORE_BANK_READY) return { kind: "unavailable", label: `変形${BUSINESS_FULLSCORE_EXPECTED_QUESTIONS}問を読み込めません` };
-    if (!summary.foundation.ready) return { kind: "foundation", label: "基礎44問の未定着を回収" };
+    if (!summary.foundation.ready) return nextBusinessFoundation()
+      ? { kind: "foundation", label: "基礎44問の未定着を回収" }
+      : { kind: "wait", label: "基礎44問は今日の分を完了" };
     const questions = summary.transfer.questions;
     const pace = businessPaceForSummary(summary);
     if ((pace?.firstStepPending || 0) > 0 || questions.due > 0) {
@@ -10871,7 +10961,11 @@
   // Old saved preferences remain valid for resuming an archive session, but
   // never select the legacy bank through the normal daily/new-question entry.
   function normalBusinessKnockPreset() {
-    return normalizeBusinessKnockPreset({ ...state.practicalDrill?.knockPreset, difficulty: "hard" });
+    const drill = state.practicalDrill;
+    return normalizeBusinessKnockPreset({
+      ...(drill.knockPreference || drill.knockPreset), difficulty: "hard",
+      lastPresentationOffset: drill.knockPreset?.lastPresentationOffset
+    });
   }
 
   function archiveBusinessKnockPreset() {
@@ -11195,14 +11289,16 @@
       renderBusinessKnock();
       return;
     }
-    state.practicalDrill.knockPreset = normalizeBusinessKnockPreset({
+    const previous = cloneStateForSync(state);
+    state.practicalDrill.knockPreference = normalizeBusinessKnockPreset({
       difficulty: elements.businessKnockDifficulty?.value,
       mode: elements.businessKnockMode?.value,
       size: Number(elements.businessKnockSize?.value),
       unitId: elements.businessKnockUnit?.value,
       lastPresentationOffset: state.practicalDrill.knockPreset?.lastPresentationOffset
     });
-    saveState();
+    if (state.practicalDrill.stage === "idle") state.practicalDrill.knockPreset = state.practicalDrill.knockPreference;
+    if (!saveState()) state = previous;
     renderBusinessKnock();
   }
 
@@ -11300,8 +11396,7 @@
 
   function startBusinessFoundationUnit(unitId = "") {
     const chapters = businessFoundationChapters();
-    const chapter = chapters.find((item) => item.id === unitId) ||
-      chapters.find((item) => item.ids.some((id) => !isRetained(id))) || chapters[0];
+    const chapter = chapters.find((item) => item.id === unitId) || nextBusinessFoundation();
     if (!chapter) return;
     if (!document.body.dataset.questView) prepareFoundationUnitPlan(chapter);
     const index = CHAPTERS.findIndex((item) => item.id === chapter.id);
@@ -11412,7 +11507,7 @@
       ? { ...state.practicalDrill.knockPreset, difficulty: "hard", mode: "untouched", unitId: "", size: 20 }
       : options?.archive
         ? { ...(options.preset || archiveBusinessKnockPreset()), difficulty: "basic" }
-        : normalBusinessKnockPreset());
+        : options.preset || normalBusinessKnockPreset());
     const daily = Boolean(options?.daily);
     const preset = Number.isInteger(requestedSize) && requestedSize > 0
       ? {
@@ -11871,21 +11966,15 @@
   }
 
   function startPostTrainingBusinessKnock() {
-    if (resumeActiveLearningSession() || !BUSINESS_KNOCK_READY) return;
-    state.practicalDrill.knockPreset = normalizeBusinessKnockPreset({
-      mode: "all-random",
-      size: 20,
-      unitId: "",
-      lastPresentationOffset: state.practicalDrill.knockPreset?.lastPresentationOffset
-    });
-    startBusinessKnockSession(20);
+    if (resumeActiveLearningSession("business") || !BUSINESS_KNOCK_READY) return;
+    startBusinessKnockSession(20, { preset: { ...normalBusinessKnockPreset(), mode: "all-random" } });
   }
 
   function openPostTrainingExamRoute() {
-    if (resumeActiveLearningSession()) return;
+    if (state.officialExamSession && resumeActiveLearningSession()) return;
     if (elements.passPlanPanel) elements.passPlanPanel.open = true;
     if (elements.officialLedgerPanel) elements.officialLedgerPanel.open = true;
-    renderOfficialExamYearOptions();
+    renderPassPlan();
     setTodayCommandStatus(`次はRETIO公式${examProfileSummary()}を、無参照・本番時間で測って科目別に記録します。`);
     window.requestAnimationFrame(() =>
       elements.officialLedgerPanel?.scrollIntoView({ block: "start", behavior: "smooth" })
@@ -12013,8 +12102,7 @@
     }
     if (state.practicalDrill?.bankId === BUSINESS_FULLSCORE_BANK_ID) {
       if (state.practicalDrill.planMode === "knock") {
-        startBusinessKnockSession(0, isLegacyBusinessSession()
-          ? { archive: true, preset: state.practicalDrill.knockPreset } : {});
+        startBusinessKnockSession(0, { archive: isLegacyBusinessSession(), preset: state.practicalDrill.knockPreset });
         return;
       }
       if (state.practicalDrill.unitId) {
@@ -12131,6 +12219,9 @@
         ...(drill.restrictionExamSession.answers || {}),
         [question.id]: { correct, predictedConfidence }
       };
+      if (Object.keys(drill.restrictionExamSession.answers).length === RESTRICTION_EXAM_SESSION_SIZE) {
+        drill.restrictionExamSession.elapsedMs = trainingElapsed(drill, drill.sessionStartedAt, Date.parse(answeredAt));
+      }
     }
     drill.attempts += 1;
     drill.correctAttempts += correct ? 1 : 0;
@@ -14161,7 +14252,7 @@
     const remaining = sprintRemainingMs();
     const running = remaining > 0;
     elements.sprintTimer.textContent = running ? formatTimer(remaining) : `${SPRINT_MINUTES}:00`;
-    elements.sprintStatus.textContent = running ? "集中中" : `完走${state.sprint.completed}回`;
+    elements.sprintStatus.textContent = running ? "集中中" : `累計完走${state.sprint.completed}回`;
     elements.sprintButton.textContent = running ? "停止" : "25分開始";
     elements.sprintButton.classList.toggle("is-running", running);
   }
@@ -14452,7 +14543,7 @@
         return false;
       }
       render();
-      if (document.body.dataset.questView === "page") window.TAKKEN_QUEST_HOME?.showChapter();
+      if (document.body.dataset.questView !== "home") window.TAKKEN_QUEST_HOME?.showChapter();
       return true;
     }
     const isLegacyChapter = chapter.ids.every((id) => LEGACY_ID_SET.has(id));
@@ -14574,14 +14665,14 @@
     if (state.officialExamSession && resumeActiveLearningSession()) return;
     if (resumeReview(slot)) return;
     rememberChapter();
-    state.questFocus = slot;
     state.runMode = "quest";
     state.chapterModeId = "";
     setFirstPassUrl(false);
     if (dailyQuestIsComplete()) {
-      finishDailyQuest();
+      if (finishDailyQuest()) window.TAKKEN_QUEST_HOME?.showChapter();
       return;
     }
+    state.questFocus = slot;
     const fixedQuestId = nextDailyQuestId();
     const targetId = fixedQuestId || nextUnsolvedId() || scopeReviewIds()[0];
     if (!targetId) return;
@@ -14759,10 +14850,11 @@
       renderSprint();
       return;
     }
+    const date = localDateKey(state.sprint.endsAt) || todayKey();
     state.sprint.completed = (Number(state.sprint.completed) || 0) + 1;
     state.sprint.endsAt = null;
-    const mission = missionForDate();
-    setMissionForDate(todayKey(), {
+    const mission = missionForDate(date);
+    setMissionForDate(date, {
       minutes: Math.min(600, mission.minutes + SPRINT_MINUTES)
     });
     saveState();
@@ -15131,6 +15223,13 @@
       });
     }
     state.questionStats[question.id] = nextStats;
+    if (!isChapterMode()) {
+      const chapter = idToChapter.get(question.id);
+      const mark = chapter && state.questBookmarks[chapter.id];
+      if (mark?.id === question.id && !mark.answered && chapter.ids.every(isContacted)) {
+        delete state.questBookmarks[chapter.id];
+      }
+    }
     state.activeCutCheck = null;
     if (!saveState()) {
       rollbackFailedAnswer(previousState);
@@ -15574,12 +15673,7 @@
         sectionScores
       }
     ]);
-    const elapsedMinutes = Math.max(1, Math.ceil(elapsedMs / 60000));
-    const currentMission = missionForDate(todayKey());
-    setMissionForDate(todayKey(), {
-      minutes: Math.max(currentMission.minutes, Math.min(600, elapsedMinutes)),
-      sundayMode: currentMission.sundayMode
-    });
+    recordMockMinutes(Date.parse(finishedAt));
     state.answered = null;
     state.activeCutCheck = null;
     state.finished = true;
@@ -16309,7 +16403,7 @@
     elements.officialDrillQuestionLink?.addEventListener("click", (event) => {
       event.preventDefault();
       if (!startOfficialDrill()) return;
-      const definition = officialDrillDefinitionFor(missionForDate().officialDrill);
+      const definition = officialDrillDefinitionFor(missionForDate(officialDrillDay()).officialDrill);
       if (definition?.questionUrl) {
         window.open(definition.questionUrl, "_blank", "noopener,noreferrer");
       }
@@ -16317,11 +16411,11 @@
     elements.officialDrillForm?.addEventListener("change", () => saveOfficialDrillDraft());
     elements.officialDrillForm?.addEventListener("submit", submitOfficialDrill);
     elements.officialDrillPrevButton?.addEventListener("click", () => {
-      const position = missionForDate().officialDrill?.position || 0;
+      const position = missionForDate(officialDrillDay()).officialDrill?.position || 0;
       moveOfficialDrill(position - 1);
     });
     elements.officialDrillNextButton?.addEventListener("click", () => {
-      const position = missionForDate().officialDrill?.position || 0;
+      const position = missionForDate(officialDrillDay()).officialDrill?.position || 0;
       moveOfficialDrill(position + 1);
     });
     elements.officialDrillJumpSelect?.addEventListener("change", (event) => {
@@ -16487,14 +16581,8 @@
         saveMissionMinutes();
       }
     });
-    elements.officialExamAttemptType?.addEventListener("change", () => {
-      renderOfficialExamYearOptions();
-      renderOfficialExamSession();
-    });
-    elements.officialExamId?.addEventListener("change", () => {
-      renderOfficialExamYearOptions();
-      renderOfficialExamSession();
-    });
+    elements.officialExamAttemptType?.addEventListener("change", renderPassPlan);
+    elements.officialExamId?.addEventListener("change", renderPassPlan);
     elements.officialExamQuestionLink?.addEventListener("click", (event) => {
       if (state.officialExamSession) return;
       event.preventDefault();

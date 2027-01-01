@@ -815,6 +815,7 @@ async function presentedFixture(page) {
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await setKnockPreset(page, { mode: "weak-due", size: 100 });
+    await setKnockPreset(page, { difficulty: "hard", mode: "weak-due", size: 100 });
     await page.locator("#businessKnockFreshStart").click();
     const fresh20 = await readSavedState(page);
     assert.equal(fresh20.practicalDrill.sessionSize, 20, "fresh CTA is not capped by the already-completed daily remainder");
@@ -823,6 +824,10 @@ async function presentedFixture(page) {
     assert.equal(fresh20.practicalDrill.sessionIds.every(id => /^hard55-/.test(id)), true);
     assert.equal(fresh20.practicalDrill.knockPreset.mode, "untouched");
     assert.equal(fresh20.practicalDrill.knockPreset.difficulty, "hard");
+    assert.equal(fresh20.practicalDrill.knockPreference.mode, "weak-due");
+    assert.equal(fresh20.practicalDrill.knockPreference.size, 100);
+    assert.equal(await page.locator("#businessKnockMode").inputValue(), "weak-due");
+    assert.equal(await page.locator("#businessKnockSize").inputValue(), "100");
     assert.equal(await page.locator("#businessKnockUntouched").textContent(), "120");
     const freshQuestion = await currentPresented(page);
     await page.locator(".practical-drill-choice").nth(freshQuestion.answer).click();
