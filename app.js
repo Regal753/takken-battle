@@ -602,21 +602,9 @@
     reform2026: "2026法改正"
   });
   const PRACTICAL_SESSION_SIZES = Object.freeze([4, 10, 20, 45]);
-  // v11 adds the guarantee-association bank IDs to practicalDrill.history.
-  // Keep this separate from v10 so an offline v36 client fails closed instead
-  // of normalizing away ga001..ga020 and saving that loss back to storage.
-  // v13 adds pre-answer evidence and explicit guess counters to the legal-
-  // restrictions sprint. Older open tabs must not erase that evidence.
-  // v15 protects the added hard55 IDs from schema14 clients that only know hard54.
-  // v16 protects rc58 authored restriction IDs from an already-open v57 tab.
-  // The sprint presentation version stays 5 so old in-progress answers survive.
-  // v17 also protects the tc59 tax cases from clients that only know v58.
-  // v18 protects vocabulary IDs, forecasts and preferences from older tabs.
-  // v20 protects reform2026 question IDs, forecasts and its independent preset.
+  // Schema gates: v11 guarantee, v13 guesses, v15 hard55, v16 law, v17 tax, v18 vocabulary, v20 reform.
   const STATE_SCHEMA_VERSION = 20;
-  // Only runtimes older than v11 could strip ga001..ga020 from practicalDrill.
-  // Do not tie this recovery boundary to the current schema: later schema
-  // upgrades must keep the live v11+ history authoritative over its snapshot.
+  // Only pre-v11 clients lose guarantee IDs. Later history outranks the recovery snapshot.
   const GUARANTEE_RECOVERY_REQUIRED_BEFORE_SCHEMA = 11;
   const DAILY_TARGET = 10;
   const FOUNDATION_UNIT_BATCH_MAX = 4;
@@ -1051,8 +1039,11 @@
 
   function adventureRegions() {
     const current = chapterModeChapter();
+    const slot = !current && drillSlot(state.practicalDrill);
+    const area = CURRICULUM_CHAPTERS.filter((item) => item.textbookRangeId === (slot === "other" ? "taxOther" : slot));
     const unit = current?.textbookPart && state.finished ? nextPathUnit(current)
-      : CURRICULUM_CHAPTERS.find((item) => item.ids.includes(currentId())) || nextPathUnit();
+      : area.find((item) => item.ids.some((id) => !isContacted(id))) || area[0] ||
+        CURRICULUM_CHAPTERS.find((item) => item.ids.includes(currentId())) || nextPathUnit();
     return STUDY_GROUPS.map((group) => ({
       id: group.id,
       label: group.label,
@@ -1078,9 +1069,16 @@
         (Number(state.calculationDrill?.attempts) || 0),
       chestsOpened: Number(state.chestsOpened) || 0
     }),
-    canStart: () => !isMockMode(),
+    canStart: () => !isMockMode() && !state.officialExamSession,
+    sessions: () => [state.practicalDrill, ...Object.values(state.practicalDrill.paused || {})]
+      .filter(drillSlot).map((drill) => ({
+        slot: drillSlot(drill),
+        title: activeLearningSession(drillSlot(drill)).label.replace(/^進行中の/, ""),
+        count: `${drill.position + 1} / ${drill.queue.length}問`
+      })),
+    resume: resumeActiveLearningSession,
     start: (chapterIndex) => {
-      if (isMockMode() || !CHAPTERS[chapterIndex]) return false;
+      if (isMockMode() || state.officialExamSession || !CHAPTERS[chapterIndex]) return false;
       selectChapter(chapterIndex, { fromPath: true });
       return true;
     }
@@ -3099,10 +3097,7 @@
     };
   }
 
-  // v36 does not know the guarantee-association bank and normalizes its IDs
-  // out of practicalDrill before saving schema v10. Keep the v37-only portion
-  // in an unknown top-level field as well: older runtimes preserve unknown
-  // top-level fields through `{ ...input }`, so v37 can recover it on return.
+  // v36 preserves unknown top-level fields but strips guarantee IDs from practicalDrill.
   function guaranteeRecoveryHistory(input) {
     const normalized = normalizePracticalHistory(input);
     return Object.fromEntries(GUARANTEE_SPECIAL_QUESTION_IDS
@@ -3134,10 +3129,6 @@
     const practicalHistory = practical.history && typeof practical.history === "object" && !Array.isArray(practical.history)
       ? practical.history
       : {};
-    // Recovery is authoritative only when returning from a pre-v11 runtime
-    // that could not retain ga IDs. In normal v11 saves, the live practical
-    // history contains the answer just recorded and must win over the older
-    // redundant snapshot.
     const mergedHistory = restoreActiveSession
       ? { ...practicalHistory, ...(recovery?.history || {}) }
       : { ...(recovery?.history || {}), ...practicalHistory };
@@ -3240,6 +3231,15 @@
         schemaVersionOfState(input) < GUARANTEE_RECOVERY_REQUIRED_BEFORE_SCHEMA
       )
     );
+    const paused = input?.practicalDrill?.paused;
+    if (paused && typeof paused === "object") {
+      const drill = next.practicalDrill;
+      for (const key of Object.keys(paused).slice(0, 10)) {
+        if (!key || key === drillSlot(drill)) continue;
+        const saved = normalizePracticalDrillState(paused[key]);
+        if (key === drillSlot(saved)) (drill.paused ??= {})[key] = drillSession(saved);
+      }
+    }
     next.guaranteeAssociationRecovery = createGuaranteeAssociationRecovery(next.practicalDrill);
     next.saveMeta = {
       lastExportedAt: Number.isFinite(Date.parse(input?.saveMeta?.lastExportedAt))
@@ -3530,10 +3530,7 @@
       if (!releaseLease) {
         throw new Error("別タブが保存中です。数秒後にもう一度お試しください。");
       }
-      // Take the lease before reading the primary raw. A remote tab can finish
-      // between an earlier read and this lease acquisition; reconciling against
-      // that stale snapshot would overwrite its progress. This fresh read also
-      // checks a newly written future schema before this runtime normalizes it.
+      // Read under the lease to catch other tabs' answers and future schemas.
       const persisted = persistedStateForSync();
       if (saveStoreSession.writeBlocked) {
         throw new Error("新しい保存形式を保護中です。アプリを更新するまで端末セーブは変更しません。");
@@ -5241,7 +5238,32 @@
     return state.runMode === RUN_MODE_MOCK && Boolean(mockFormById(state.mock?.formId));
   }
 
-  function activeLearningSession() {
+  function drillSlot(drill) {
+    if (!["active", "retry"].includes(drill?.stage)) return "";
+    if (drill.bankId === SUBJECT_SPRINT_BANK_ID) return drill.scope;
+    return [BUSINESS_FULLSCORE_BANK_ID, GUARANTEE_SPECIAL_BANK_ID].includes(drill.bankId) ? "business" : drill.bankId;
+  }
+
+  // 出題順・採点・再戦位置だけ分ける。履歴と累計は全分野で共有する。
+  function drillSession({ paused, history, attempts, correctAttempts, sessionsCompleted, restrictionExamResult, ...session }) {
+    return session;
+  }
+
+  function drillFor(slot) {
+    const drill = state.practicalDrill;
+    return !slot || drillSlot(drill) === slot ? drill : drill.paused?.[slot];
+  }
+
+  function switchDrill(slot) {
+    const drill = state.practicalDrill;
+    const current = drillSlot(drill);
+    const paused = { ...drill.paused };
+    if (current) paused[current] = drillSession(drill);
+    delete paused[slot];
+    return { ...drill, ...drill.paused?.[slot], paused };
+  }
+
+  function activeLearningSession(slot) {
     if (state.officialExamSession) {
       return {
         kind: "official",
@@ -5251,20 +5273,22 @@
     if (isMockMode() && !state.mock?.finalized) {
       return { kind: "mock", label: `進行中の${examProfileSummary(state.mock?.examProfile || state.examProfile)}模試` };
     }
-    if (["active", "retry"].includes(state.practicalDrill?.stage)) {
+    const drill = drillFor(slot);
+    if (drillSlot(drill)) {
       return {
         kind: "practical",
-        label: state.practicalDrill.bankId === BUSINESS_FULLSCORE_BANK_ID
-          ? state.practicalDrill.planMode === "knock"
+        bankId: drill.bankId,
+        label: drill.bankId === BUSINESS_FULLSCORE_BANK_ID
+          ? drill.planMode === "knock"
             ? "進行中の業法ノック"
             : "進行中の満点変形セット"
-          : state.practicalDrill.bankId === GUARANTEE_SPECIAL_BANK_ID
+          : drill.bankId === GUARANTEE_SPECIAL_BANK_ID
             ? "進行中の保証協会特訓"
-          : state.practicalDrill.bankId === SUBJECT_SPRINT_BANK_ID
-            ? "進行中の科目補強セット"
-          : state.practicalDrill.bankId === VOCABULARY_BANK_ID
+          : drill.bankId === SUBJECT_SPRINT_BANK_ID
+            ? "進行中の" + practicalScopeLabel(drill.scope)
+          : drill.bankId === VOCABULARY_BANK_ID
             ? "進行中の語彙4択"
-          : state.practicalDrill.bankId === REFORM_2026_BANK_ID
+          : drill.bankId === REFORM_2026_BANK_ID
             ? "進行中の2026法改正ノック"
           : "進行中の実践セット"
       };
@@ -5279,15 +5303,26 @@
   }
 
   function activeResumeLabel(active = activeLearningSession()) {
-    if (active?.kind === "practical" && state.practicalDrill?.bankId === GUARANTEE_SPECIAL_BANK_ID) {
+    if (active?.bankId === GUARANTEE_SPECIAL_BANK_ID) {
       return "保証協会特訓を保存位置から再開";
     }
     return `${active?.label || "進行中のセット"}を再開`;
   }
 
-  function resumeActiveLearningSession() {
-    const active = activeLearningSession();
+  function resumeActiveLearningSession(slot) {
+    const active = activeLearningSession(slot);
     if (!active) return false;
+    if (active.kind === "practical" && slot && slot !== drillSlot(state.practicalDrill)) {
+      const previous = state.practicalDrill;
+      state.practicalDrill = switchDrill(slot);
+      if (!saveState()) {
+        state.practicalDrill = previous;
+        setTodayCommandStatus("分野の切り替えを保存できませんでした。", true);
+        return true;
+      }
+      renderBusinessMastery();
+      renderPassPlan();
+    }
     setTodayCommandStatus(`${active.label}を保存状態から再開します。終了後に次のセットへ進めます。`);
     if (active.kind === "official") {
       if (elements.passPlanPanel) elements.passPlanPanel.open = true;
@@ -5308,14 +5343,10 @@
     return true;
   }
 
-  // The top menu is deliberately a navigator, never a launcher.  Starting,
-  // abandoning, scoring, and resetting remain explicit actions in the target
-  // workspace so an accidental tap cannot change a saved study set.
+  // Navigation alone never changes the saved set.
   function focusStudyNavigationTarget(target, { focusSelector = "" } = {}) {
     if (!target) return;
-    // Resolve the actionable destination first.  Several routes land inside
-    // nested details (for example the official ledger); opening only the
-    // outer card leaves that action invisible on screen.
+    // Open every enclosing details, including the official ledger.
     const focusTarget = focusSelector
       ? target.querySelector(focusSelector)
       : target instanceof HTMLDetailsElement
@@ -7590,8 +7621,7 @@
     const officialInitialDoneToday = officialReadinessStats().initial.some((attempt) =>
       String(attempt.startedDayKey || localDateKey(attempt.completedAt) || "") === todayKey()
     );
-    // A previously saved short route cannot bypass a newly detected evidence
-    // gap. Required Sundays are always treated as a full measurement day.
+    // New evidence gaps override saved Sunday shortcuts.
     const sundayMode = sundayDay
       ? fullMeasurementRequired ? "full-mock" : mission.sundayMode
       : "";
@@ -7635,9 +7665,7 @@
               label: `${nextThemeSprintPlan(theme.key).categoryLabel || theme.label}を${nextThemeSprintPlan(theme.key).size}問補強`,
               ...nextThemeSprintPlan(theme.key)
             };
-      // The weekday plan is sequential: finish the fixed business-law knock
-      // before exposing the subject-of-the-day action. Showing both actions at
-      // once made the required first step look optional on a phone.
+      // Only the weekday plan requires business law before the daily subject.
       secondary = null;
     }
 
@@ -7673,10 +7701,7 @@
     elements.todayCommandPracticalButton.hidden = !secondary || Boolean(active);
     if (secondary) setPassCommandAction(elements.todayCommandPracticalButton, secondary.action, secondary.label, secondary);
     elements.todayCommandCalculationButton.hidden = true;
-    // Keep the historical official 20-question sheet reachable after the
-    // foundation gate. It remains separate from the current-law readiness
-    // score, but its exposure ledger must not become an orphaned feature when
-    // the pass-readiness command replaces the older daily command.
+    // Keep the historical 20-question ledger separate from current-law scoring.
     elements.todayCommandOfficialActions.hidden = !foundationCoverageComplete() || Boolean(active);
     elements.todayCommandReviewActions.hidden = true;
     const taskWorkDone = !active && (sundayDay
@@ -9467,9 +9492,7 @@
       { ...state.practicalDrill, bankId: SUBJECT_SPRINT_BANK_ID }
     );
     if (["restrictions", "taxOther"].includes(scope) && topic?.id === "authored") {
-      // Fresh sets span all six laws or five taxes. Preserve unseen / retry
-      // ranking within each group without letting larger packs crowd out
-      // the smaller topics.
+      // Balance topics without changing the unseen/retry order within each.
       const pools = new Map();
       for (const id of rankedIds) {
         const anchor = SUBJECT_SPRINT_QUESTION_BY_ID[id].sourceAnchor;
@@ -9614,12 +9637,11 @@
     elements.rightsMasteryRetained.textContent = `${retained} / ${total}`;
     elements.rightsMasteryGuesses.textContent = String(guesses);
 
-    const active = Boolean(activeLearningSession());
-    const rightsActive = state.practicalDrill.bankId === SUBJECT_SPRINT_BANK_ID &&
-      state.practicalDrill.scope === "rights" && ["active", "retry"].includes(state.practicalDrill.stage);
-    elements.rightsMasteryTwenty.disabled = !SUBJECT_SPRINT_READY;
+    const active = activeLearningSession("rights");
+    const rightsActive = active?.kind === "practical";
+    elements.rightsMasteryTwenty.disabled = !SUBJECT_SPRINT_READY || Boolean(active && !rightsActive);
     elements.rightsMasteryTwenty.textContent = rightsActive ? "権利セットの続きから再開"
-      : active ? "進行中のセットを再開" : "弱点・未接触を20問ノック";
+      : active ? "試験終了後に開始できます" : "弱点・未接触を20問ノック";
     elements.rightsMasteryFresh.disabled = !SUBJECT_SPRINT_READY || active || untouched === 0;
     elements.rightsMasteryFresh.textContent = untouched > 0
       ? `未接触から${Math.min(RIGHTS_KNOCK_SESSION_SIZE, untouched)}問（残り${untouched}問）` : "未接触はありません";
@@ -9639,7 +9661,7 @@
     elements.rightsMasteryTopicStart.textContent = `このテーマの${topic?.sourceQuestionIds.length || 0}問を始める`;
     elements.rightsMasteryStatus.textContent = rightsActive
       ? `権利セットを保存しています。要再戦${review}問。続きから再開できます。`
-      : active ? "進行中の学習を再開します。完了後に権利ノックを選べます。"
+      : active ? `${active.label}を終えると権利ノックを選べます。`
       : review > 0 ? `要再戦${review}問を優先。迷い・ヤマ勘で正解した問題も解き直します。`
       : untouched > 0 ? `未接触${untouched}問。20問ずつ進めるか、テーマを選んで補修します。`
       : `${total}問へ接触済み。別日定着${retained}/${total}。復習期限が来た問題を優先します。`;
@@ -9669,15 +9691,15 @@
     elements.restrictionMasteryRetained.textContent = `${summary.retained} / ${summary.total}`;
     elements.restrictionMasteryGuesses.textContent = String(summary.guesses);
 
-    const legalSessionActive = state.practicalDrill?.bankId === SUBJECT_SPRINT_BANK_ID &&
-      state.practicalDrill?.scope === "restrictions" &&
-      ["active", "retry"].includes(state.practicalDrill?.stage);
-    const legalSessionTopic = legalSessionActive ? subjectSprintSessionTopic(state.practicalDrill) : null;
-    const anotherSessionActive = Boolean(activeLearningSession()) && !legalSessionActive;
+    const legalDrill = drillFor("restrictions");
+    const active = activeLearningSession("restrictions");
+    const legalSessionActive = active?.kind === "practical";
+    const legalSessionTopic = legalSessionActive ? subjectSprintSessionTopic(legalDrill) : null;
+    const anotherSessionActive = Boolean(active) && !legalSessionActive;
     const latestExam = state.practicalDrill?.restrictionExamResult;
     if (legalSessionActive) {
-      elements.restrictionMasteryStatus.textContent = isRestrictionExamDrill()
-        ? `8問診断進行中。${restrictionExamTimeText()}。ヤマ勘を分けて記録してください。一時停止しても保存位置から再開できます。`
+      elements.restrictionMasteryStatus.textContent = isRestrictionExamDrill(legalDrill)
+        ? `8問診断進行中。${restrictionExamTimeText(legalDrill)}。ヤマ勘を分けて記録してください。一時停止しても保存位置から再開できます。`
         : legalSessionTopic?.id === "precision"
           ? `境界・主体8問を特訓中。4点確認を続けてください。再開時は4点をもう一度確認します。`
           : `法令セット進行中。要再戦は${summary.review}問。一時停止しても保存位置から再開できます。`;
@@ -9703,7 +9725,7 @@
         `${summary.total}問すべて別日定着。法令8問を12分以内・根拠あり7/8以上で維持します。`;
     }
 
-    const controlsDisabled = !SUBJECT_SPRINT_READY;
+    const controlsDisabled = !SUBJECT_SPRINT_READY || anotherSessionActive;
     elements.restrictionExamStart.disabled = controlsDisabled;
     elements.restrictionPrecisionStart.disabled = controlsDisabled || legalSessionActive;
     elements.restrictionMasteryTwenty.disabled = controlsDisabled || legalSessionActive;
@@ -10867,7 +10889,7 @@
   }
 
   function businessPrimaryAction(summary = businessFullScoreSummary()) {
-    const active = activeLearningSession();
+    const active = activeLearningSession("business");
     if (active) return { kind: "resume", label: activeResumeLabel(active) };
     if (!BUSINESS_FULLSCORE_BANK_READY) return { kind: "unavailable", label: `変形${BUSINESS_FULLSCORE_EXPECTED_QUESTIONS}問を読み込めません` };
     if (!summary.foundation.ready) return { kind: "foundation", label: "基礎44問の未定着を回収" };
@@ -11147,7 +11169,7 @@
     elements.businessKnockRecovery.textContent = String((transfer.retry || 0) + (transfer.due || 0));
     elements.businessKnockUntouched.textContent = String(transfer.untouched || 0);
 
-    const active = activeLearningSession();
+    const active = activeLearningSession("business");
     const freshPlan = businessKnockPlan({ difficulty: "hard", mode: "untouched", size: 20 }, "fresh-preview");
     if (elements.businessKnockFreshStart) {
       elements.businessKnockFreshStart.disabled = !active && !(freshPlan?.size > 0);
@@ -11249,7 +11271,7 @@
   }
 
   function updateBusinessKnockPresetFromControls() {
-    if (activeLearningSession()) {
+    if (activeLearningSession("business")) {
       renderBusinessKnock();
       return;
     }
@@ -11328,7 +11350,7 @@
     elements.businessMasteryPrimary.textContent = actionState.label;
     elements.businessMasteryPrimary.disabled = actionState.kind === "unavailable" || actionState.kind === "wait";
     elements.businessMasteryPrimary.dataset.action = actionState.kind;
-    elements.businessMasteryFull.disabled = Boolean(activeLearningSession()) || !BUSINESS_FULLSCORE_BANK_READY;
+    elements.businessMasteryFull.disabled = Boolean(activeLearningSession("business")) || !BUSINESS_FULLSCORE_BANK_READY;
     renderBusinessKnock();
     elements.businessMasteryGrid.replaceChildren(...(summary.transfer?.units || []).map((item) => {
       const base = businessFoundationChapters().find((chapter) => chapter.id === item.unit.id);
@@ -11349,7 +11371,7 @@
       const action = document.createElement("button");
       action.type = "button";
       action.dataset.businessMasteryUnit = item.unit.id;
-      action.disabled = Boolean(activeLearningSession()) || !BUSINESS_FULLSCORE_BANK_READY;
+      action.disabled = Boolean(activeLearningSession("business")) || !BUSINESS_FULLSCORE_BANK_READY;
       action.textContent = action.disabled ? "進行中セットを優先" : baseRetained < baseIds.length ? "基礎を回収" : `変形${item.total}問へ`;
       tile.append(title, metrics, stateLabel, action);
       return tile;
@@ -11378,7 +11400,7 @@
     knockPreset = null,
     presentationKey = ""
   } = {}) {
-    if (resumeActiveLearningSession() || !BUSINESS_FULLSCORE_BANK_READY) return;
+    if (resumeActiveLearningSession("business") || !BUSINESS_FULLSCORE_BANK_READY) return;
     const sessionPlanMode = planMode === "knock" ? "knock" : "mastery";
     const requestedOrder = Array.isArray(questionIds)
       ? [...new Set(questionIds.map((id) => String(id || "").trim()).filter(Boolean))]
@@ -11415,7 +11437,7 @@
     );
     const previousState = cloneStateForSync(state);
     state.practicalDrill = {
-      ...state.practicalDrill,
+      ...switchDrill("business"),
       version: PRACTICAL_VARIATIONS?.VERSION || 1,
       bankId: BUSINESS_FULLSCORE_BANK_ID,
       bankVersion: BUSINESS_FULLSCORE_BANK.VERSION,
@@ -11465,7 +11487,7 @@
   }
 
   function startBusinessKnockSession(requestedSize = 0, options = {}) {
-    if (resumeActiveLearningSession()) return;
+    if (resumeActiveLearningSession("business")) return;
     const defaultPreset = normalizeBusinessKnockPreset(options?.freshOnly
       ? { ...state.practicalDrill.knockPreset, difficulty: "hard", mode: "untouched", unitId: "", size: 20 }
       : options?.archive
@@ -11526,6 +11548,7 @@
   }
 
   function startGuaranteeSpecialSession(strategy = "smart") {
+    if (state.practicalDrill.paused?.business) return resumeActiveLearningSession("business");
     const active = activeLearningSession();
     if (active) {
       if (active.kind === "practical" && state.practicalDrill?.bankId === GUARANTEE_SPECIAL_BANK_ID) {
@@ -11584,7 +11607,7 @@
     const summary = businessFullScoreSummary();
     const action = businessPrimaryAction(summary);
     if (action.kind === "resume") {
-      resumeActiveLearningSession();
+      resumeActiveLearningSession("business");
     } else if (action.kind === "foundation") {
       startBusinessFoundationUnit();
     } else if (action.kind === "practice") {
@@ -11724,6 +11747,7 @@
   }
 
   function startVocabularySession(requestedPreset) {
+    if (state.practicalDrill.paused?.[VOCABULARY_BANK_ID]) return resumeActiveLearningSession(VOCABULARY_BANK_ID);
     if (vocabularyBlockingSession()?.kind === "calculation") {
       renderCalculationDrill();
       focusStudyNavigationTarget(elements.calculationDrillPanel, { focusSelector: "#calculationDrillPrompt" });
@@ -11842,6 +11866,7 @@
   }
 
   function startReformSession(requestedPreset) {
+    if (state.practicalDrill.paused?.[REFORM_2026_BANK_ID]) return resumeActiveLearningSession(REFORM_2026_BANK_ID);
     if (vocabularyBlockingSession()?.kind === "calculation") {
       renderCalculationDrill();
       focusStudyNavigationTarget(elements.calculationDrillPanel, { focusSelector: "#calculationDrillPrompt" });
@@ -11876,11 +11901,11 @@
   }
 
   function startSubjectSprint(scope = "rights", requestedSize = 0, topicId = "") {
-    if (resumeActiveLearningSession() || !SUBJECT_SPRINT_READY) return;
-    const previousState = cloneStateForSync(state);
     const normalizedScope = ["rights", "restrictions", "taxOther", "other"].includes(scope)
       ? scope
       : "rights";
+    if (resumeActiveLearningSession(normalizedScope) || !SUBJECT_SPRINT_READY) return;
+    const previousState = cloneStateForSync(state);
     const topic = subjectSprintTopicDefinition(normalizedScope, topicId);
     const eligibleCount = SUBJECT_SPRINT_QUESTIONS.filter((question) =>
       question.scopeId === normalizedScope &&
@@ -11899,7 +11924,7 @@
       return;
     }
     state.practicalDrill = {
-      ...state.practicalDrill,
+      ...switchDrill(normalizedScope),
       version: PRACTICAL_VARIATIONS?.VERSION || 1,
       bankId: SUBJECT_SPRINT_BANK_ID,
       bankVersion: SUBJECT_SPRINT_BANK.VERSION,
@@ -11921,14 +11946,15 @@
       sessionStartedAt: new Date().toISOString(),
       completedAt: ""
     };
-    if (elements.practicalDrillPanel) elements.practicalDrillPanel.open = true;
     if (!saveState()) {
       state = previousState;
       renderCurrentView();
       setTodayCommandStatus("科目補強の開始状態を保存できませんでした。もう一度試してください。", true);
       return;
     }
+    if (elements.practicalDrillPanel) elements.practicalDrillPanel.open = true;
     renderPracticalDrill();
+    renderBusinessMastery();
     renderPassPlan();
     focusCurrentPracticalContext({ force: true });
   }
@@ -11965,6 +11991,7 @@
   }
 
   function startPracticalDrillWith(scope, sessionSize) {
+    if (state.practicalDrill.paused?.[LEGACY_PRACTICAL_BANK_ID]) return resumeActiveLearningSession(LEGACY_PRACTICAL_BANK_ID);
     if (resumeActiveLearningSession()) return;
     const queue = buildPracticalQueue(scope, sessionSize);
     state.practicalDrill = {
@@ -12017,6 +12044,7 @@
   }
 
   function startPracticalDrillForUnit(unitId) {
+    if (state.practicalDrill.paused?.[LEGACY_PRACTICAL_BANK_ID]) return resumeActiveLearningSession(LEGACY_PRACTICAL_BANK_ID);
     if (resumeActiveLearningSession()) return;
     const chapter = TEXTBOOK_CHAPTERS.find((item) => item.id === unitId);
     const queue = buildPracticalUnitQueue(unitId);
@@ -12518,9 +12546,7 @@
     }
     const completion = activeQuestCompletion();
     if (!isFirstPassMode() && state.finished && completion && dailyQuestIsComplete()) {
-      // Keep the surrounding study dashboard current when restoring a saved
-      // result view. The result replaces only the quiz card; the next-command
-      // panel must still reflect live mission data after reload/import.
+      // Reload the dashboard before restoring just the result card.
       render();
       const unitChapter = completion.kind === "unit"
         ? foundationUnitPlanChapter(completion.chapterId)
@@ -16429,10 +16455,7 @@
       const button = event.target.closest("[data-business-mastery-unit]");
       if (!button) return;
       const unitId = button.dataset.businessMasteryUnit;
-      if (activeLearningSession()) {
-        resumeActiveLearningSession();
-        return;
-      }
+      if (resumeActiveLearningSession("business")) return;
       const chapter = businessFoundationChapters().find((item) => item.id === unitId);
       if (!chapter) return;
       if (chapter.ids.some((id) => !isRetained(id))) {

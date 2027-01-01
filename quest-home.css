@@ -94,6 +94,35 @@ body[data-quest-view="home"] .brand h1 {
 .quest-home-road > header::after { content: ""; order: 1; flex: 1; height: 2px; background: var(--q-line); border-radius: 4px; }
 .quest-home-road h3, .quest-home-side h3 { margin: 0; color: var(--q-ink); font: 900 19px/1.4 var(--q-round); }
 #questHomeRegionCount { order: 2; color: var(--q-soft); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#questAreaToggle {
+  display: flex; align-items: center; gap: 9px; padding: 0; min-height: 44px;
+  background: none; border: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer;
+}
+#questAreaToggle small {
+  display: inline-flex; gap: 7px; align-items: center; padding: 5px 10px;
+  border-radius: 9px; background: #e6f6ff; color: var(--q-navy); font-size: 13px;
+}
+#questAreaToggle small::after {
+  content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#questAreaToggle[aria-expanded=true] small::after { transform: translateY(2px) rotate(225deg); }
+#questAreaPicker { margin: 4px 0 16px; color: var(--q-soft); font: 800 14px/1.4 var(--q-round); }
+#questAreaUnits, #questPaused > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 8px 0 17px; }
+#questAreaPicker button {
+  display: grid; align-content: center; gap: 3px; min-height: 56px; min-width: 0; padding: 10px;
+  border-radius: 14px; background: white; border: 2px solid var(--q-line); box-shadow: 0 3px var(--q-line);
+  color: var(--q-ink); text-align: left; font: 900 16px/1.4 var(--q-round); cursor: pointer;
+}
+#questAreaPicker button small { font-size: 12px; font-weight: 700; color: var(--q-soft); white-space: normal; text-wrap: balance; overflow-wrap: anywhere; }
+#questAreaPicker button:is(:hover,:focus-visible) { background: #edf9ff; border-color: var(--q-blue); box-shadow: 0 3px var(--q-blue); }
+#questAreaPicker button:active { box-shadow: none; transform: translateY(3px); }
+@media (max-width: 359px) {
+  .quest-home-road > header { gap: 5px; padding: 0; }
+  #questAreaToggle { gap: 5px; font-size: 16px; }
+  #questAreaToggle small { padding-inline: 6px; font-size: 12px; }
+  #questHomeRegionCount { font-size: 12px; }
+}
 .quest-road-map { position: relative; margin: 10px auto 12px; max-width: 500px; }
 #questHomePath { margin: 0; padding: 0; list-style: none; }
 .quest-home-step { position: relative; display: flex; justify-content: center; min-height: 98px; align-items: center; --x: 50%; }
@@ -516,6 +545,20 @@ body[data-quest-view="page"] :is(.quick-button, .quest-button, .subject-sprint-a
 }
 body[data-quest-view="page"] [data-quest-current] :is(.quest-button, .save-transfer-button, .today-command-primary, .today-command-secondary, .business-knock-start, .restriction-mastery-primary):enabled:active {
   transform: translateY(3px); box-shadow: none !important;
+}
+
+/* 分野から開いたときは共通の計画表から該当する練習だけを表示。 */
+body:is([data-quest-page="tax"], [data-quest-page="laws"]) #passPlanPanel > :not(.pass-plan-body),
+body:is([data-quest-page="tax"], [data-quest-page="laws"]) .pass-plan-body > :not(.subject-sprint-card),
+body[data-quest-page="laws"] .subject-sprint-card > :not(.restriction-catchup),
+body[data-quest-page="tax"] .subject-sprint-card > :not(.subject-sprint-actions, #taxRevisionGuide, .quest-tax-intro),
+body[data-quest-page="tax"] .subject-sprint-actions > :not([data-subject-sprint="taxOther"], [data-subject-sprint="other"]),
+body:not([data-quest-page="tax"]) .quest-tax-intro { display: none !important; }
+body:is([data-quest-page="tax"], [data-quest-page="laws"]) #passPlanPanel .subject-sprint-card { display: grid; grid-template-columns: 1fr; gap: 16px; border: 0; padding: 0; }
+body[data-quest-page="tax"] .subject-sprint-actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
+body:is([data-quest-page="tax"], [data-quest-page="laws"]) .subject-sprint-card button {
+  min-height: 48px; padding: 10px; background: white; color: var(--q-navy);
+  border: 2px solid var(--q-line); border-radius: 14px; box-shadow: 0 3px var(--q-line); font: 800 15px/1.4 var(--q-round);
 }
 
 /* 模試を開始する前に、アプリ内の演習と公式の解答用紙を選ぶ。 */

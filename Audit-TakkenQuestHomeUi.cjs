@@ -161,6 +161,81 @@ async function auditSilentStart(browser, base, nav, name) {
   await context.close();
 }
 
+async function auditSubjectSwitch(browser, base) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce", serviceWorkers: "block" });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    await page.goto(base, { waitUntil: "networkidle" });
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("takken-battle-study-clean-v2-hard")).practicalDrill);
+    const tap = (selector) => page.locator(selector).first().tap();
+    const leave = async () => {
+      await tap("#questPlayClose");
+      await page.locator("#questHomeStart").waitFor();
+    };
+    const practice = async (area, button) => {
+      const before = await saved();
+      await tap(`#questHomeAreas [data-home-nav="${area}"]`);
+      await page.locator(button).waitFor();
+      assert.deepEqual(await saved(), before, "opening settings must not switch or abandon a set");
+      await tap(button);
+      await page.locator("body[data-quest-play=drill] #practicalDrillPrompt").waitFor();
+    };
+    const grade = async () => {
+      const forecast = "#practicalDrillForecast [data-practical-forecast]";
+      if (await page.locator(forecast).first().isVisible()) await tap(forecast);
+      await tap("#practicalDrillChoices .practical-drill-choice");
+      await tap('[data-qcheck="check"]');
+      await page.locator('.qcheck:is([data-state="correct"],[data-state="wrong"])').waitFor();
+      const drill = await saved();
+      assert.equal(drill.queue[drill.position], drill.currentAttempt.id);
+      await leave();
+      return drill;
+    };
+    await tap("#questHomeStart");
+    const business = await grade();
+    await page.reload({ waitUntil: "networkidle" });
+    await practice("rights", "#rightsMasteryTwenty");
+    const rights = await grade();
+    assert.ok(rights.queue.every((id) => id.startsWith("sprint-rights-")));
+    await practice("restrictions", "#restrictionExamStart");
+    const law = await grade();
+    assert.equal(law.queue.length, 8);
+    assert.ok(law.queue.every((id) => id.startsWith("sprint-law-")));
+    assert.equal(law.attempts, 3);
+    await page.reload({ waitUntil: "networkidle" });
+    const check = async (original) => {
+      await page.locator('.qcheck:is([data-state="correct"],[data-state="wrong"])').waitFor();
+      const current = await saved();
+      for (const key of ["queue", "position", "scope", "sessionStartedAt", "presentationKey", "currentAttempt", "retryIds", "restrictionExamSession"]) {
+        assert.deepEqual(current[key], original[key], `${original.scope}: ${key} survives switching`);
+      }
+      assert.equal(current.attempts, 3);
+      assert.deepEqual(current.history, law.history);
+      await leave();
+    };
+    await practice("business", "#businessKnockFreshStart");
+    await check(business);
+    await practice("rights", "#rightsMasteryTwenty");
+    await check(rights);
+    await tap("#questAreaToggle");
+    await noOverflow(page, "subject picker");
+    await page.locator("#questPaused button").filter({ hasText: "法令上の制限" }).tap();
+    await check(law);
+    for (const [area, unit] of [["権利関係", "02-01"], ["法令上の制限", "03-01"]]) {
+      await tap("#questAreaToggle");
+      await page.locator("#questAreaUnits button").filter({ hasText: area }).tap();
+      await page.locator("body[data-quest-play=chapter] .question-text").waitFor();
+      assert.ok((await page.locator("#questStageLeft").textContent()).startsWith(unit));
+      await leave();
+      assert.equal(await page.locator("#questHomeRegion").innerText(), area);
+    }
+    assert.equal((await saved()).attempts, 3);
+  } finally {
+    await context.close();
+  }
+}
+
 async function auditPathLabels(browser, base) {
   const page = await browser.newPage({ serviceWorkers: "block", reducedMotion: "reduce" });
   await page.goto(`${base}?review=path-labels&view=home`, { waitUntil: "networkidle" });
@@ -312,7 +387,7 @@ async function auditChapter(browser, base) {
     const viewports = [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 }, { width: 1280, height: 860 }];
     await Promise.all([...viewports.map((viewport) => auditViewport(browser, server.url, viewport)), auditChapter(browser, server.url), auditUnitPath(browser, server.url),
       auditSilentStart(browser, server.url, "exam", /令和実戦50問/), auditSilentStart(browser, server.url, "review", /事例実戦A/), auditSilentStart(browser, server.url, "review", /読後残り/)]);
-    await auditPathLabels(browser, server.url);
+    await Promise.all([auditPathLabels(browser, server.url), auditSubjectSwitch(browser, server.url)]);
     console.log(JSON.stringify({ status: "ok", audit: "quest-home-ui", viewports: viewports.length, pages: PAGES.length, pathUnits: 45 }));
   } finally {
     await browser.close();

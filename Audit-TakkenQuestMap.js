@@ -40,7 +40,7 @@ assert.equal(quest.STORAGE_KEY, "takken-battle-achievements-v1", "achievements l
 
 const app = fs.readFileSync("app.js", "utf8");
 const provider = app.slice(app.indexOf("window.TAKKEN_QUEST_PROVIDER"), app.indexOf("window.TAKKEN_QUEST_PROVIDER") + 1600);
-assert.match(provider, /start: \(chapterIndex\) => \{\n      if \(isMockMode\(\) \|\| !CHAPTERS\[chapterIndex\]\) return false;\n      selectChapter\(chapterIndex, \{ fromPath: true \}\);/,
+assert.match(provider, /start: \(chapterIndex\) => \{\n      if \(isMockMode\(\) \|\| state\.officialExamSession \|\| !CHAPTERS\[chapterIndex\]\) return false;\n      selectChapter\(chapterIndex, \{ fromPath: true \}\);/,
   "the map starts a unit through the chapter list's own path and never during a timed exam");
 assert.doesNotMatch(provider, /saveState\(|state\.[a-zA-Z]+ =/, "the map provider only reads the study state");
 const resetBody = app.slice(app.indexOf("  function resetAll() {"), app.indexOf("  function toggleMarked() {"));

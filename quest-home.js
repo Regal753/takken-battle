@@ -10,7 +10,7 @@
   ];
   const PAGE_TITLES = {
     businessMasteryPanel: "宅建業法", rightsMasteryPanel: "権利関係", restrictionMasteryPanel: "法令上の制限",
-    passPlanPanel: "模試と計画", vocabularyPanel: "用語", reformPanel: "法改正", calculationDrillPanel: "計算・金額",
+    passPlanPanel: "模試と計画", tax: "税・その他", laws: "法令上の制限", vocabularyPanel: "用語", reformPanel: "法改正", calculationDrillPanel: "計算・金額",
     questCard: "復習", practicalDrillPanel: "復習", progressDrawer: "記録", themeDrawer: "学習範囲",
     subjectNavigator: "科目別メニュー", todayCommandPanel: "今日の指示"
   };
@@ -95,6 +95,7 @@
     $("#questHomeRegionCount").textContent = regions.every((r) => r.units.every(unitDone))
       ? "全単元クリア" : `${units.filter(unitDone).length} / ${units.length} 単元`;
     const canStart = root.TAKKEN_QUEST_PROVIDER.canStart();
+    $("#questAreaToggle").disabled = !canStart;
     const steps = pathWindow(units, 5);
     // 再描画でフォーカスを外さない。
     const path = JSON.stringify([canStart, steps]);
@@ -210,6 +211,7 @@
     // 次の開始はパネルが開く変化で検知。
     if ($("#practicalDrillPanel")) $("#practicalDrillPanel").open = false;
     setView("home");
+    showAreas(false);
     render();
     root.scrollTo(0, 0);
   }
@@ -232,7 +234,8 @@
     const inner = section.closest("#progressDrawer");
     const outer = section.closest(".app-root > *");
     if (!outer) return;
-    const id = inner ? "progressDrawer" : outer.id || (outer.matches(".public-mode-note") ? "settings" : outer.className);
+    const id = inner ? "progressDrawer" : section.id === "taxAuthoredTen" ? "tax"
+      : section.matches(".restriction-catchup") ? "laws" : outer.id || (outer.matches(".public-mode-note") ? "settings" : outer.className);
     const page = inner ? "progress" : id;
     if (view() === "page" && document.body.dataset.questPage === page) return;
     const sections = page === "settings" ? [$("#questSoundSetting"), outer, $("#storageNotice"), $(".app-footer")]
@@ -274,10 +277,33 @@
       const before = `${view()}/${document.body.dataset.questPage || ""}`;
       routeTo(this);
       const changed = before !== `${view()}/${document.body.dataset.questPage || ""}`;
-      // 大きな欄以外は画面の先頭から表示。
-      if (changed && !this.closest?.("#passPlanPanel")) return undefined;
+      if (changed && document.body.dataset.questPage !== "passPlanPanel") return undefined;
       return original.apply(this, args);
     };
+  }
+
+  function showAreas(show) {
+    $("#questAreaToggle").setAttribute("aria-expanded", String(show));
+    $("#questAreaPicker").hidden = !show;
+    if (!show) return;
+    const provider = root.TAKKEN_QUEST_PROVIDER;
+    const option = (title, detail, launch) => {
+      const button = el("button", "", title);
+      button.type = "button";
+      button.append(el("small", "", detail));
+      button.onclick = launch;
+      return button;
+    };
+    $("#questAreaUnits").replaceChildren(...provider.regions().map(({ label, units }) => {
+      const unit = units.find((item) => item.active) || units.find((item) => !unitDone(item)) || units[0];
+      return option(areaOf(label).title, unit.label, () => {
+        if (provider.start(unit.chapterIndex)) openChapter();
+      });
+    }));
+    const sessions = provider.sessions();
+    $("#questPaused").hidden = !sessions.length;
+    $("#questPaused > div").replaceChildren(...sessions.map(({ slot, title, count }) =>
+      option(title, count, () => provider.resume(slot))));
   }
 
   function go(destination) {
@@ -347,6 +373,7 @@
       followChapterStart(event);
     }, true);
     $("#questHomeStart").addEventListener("click", start);
+    $("#questAreaToggle").onclick = () => showAreas($("#questAreaPicker").hidden);
     $("#questHomeTop").addEventListener("click", () => {
       root.scrollTo(0, 0);
       $("#questHomeStart").focus({ preventScroll: true });

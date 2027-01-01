@@ -570,11 +570,17 @@ async function main() {
       assert.equal(reloaded.state.practicalDrill.stage, "active");
       assert.deepEqual(reloaded.state.practicalDrill.queue, started.state.practicalDrill.queue);
       assert.equal(await page.locator("#practicalDrillPanel").evaluate((node) => node.open), true);
-      // Starting another set while active must resume this exact queue, not overwrite it.
+      // Choosing a different subject keeps the exact queue available on return.
+      const switched = await startSprint(page, "rights");
+      assert.equal(switched.state.practicalDrill.scope, "rights");
+      assert.deepEqual(switched.state.practicalDrill.paused[scope].queue, started.state.practicalDrill.queue);
       await openPassPanel(page);
-      await page.locator('[data-subject-sprint="rights"]').click();
+      await page.locator(`[data-subject-sprint="${scope}"]:not([data-subject-sprint-topic])`).click();
       const resumed = await stored(page);
+      assert.equal(resumed.state.practicalDrill.scope, scope);
+      assert.equal(resumed.state.practicalDrill.preAnswerConfidence, started.state.practicalDrill.preAnswerConfidence);
       assert.deepEqual(resumed.state.practicalDrill.queue, started.state.practicalDrill.queue);
+      assert.equal(resumed.state.practicalDrill.sessionStartedAt, started.state.practicalDrill.sessionStartedAt);
       await discardPracticalDrill(page);
     }
 
