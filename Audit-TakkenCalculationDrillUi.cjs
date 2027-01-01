@@ -218,7 +218,7 @@ async function answerCurrentCorrectly(page) {
         attempts: saved.calculationDrill?.attempts
       };
     }, storageIdFor("calc-desktop"));
-  assert.equal(persistedBeforeReload.schema, 20);
+  assert.equal(persistedBeforeReload.schema, 21);
     assert.equal(persistedBeforeReload.currentAttempt?.confidence, "uncertain");
     assert.deepEqual(persistedBeforeReload.retryIds, ["calc-sale-200", "calc-sale-300"]);
     assert.equal(persistedBeforeReload.attempts, 2);
@@ -325,7 +325,7 @@ async function answerCurrentCorrectly(page) {
       };
     }, storageIdFor("calc-legacy"));
     assert.deepEqual(migrated, {
-    schema: 20,
+    schema: 21,
       attempts: 37,
       correct: 25,
       q1Correct: 2,

@@ -180,7 +180,7 @@ async function main() {
     assert.equal(repeated.id, first.id); assert.notEqual(repeated.answer, first.answer, "retry changes the correct choice position");
     while ((await saved(page, key)).practicalDrill.stage === "retry") { await answer(page, key); await next(page); }
     const completed = await saved(page, key);
-    assert.equal(completed.stateSchemaVersion, 20); assert.equal(completed.practicalDrill.stage, "complete");
+    assert.equal(completed.stateSchemaVersion, 21); assert.equal(completed.practicalDrill.stage, "complete");
     assert.equal(completed.practicalDrill.history[first.id].overconfidentWrong, 1);
     assert.equal(completed.practicalDrill.history[guessed.id].guessAnswers, 1);
     assert.deepEqual(mainEvidence(completed), baseline, "reform study does not invent main/official/mock/calculation score or exposure");
@@ -270,12 +270,22 @@ async function main() {
     }, legacy.key);
     await legacy.page.reload({ waitUntil: "networkidle" });
     const upgraded = await saved(legacy.page, legacy.key);
-    assert.equal(upgraded.stateSchemaVersion, 20);
+    assert.equal(upgraded.stateSchemaVersion, 21);
     assert.deepEqual(mainEvidence(upgraded), mainEvidence(prior.state), "schema19 main and calculation evidence preserved");
     for (const field of ["bankId", "queue", "position", "sessionIds", "retryIds", "currentAttempt", "history", "presentationKey", "presentationOverrides", "vocabularyPreset", "attempts", "correctAttempts"]) assert.deepEqual(upgraded.practicalDrill[field], prior.state.practicalDrill[field], `schema19 ${field} preserved`);
-    assert.equal(await legacy.page.evaluate(key => localStorage.getItem(key + "-before-upgrade-v19-to-v20"), legacy.key), prior.raw, "exact original migration backup");
+    assert.equal(await legacy.page.evaluate(key => localStorage.getItem(key + "-before-upgrade-v19-to-v21"), legacy.key), prior.raw, "exact original migration backup");
     await legacy.page.locator("#reformStart").click();
-    assert.deepEqual((await saved(legacy.page, legacy.key)).practicalDrill, upgraded.practicalDrill, "new launcher resumes another active bank without replacing it");
+    const switched = (await saved(legacy.page, legacy.key)).practicalDrill;
+    assert.equal(switched.bankId, "reform2026");
+    assert.deepEqual(switched.history, upgraded.practicalDrill.history);
+    for (const field of ["queue", "position", "currentAttempt", "presentationKey", "retryIds"]) {
+      assert.deepEqual(switched.paused.vocabulary[field], upgraded.practicalDrill[field], field);
+    }
+    await legacy.page.locator("#vocabularyStart").click();
+    const resumed = (await saved(legacy.page, legacy.key)).practicalDrill;
+    assert.equal(resumed.bankId, "vocabulary");
+    assert.deepEqual(resumed.currentAttempt, upgraded.practicalDrill.currentAttempt);
+    assert.deepEqual(resumed.paused.reform2026.queue, switched.queue);
     await legacy.context.close(); checks++;
 
     const calculation = await fixture("calculation"); await reveal(calculation.page, "#calculationDrillResetButton");
@@ -284,7 +294,7 @@ async function main() {
     assert.equal(beforeCalculation.calculationDrill.stage, "active");
     await calculation.page.locator("#reformStart").click();
     assert.deepEqual((await saved(calculation.page, calculation.key)).calculationDrill, beforeCalculation.calculationDrill, "active calculation is resumed intact");
-    assert.deepEqual((await saved(calculation.page, calculation.key)).practicalDrill, beforeCalculation.practicalDrill, "launcher does not create a competing reform session");
+    assert.equal((await saved(calculation.page, calculation.key)).practicalDrill.bankId, "reform2026", "reform opens independently of calculation");
     await calculation.context.close(); checks++;
 
     const failedSave = await fixture("quota"); await failedSave.page.locator("#reformStart").click();
@@ -327,7 +337,7 @@ async function main() {
     const future = await fixture("future");
     await future.page.locator("#reformStart").click(); await answer(future.page, future.key, "guess");
     const futureRaw = await future.page.evaluate(storageKey => {
-      const state = JSON.parse(localStorage.getItem(storageKey)); state.stateSchemaVersion = 21; state.futureSentinel = { preserve: "all bytes" };
+      const state = JSON.parse(localStorage.getItem(storageKey)); state.stateSchemaVersion = 22; state.futureSentinel = { preserve: "all bytes" };
       const raw = JSON.stringify(state); localStorage.setItem(storageKey, raw); return raw;
     }, future.key);
     await future.page.reload({ waitUntil: "networkidle" });
@@ -335,11 +345,11 @@ async function main() {
     assert.equal(await future.page.locator("body").evaluate(node => node.classList.contains("is-save-read-only")), true);
     assert.equal(await future.page.locator("#reformStart").isDisabled(), true);
     assert.equal(await future.page.locator("#reformCustomStart").isDisabled(), true);
-    assert.match(await future.page.locator("#saveTransferStatus").textContent(), /新しい保存形式v21/);
+    assert.match(await future.page.locator("#saveTransferStatus").textContent(), /新しい保存形式v22/);
     await future.context.close(); checks++;
     await item.context.close();
     assert.deepEqual(errors, [], "console and page errors");
-    console.log(JSON.stringify({ status: "ok", checks, questions: bank.total, topics: bank.topics.length, renderedQuestions: rendered.size, schema: 20, sizes: [10, 20, "all"], viewports: [1280, 390, 320], consoleErrors: errors.length, confidenceRequired: true, retriesShuffled: true, scoresPreserved: true, jsonRoundtrip: true, crossTab: true, schema19Preserved: true, futureProtected: true, screenshots: output }));
+    console.log(JSON.stringify({ status: "ok", checks, questions: bank.total, topics: bank.topics.length, renderedQuestions: rendered.size, schema: 21, sizes: [10, 20, "all"], viewports: [1280, 390, 320], consoleErrors: errors.length, confidenceRequired: true, retriesShuffled: true, scoresPreserved: true, jsonRoundtrip: true, crossTab: true, schema19Preserved: true, futureProtected: true, screenshots: output }));
   } finally { await browser.close(); await server.close(); }
 }
 main().catch(error => { console.error(error.stack || String(error)); process.exitCode = 1; });

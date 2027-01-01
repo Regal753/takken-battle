@@ -42,7 +42,7 @@ async function runPhone(browser, width) {
         buffer: Buffer.from(JSON.stringify(fixture)) });
       await page.waitForFunction(() => document.querySelector("#saveTransferStatus").textContent.includes("引継ぎ完了"));
       const imported = await saved();
-      assert.equal(imported.stateSchemaVersion, 20);
+      assert.equal(imported.stateSchemaVersion, 21);
       assert.equal(imported.questionStats.b001.attempts, 1);
       assert.equal(imported.questionStats.b001.wrong, 1);
       assert.equal(imported.totalXp, 15);
@@ -133,7 +133,7 @@ async function runPhone(browser, width) {
     assert.equal(await practice.locator(".rule-transfer-reasons li").count(), 4);
     assert.match(await metrics.innerText(), /初見類題正答率 100%（1\/1）/);
     const after = await saved();
-    assert.equal(after.stateSchemaVersion, 20);
+    assert.equal(after.stateSchemaVersion, 21);
     assert.equal(after.ruleTransferFirstAnswers[id].selected, transfer.answer);
     assert.deepEqual(Object.keys(after.ruleTransferFirstAnswers), [id]);
     for (const field of ["questionStats", "officialExamExposure", "practicalDrill", "daily", "attempts", "correct", "totalXp"]) {

@@ -104,7 +104,7 @@ async function next(page, id) {
       });
       assert.ok(visible, `due count clipped or offscreen at ${width}px`);
       const saved = await getSaved(item);
-      assert.equal(saved.stateSchemaVersion, 20);
+      assert.equal(saved.stateSchemaVersion, 21);
       for (const key of ["attempts", "correct", "step", "totalXp", "crystals", "loot"]) assert.deepEqual(saved[key], fixture[key]);
       assert.deepEqual(saved.questionStats[first].clearAtHistory, questionStats[first].clearAtHistory);
       assert.equal(saved.questionStats[first].spacedReview, undefined, "legacy schedule derives without writing it into question history");
@@ -114,7 +114,7 @@ async function next(page, id) {
     const local = await open("local19", 390, { ...fixture, stateSchemaVersion: 19 });
     assert.equal(await dueCount(local.page), "忘れかけ（復習期限）20問");
     assert.deepEqual((await getSaved(local)).questionStats[first].clearAtHistory, questionStats[first].clearAtHistory);
-    const v19Backup = await local.page.evaluate((id) => JSON.parse(localStorage.getItem(`${id}-before-upgrade-v19-to-v20`)), local.key);
+    const v19Backup = await local.page.evaluate((id) => JSON.parse(localStorage.getItem(`${id}-before-upgrade-v19-to-v21`)), local.key);
     assert.equal(v19Backup.stateSchemaVersion, 19);
     assert.equal(v19Backup.totalXp, fixture.totalXp);
     await local.context.close();

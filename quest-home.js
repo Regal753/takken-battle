@@ -14,7 +14,6 @@
     questCard: "復習", practicalDrillPanel: "復習", progressDrawer: "記録", themeDrawer: "学習範囲",
     subjectNavigator: "科目別メニュー", todayCommandPanel: "今日の指示"
   };
-  const LAUNCH_WINDOW_MS = 1500;
 
   function unitDone(unit) {
     return unit.total > 0 && unit.contacted >= unit.total;
@@ -56,7 +55,6 @@
   const isOpen = () => view() === "home";
   const drillRunning = () => shown($("#practicalDrillSession")) || shown($("#practicalDrillComplete"));
   let queued = false;
-  let lastClick = 0;
 
   function clearCurrent() {
     document.querySelectorAll("[data-quest-current]").forEach((node) => node.removeAttribute("data-quest-current"));
@@ -115,7 +113,7 @@
       node.setAttribute("aria-label", `${number}. ${label}、${unit.active ? "いまここ、" : ""}${unit.total}問中${unit.contacted}問に挑戦済み`);
       if (unit.active) {
         node.setAttribute("aria-current", "step");
-        node.dataset.hint = `${unit.resume ? "つづき" : "いまここ"} ${unit.contacted}/${unit.total}問`;
+        node.dataset.hint = `${unit.resume ? "単元の続き" : "いまここ"} ${unit.contacted}/${unit.total}問`;
       }
       const mark = el("span", "quest-node-mark");
       mark.style.setProperty("--progress", `${Math.round(progress * 100)}%`);
@@ -150,6 +148,14 @@
     const nextUnit = title === label && title.endsWith("の未接触単元へ");
     $("#questHomeTitle").textContent = nextUnit ? title.replace(/の未接触単元へ$/, "") : daily ? title.replace(/^今日の/, "") : title;
     $("#questHomeStart").textContent = nextUnit ? "次の単元へ" : daily || title === label ? "スタート" : label;
+    const recent = root.TAKKEN_QUEST_PROVIDER.recent();
+    $(".quest-home-kicker").textContent = recent
+      ? recent.unit ? "単元の続き" : recent.slot === "mock" ? "模試の続き" : "練習の続き"
+      : "今日のクエスト";
+    if (recent) {
+      $("#questHomeTitle").textContent = recent.title;
+      $("#questHomeStart").textContent = "つづきから再開";
+    }
     const week = root.TAKKEN_FEEL?.weekRow?.();
     if (week) $("#questHomeWeek").replaceChildren(week);
     const streak = Number($("#feelStreak")?.dataset.count) || 0;
@@ -184,7 +190,12 @@
     $("#questPlayCount").textContent = complete ? "完了" : progress ? `${progress.position}/${progress.total}` : "";
     $("#questPlaySound").setAttribute("aria-pressed", $("#feelSoundToggle")?.getAttribute("aria-pressed") || "true");
     $("#questPlaySound").setAttribute("aria-label", $("#feelSoundToggle")?.getAttribute("aria-label") || "効果音");
-    const mock = !drill && !root.TAKKEN_QUEST_PROVIDER.canStart();
+    const time = !drill && !complete && root.TAKKEN_QUEST_PROVIDER.timer();
+    const mock = Boolean(time);
+    $("#questMockTime").hidden = !mock;
+    $("#questMockTime").textContent = time || "";
+    $("#questMockTime").dataset.over = String(Boolean(time && time.startsWith("超過")));
+    $("#questPlayClose").setAttribute("aria-label", complete ? "ホームへ戻る" : "中断してホームへ戻る。途中の問題は保存される");
     const stage = $("#questStage");
     stage.hidden = !progress || mock;
     const retry = drill && /再出題/.test(text("#practicalDrillStage"));
@@ -208,7 +219,8 @@
   /* ---- 行き来 ---- */
 
   function open() {
-    // 次の開始はパネルが開く変化で検知。
+    const { questPlay, questPage } = document.body.dataset;
+    if (!root.TAKKEN_QUEST_PROVIDER.pause(questPlay, questPage) && view()) return;
     if ($("#practicalDrillPanel")) $("#practicalDrillPanel").open = false;
     setView("home");
     showAreas(false);
@@ -221,12 +233,14 @@
     $("#practicalDrillPanel").open = true;
     setView("play", { play: "drill", sections: [$("#practicalDrillPanel")] });
     renderPlay();
+    root.TAKKEN_ANSWER_CHECK?.restoreChoice();
     root.scrollTo(0, 0);
   }
 
   function openChapter() {
     setView("play", { play: "chapter", sections: [$(".study-shell")] });
     renderPlay();
+    root.TAKKEN_ANSWER_CHECK?.restoreChoice();
     root.scrollTo(0, 0);
   }
 
@@ -295,8 +309,10 @@
       return button;
     };
     $("#questAreaUnits").replaceChildren(...provider.regions().map(({ label, units }) => {
-      const unit = units.find((item) => item.active) || units.find((item) => !unitDone(item)) || units[0];
-      return option(areaOf(label).title, unit.label, () => {
+      const saved = units.filter((item) => item.resume).sort((a, b) => b.savedAt - a.savedAt)[0];
+      const unit = saved || units.find((item) => item.active) || units.find((item) => !unitDone(item)) || units[0];
+      const detail = unit.savedNumber ? `${unit.label}　${unit.savedNumber}問目から` : unit.label;
+      return option(areaOf(label).title, detail, () => {
         if (provider.start(unit.chapterIndex)) openChapter();
       });
     }));
@@ -320,36 +336,19 @@
   }
 
   function start() {
+    const recent = root.TAKKEN_QUEST_PROVIDER.recent();
+    if (recent) return root.TAKKEN_QUEST_PROVIDER.resume(recent.slot);
     const { button } = primaryAction();
     if (button) button.click();
     else openPage($("#todayCommandPanel"));
   }
 
   function leavePlay() {
-    if (document.body.dataset.questPlay === "drill" && shown($("#practicalDrillSession"))) $("#practicalDrillCancelButton").click();
-    else if (document.body.dataset.questPlay === "drill" && shown($("#practicalDrillComplete"))) $("#practicalDrillExitButton").click();
+    if (document.body.dataset.questPlay === "drill" && shown($("#practicalDrillComplete"))) $("#practicalDrillExitButton").click();
     open();
   }
 
-  // スクロールを伴わない開始も、出題内容の変化から検知する。
-  const chapterQuestion = () => `${text("#roundLabel")}|${text(".question-text")}`;
-  function followChapterStart(event) {
-    const button = event.target.closest?.("[data-quest-current] button");
-    if (view() !== "page" || !button || button.closest("#calculationDrillPanel, .official-ledger, .public-mode-note, #storageNotice")) return;
-    const label = button.textContent;
-    if (button.dataset.commandAction === "resume" || /中断|停止/.test(label)) return;
-    const before = chapterQuestion();
-    root.setTimeout(() => {
-      if (view() !== "page" || button.closest("dialog")) return;
-      if (chapterQuestion() !== before || /再開|読後残り|続ける|弱点狩り|10問$|一周$/.test(label.trim())) openChapter();
-    }, 60);
-  }
-
   function watch() {
-    const panel = $("#practicalDrillPanel");
-    new MutationObserver(() => {
-      if (panel.open && drillRunning() && ["home", "page"].includes(view()) && Date.now() - lastClick < LAUNCH_WINDOW_MS) openDrill();
-    }).observe(panel, { attributes: true, attributeFilter: ["open"] });
     const stageChange = new MutationObserver(() => {
       if (document.body.dataset.questPlay !== "drill" || drillRunning()) return;
       root.setTimeout(() => {
@@ -368,10 +367,7 @@
 
   function bind() {
     if (!$("#questHome")) return;
-    document.addEventListener("click", (event) => {
-      lastClick = Date.now();
-      followChapterStart(event);
-    }, true);
+    $("#questSaveWarning button").onclick = () => { $("#questSaveWarning").hidden = true; };
     $("#questHomeStart").addEventListener("click", start);
     $("#questAreaToggle").onclick = () => showAreas($("#questAreaPicker").hidden);
     $("#questHomeTop").addEventListener("click", () => {
@@ -387,6 +383,10 @@
     $("#questPlayClose").addEventListener("click", leavePlay);
     $("#questPlaySound").addEventListener("click", () => $("#feelSoundToggle")?.click());
     $("#questShowAll").addEventListener("click", showAll);
+    // タブの再読み込みでも「×」と同じ位置から再開する。
+    root.addEventListener("pagehide", (event) => {
+      if (!event.persisted && view() === "play") root.TAKKEN_QUEST_PROVIDER.pause(document.body.dataset.questPlay);
+    });
     document.addEventListener("click", (event) => {
       if (!view() || !event.target.closest?.(".quest-map .quest-node")) return;
       root.setTimeout(() => { if (!$(".quest-map")) openChapter(); }, 0);
@@ -403,5 +403,9 @@
   if (document.readyState === "complete") bind();
   else root.addEventListener("DOMContentLoaded", bind, { once: true });
 
-  root.TAKKEN_QUEST_HOME = { ...api, open, showAll, isOpen, view };
+  root.TAKKEN_QUEST_HOME = {
+    ...api, open, showAll, isOpen, view,
+    showDrill() { if (view()) openDrill(); },
+    showChapter() { if (view()) openChapter(); }
+  };
 })(typeof window !== "undefined" ? window : null);

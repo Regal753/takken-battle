@@ -140,7 +140,7 @@ async function openLegacyDrawer(page) {
       return { raw: JSON.stringify(current), id: question.id, schema: 19, label: "vnew" };
     }, vocabulary18Fixture.raw);
     const reform20Fixture = await page.evaluate(raw => {
-      const current = JSON.parse(raw); current.stateSchemaVersion = 20;
+      const current = JSON.parse(raw); current.stateSchemaVersion = 21;
       const question = window.TAKKEN_REFORM_2026_BANK.QUESTIONS[0];
       const presentationKey = "2026-10-14:reform2026:old-client-guard";
       const order = window.TAKKEN_BUSINESS_MASTERY.choiceOrder(question.id, presentationKey, 4);
@@ -153,7 +153,7 @@ async function openLegacyDrawer(page) {
         currentAttempt: { id: question.id, selected, correct: true, confidence: "uncertain", predictedConfidence: "guess", diagnosticRecorded: true, masteryRecorded: true },
         history: { [question.id]: { attempts: 1, correct: 1, wrong: 0, uncertain: 1, guessAnswers: 1, lastCorrect: true, lastConfidence: "uncertain", lastPredictedConfidence: "guess", lastAnsweredAt: "2026-10-14T10:00:00+09:00" } }
       };
-      return { raw: JSON.stringify(current), id: question.id, schema: 20, label: "ref" };
+      return { raw: JSON.stringify(current), id: question.id, schema: 21, label: "ref" };
     }, vocabulary19Fixture.raw);
     const protectedFixtures = [hard15Fixture, law16Fixture, tax17Fixture, vocabulary18Fixture, vocabulary19Fixture, reform20Fixture];
     for (const protectedFixture of protectedFixtures) for (const oldClient of oldClients.filter(client => client.schema < protectedFixture.schema)) for (const phase of ["load", "stale-save"]) {
@@ -192,7 +192,7 @@ async function openLegacyDrawer(page) {
       const current = JSON.parse(localStorage.getItem(key));
       const future = {
         ...current,
-        stateSchemaVersion: 21,
+        stateSchemaVersion: 22,
         futureSchemaSentinel: { retained: true, bytes: "do-not-downgrade" }
       };
       const raw = JSON.stringify(future);
@@ -219,10 +219,10 @@ async function openLegacyDrawer(page) {
       };
     }, fixture);
     assert.equal(result.rawUnchanged, true);
-    assert.equal(result.storedSchema, 21);
+    assert.equal(result.storedSchema, 22);
     assert.deepEqual(result.sentinel, { retained: true, bytes: "do-not-downgrade" });
     assert.equal(result.bodyReadOnly, true);
-    assert.match(`${result.protection} ${result.transfer}`, /新しい保存形式v21|読み取り専用/);
+    assert.match(`${result.protection} ${result.transfer}`, /新しい保存形式v22|読み取り専用/);
     assert.ok(result.controls > 20);
     assert.deepEqual(result.enabledControlIds, [], `enabled read-only controls: ${result.enabledControlIds.join(", ")}`);
     assert.equal(result.exportDisabled, true);
@@ -250,7 +250,7 @@ async function openLegacyDrawer(page) {
       );
       const future = {
         ...JSON.parse(localStorage.getItem(key)),
-        stateSchemaVersion: 21,
+        stateSchemaVersion: 22,
         futureSchemaSentinel: { retained: true, bytes: "stale-open-tab-must-not-downcast" }
       };
       const raw = JSON.stringify(future);
@@ -272,10 +272,10 @@ async function openLegacyDrawer(page) {
         .map((control) => control.id || control.outerHTML.slice(0, 80))
     }), staleFixture);
     assert.equal(stale.rawUnchanged, true, "stale tab must not rewrite the future-schema primary raw");
-    assert.equal(stale.storedSchema, 21);
+    assert.equal(stale.storedSchema, 22);
     assert.deepEqual(stale.sentinel, { retained: true, bytes: "stale-open-tab-must-not-downcast" });
     assert.equal(stale.readOnly, true);
-    assert.match(stale.notice, /別タブで新しい保存形式v21|読み取り専用/);
+    assert.match(stale.notice, /別タブで新しい保存形式v22|読み取り専用/);
     assert.deepEqual(stale.enabledControls, []);
     await stalePage.close();
 
@@ -482,7 +482,7 @@ async function openLegacyDrawer(page) {
         practical: state.practicalDrill
       };
     }, v36DowncastFixture);
-    assert.equal(recoveredFromV36.schema, 20);
+    assert.equal(recoveredFromV36.schema, 21);
     assert.equal(recoveredFromV36.practical.bankId, v36DowncastFixture.session.bankId);
     assert.equal(recoveredFromV36.practical.stage, v36DowncastFixture.session.stage);
     assert.deepEqual(recoveredFromV36.practical.queue, v36DowncastFixture.session.queue);
@@ -556,7 +556,7 @@ async function openLegacyDrawer(page) {
         recovery: state.guaranteeAssociationRecovery
       };
     }, v11Fixture);
-    assert.equal(recoveredFromV11.schema, 20);
+    assert.equal(recoveredFromV11.schema, 21);
     assert.equal(recoveredFromV11.stage, "idle", "v11 must not reopen a stale guarantee recovery session");
     assert.deepEqual(recoveredFromV11.queue, []);
     assert.deepEqual(recoveredFromV11.retryIds, []);
@@ -590,7 +590,7 @@ async function openLegacyDrawer(page) {
       const current = JSON.parse(localStorage.getItem(key));
       const previous = {
         ...current,
-        stateSchemaVersion: 21,
+        stateSchemaVersion: 22,
         futureSchemaSentinel: { retained: true, bytes: "future-previous-must-survive" }
       };
       const previousRaw = JSON.stringify(previous);
@@ -620,7 +620,7 @@ async function openLegacyDrawer(page) {
     assert.equal(recovery.previousUnchanged, true);
     assert.equal(recovery.corruptCopyRetained, true);
     assert.equal(recovery.readOnly, true);
-    assert.match(recovery.notice, /直前セーブは新しい保存形式v21|読み取り専用/);
+    assert.match(recovery.notice, /直前セーブは新しい保存形式v22|読み取り専用/);
     assert.deepEqual(recovery.enabledControls, []);
     assert.equal(recovery.overflow, 0);
     await recoveryPage.close();
@@ -660,7 +660,7 @@ async function openLegacyDrawer(page) {
     await migrationPage.reload({ waitUntil: "networkidle" });
     const migration = await migrationPage.evaluate(({ key, questionId }) => {
       const state = JSON.parse(localStorage.getItem(key));
-      const backup = localStorage.getItem(`${key}-before-upgrade-v10-to-v20`);
+      const backup = localStorage.getItem(`${key}-before-upgrade-v10-to-v21`);
       return {
         schema: state.stateSchemaVersion,
         migratedHistory: state.practicalDrill?.history?.[questionId],
@@ -668,7 +668,7 @@ async function openLegacyDrawer(page) {
         notice: document.querySelector("#saveTransferStatus")?.textContent || ""
       };
     }, migrationFixture);
-    assert.equal(migration.schema, 20);
+    assert.equal(migration.schema, 21);
     assert.deepEqual(migration.migratedHistory && {
       attempts: migration.migratedHistory.attempts,
       correct: migration.migratedHistory.correct,
@@ -692,7 +692,7 @@ async function openLegacyDrawer(page) {
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({
       status: "ok",
-      schema: 20,
+      schema: 21,
       schema19Reform20Guard: ["load", "stale-save"],
       schema13And14Hard15Guard: ["load", "stale-save"],
       protectedSaveSchemas: protectedFixtures.map(({ schema, label }) => ({ schema, label })),

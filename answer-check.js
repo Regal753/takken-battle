@@ -232,6 +232,7 @@
     if (!button || !button.closest(spec.choices) || button.disabled || answered(kind)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    choicesOf(kind).forEach((choice) => choice.removeAttribute("data-previous-choice"));
     state.pending = state.pending === button ? null : button;
     if (state.pending && (kind !== "chapter" || root.TAKKEN_QUEST_PROVIDER.canStart())) root.TAKKEN_FEEL?.onSelect();
     render();
@@ -284,5 +285,19 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();
 
-  root.TAKKEN_ANSWER_CHECK = { ...api, render, isOn: () => Boolean(currentKind()) };
+  root.TAKKEN_ANSWER_CHECK = {
+    ...api, render, isOn: () => Boolean(currentKind()),
+    pendingText: () => choiceText(state.pending || choicesOf(currentKind()).find((button) => button.hasAttribute("data-previous-choice"))),
+    restoreChoice() {
+      const kind = currentKind();
+      const text = kind && root.TAKKEN_QUEST_PROVIDER.choice(kind);
+      // 中断前の候補は目印だけにする。再度選ぶまで Enter でも確定しない。
+      state.pending = null;
+      for (const button of choicesOf(kind)) {
+        button.toggleAttribute("data-previous-choice", Boolean(text && !button.disabled && choiceText(button) === text));
+      }
+      state.details = false;
+      render();
+    }
+  };
 })(typeof window !== "undefined" ? window : globalThis);

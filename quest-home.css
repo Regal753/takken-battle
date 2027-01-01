@@ -319,6 +319,21 @@ body[data-quest-view="play"] .app-root { display: block; min-height: calc(100svh
   border-radius: 9px; background: #ffffff50;
 }
 .quest-play-count { font: 900 16px/1 var(--q-round); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#questMockTime:not([hidden]) {
+  white-space: nowrap; font: 800 14px/1.4 var(--q-round); font-variant-numeric: tabular-nums;
+  padding: 4px 8px; border-radius: 10px; color: var(--q-navy-deep); background: #e7f5ff;
+}
+#questMockTime[data-over="true"]:not([hidden]) { background: #ffe6e8; color: #b8182b; }
+@media (max-width: 370px) {
+  .quest-play-bar:has(#questMockTime:not([hidden])) { gap: 6px; padding-inline: 5px; }
+}
+#questSaveWarning:not([hidden]) {
+  display: flex; align-items: center; gap: 6px; position: fixed; z-index: 1200;
+  top: calc(62px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: min(500px, 94%); padding: 10px 8px 10px 14px; border: 2px solid #ffb8b8; border-radius: 15px;
+  color: #9e202a; background: #fff2f3; font: bold 14px/1.5 var(--q-round); box-shadow: 0 5px 16px #173e5520;
+}
+#questSaveWarning button { flex: none; width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 22px; }
 .quest-stage:not([hidden]) {
   display: flex; align-items: center; gap: 12px; width: min(760px, 100%); margin: 0 auto; padding: 2px 18px 4px;
 }
@@ -726,6 +741,9 @@ body[data-quest-view="play"] :is(.practical-drill-choice, .choice-button).is-cor
 body[data-quest-view="play"] :is(.practical-drill-choice, .choice-button).is-wrong { --edge: #ff757b; background: #ffebec; color: #ae2632; }
 body[data-quest-view="play"] :is(.is-qcheck-pending, .is-mock-selected, .is-correct, .is-wrong) > :is(.practical-choice-marker, .choice-number, .practical-choice-number) { color: inherit; }
 body[data-quest-view="play"] :is(.practical-drill-choice, .choice-button)::after { display: none; }
+body[data-quest-view="play"] [data-previous-choice] :is(.practical-choice-copy, .choice-text)::before {
+  content: "前回の選択（未確定）"; display: block; color: var(--q-navy); font-size: 12px; font-weight: 800;
+}
 body[data-quest-view="play"] :is(.practical-drill-choices, .choice-list) { gap: 13px; }
 body[data-quest-view="play"] .practical-choice-option { margin: 0; }
 body[data-quest-view="play"] :is(.practical-drill-prompt, .practical-prompt-intro, #questionText) {

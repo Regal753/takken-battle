@@ -92,7 +92,7 @@ async function checkPersistence(browser, mode, supported) {
     await page.locator("#feedbackBox").waitFor({ state: "visible" });
     assert.deepEqual(await persistActivations(page), supported ? [true] : []);
     const saved = await readSave(page);
-    assert.equal(saved.stateSchemaVersion, 20);
+    assert.equal(saved.stateSchemaVersion, 21);
     assert.equal(saved.attempts, 2, "answer saves in addition to the old attempt");
     assert.ok(saved.questionStats.b001.correct >= 1, "old question history survives the update");
     assert.ok(saved.answered, "the answer must be saved before navigation");

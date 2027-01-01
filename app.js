@@ -603,7 +603,8 @@
   });
   const PRACTICAL_SESSION_SIZES = Object.freeze([4, 10, 20, 45]);
   // Schema gates: v11 guarantee, v13 guesses, v15 hard55, v16 law, v17 tax, v18 vocabulary, v20 reform.
-  const STATE_SCHEMA_VERSION = 20;
+  // v20以前のタブに中断中の分野と単元を書き戻させない。
+  const STATE_SCHEMA_VERSION = 21;
   // Only pre-v11 clients lose guarantee IDs. Later history outranks the recovery snapshot.
   const GUARANTEE_RECOVERY_REQUIRED_BEFORE_SCHEMA = 11;
   const DAILY_TARGET = 10;
@@ -614,6 +615,7 @@
   const RUN_MODE_FIRST_PASS = "first-pass";
   const RUN_MODE_MOCK = "mock";
   const RUN_MODE_CHAPTER = "chapter";
+  const REVIEW_LABELS = { daily: "今日の復習", pass: "範囲内の一周", weak: "弱点狩り" };
   const MOCK_DURATION_MINUTES = 120;
   const MOCK_DURATION_MS = MOCK_DURATION_MINUTES * 60 * 1000;
   const MIN_INTERNAL_MOCK_ELAPSED_MINUTES = 30;
@@ -1056,7 +1058,10 @@
           contacted: snapshot.baseContacted,
           retained: snapshot.baseRetained,
           active: chapter === unit,
-          resume: chapter === current && !state.finished && snapshot.baseContacted > 0
+          savedAt: state.questBookmarks[chapter.id]?.at || 0,
+          savedNumber: chapter.ids.indexOf(state.questBookmarks[chapter.id]?.id) + 1,
+          resume: Boolean(state.questBookmarks[chapter.id]) ||
+            (chapter === current && !state.finished && snapshot.baseContacted > 0)
         };
       })
     }));
@@ -1069,18 +1074,16 @@
         (Number(state.calculationDrill?.attempts) || 0),
       chestsOpened: Number(state.chestsOpened) || 0
     }),
-    canStart: () => !isMockMode() && !state.officialExamSession,
-    sessions: () => [state.practicalDrill, ...Object.values(state.practicalDrill.paused || {})]
-      .filter(drillSlot).map((drill) => ({
-        slot: drillSlot(drill),
-        title: activeLearningSession(drillSlot(drill)).label.replace(/^進行中の/, ""),
-        count: `${drill.position + 1} / ${drill.queue.length}問`
-      })),
-    resume: resumeActiveLearningSession,
+    canStart: () => !state.officialExamSession && !(isMockMode() && !state.mock.finalized),
+    sessions: questSessions,
+    recent: recentQuest,
+    pause: pauseQuest,
+    timer: () => isMockMode() && !state.mock.finalized ? mockTimeText() : "",
+    choice: (play) => state.questChoices?.[choiceKey(play)],
+    resume: resumeQuest,
     start: (chapterIndex) => {
-      if (isMockMode() || state.officialExamSession || !CHAPTERS[chapterIndex]) return false;
-      selectChapter(chapterIndex, { fromPath: true });
-      return true;
+      if (state.officialExamSession || !CHAPTERS[chapterIndex] || (isMockMode() && !state.mock.finalized)) return false;
+      return selectChapter(chapterIndex, { fromPath: true }) !== false;
     }
   });
 
@@ -1146,398 +1149,12 @@
   });
 
   const $ = (selector) => document.querySelector(selector);
+  // 静的HTMLのIDは起動時に一度だけ取得し、クラス指定の3要素を補う。
   const elements = {
-    enemyName: $("#enemyName"),
-    enemyClassLabel: $("#enemyClassLabel"),
-    sourceLabel: $("#sourceLabel"),
-    enemyStateLabel: $("#enemyStateLabel"),
-    enemyHpText: $("#enemyHpText"),
-    enemyHpFill: $("#enemyHpFill"),
-    battleField: $("#battleField"),
-    hitEffect: $("#hitEffect"),
-    enemyVisual: $("#enemyVisual"),
-    playerVisual: $("#playerVisual"),
-    enemyTraitText: $("#enemyTraitText"),
-    comboText: $("#comboText"),
-    comboSubtext: $("#comboSubtext"),
-    rewardBreakdown: $("#rewardBreakdown"),
-    focusFill: $("#focusFill"),
-    focusText: $("#focusText"),
-    playerLevelText: $("#playerLevelText"),
-    playerTitleText: $("#playerTitleText"),
-    fieldLevelText: $("#fieldLevelText"),
-    xpText: $("#xpText"),
-    xpFill: $("#xpFill"),
-    chestText: $("#chestText"),
-    chestPips: $("#chestPips"),
-    adventureDaysText: $("#adventureDaysText"),
-    crystalText: $("#crystalText"),
-    damageNumber: $("#damageNumber"),
-    rewardBurst: $("#rewardBurst"),
-    chestBurst: $("#chestBurst"),
-    chestBurstTitle: $("#chestBurstTitle"),
-    chestBurstText: $("#chestBurstText"),
-    marchSignal: $("#marchSignal"),
-    battleAnnouncement: $("#battleAnnouncement"),
-    campaignRoute: $("#campaignRoute"),
-    routeSectorLabel: $("#routeSectorLabel"),
-    lootSummary: $("#lootSummary"),
-    lootCollection: $("#lootCollection"),
-    armoryName: $("#armoryName"),
-    armoryProgress: $("#armoryProgress"),
-    armoryButton: $("#armoryButton"),
-    continuityText: $("#continuityText"),
-    answerDock: $("#answerDock"),
-    dockExplainButton: $("#dockExplainButton"),
-    dockResultText: $("#dockResultText"),
-    dockTargetText: $("#dockTargetText"),
-    dockUnsureButton: $("#dockUnsureButton"),
-    dockNextButton: $("#dockNextButton"),
-    dockNextLabel: $("#dockNextLabel"),
-    roundLabel: $("#roundLabel"),
-    tagBadge: $("#tagBadge"),
-    markButton: $("#markButton"),
-    questionText: $("#questionText"),
-    choices: $("#choices"),
-    feedbackBox: $("#feedbackBox"),
-    feedbackTitle: $("#feedbackTitle"),
-    correctAnswer: $("#correctAnswer"),
-    trapText: $("#trapText"),
-    bookRef: $("#bookRef"),
-    explainText: $("#explainText"),
-    nextButton: $("#nextButton"),
-    resetButton: $("#resetButton"),
-    studyModeNav: $("#studyModeNav"),
-    studyModeNavStatus: $("#studyModeNavStatus"),
-    subjectNavigator: $("#subjectNavigator"),
-    storageNotice: $("#storageNotice"),
-    storageNoticeMessage: $("#storageNoticeMessage"),
-    storageNoticeOpenBackup: $("#storageNoticeOpenBackup"),
-    storageNoticeDismiss: $("#storageNoticeDismiss"),
+    ...Object.fromEntries(Array.from(document.querySelectorAll("[id]"), (node) => [node.id, node])),
     publicModeNote: $(".public-mode-note"),
-    attemptLabel: $("#attemptLabel"),
-    attemptCount: $("#attemptCount"),
-    accuracyLabel: $("#accuracyLabel"),
-    accuracyText: $("#accuracyText"),
-    streakLabel: $("#streakLabel"),
-    streakText: $("#streakText"),
-    markedLabel: $("#markedLabel"),
-    markedText: $("#markedText"),
-    progressDataQualityNotice: $("#progressDataQualityNotice"),
-    chapterProgressText: $("#chapterProgressText"),
-    studyTitle: $("#studyTitle"),
-    todayLabel: $("#todayLabel"),
-    chapterList: $("#chapterList"),
-    progressDrawer: $("#progressDrawer"),
-    progressDrawerLink: $("#progressDrawerLink"),
-    progressDrawerSummary: $("#progressDrawerSummary"),
-    themeDrawer: $("#themeDrawer"),
-    themeDrawerSummary: $("#themeDrawerSummary"),
-    themeBar: $("#themeBar"),
-    chapterSelect: $("#chapterSelect"),
-    studyScopeSelect: $("#studyScopeSelect"),
-    weakButton: $("#weakButton"),
-    coachTitle: $("#coachTitle"),
-    coachText: $("#coachText"),
-    logStatus: $("#logStatus"),
-    codexBriefButton: $("#codexBriefButton"),
-    codexBriefLink: $("#codexBriefLink"),
-    quizCard: $("#quizCard"),
     questCard: $(".quest-card"),
-    questLabel: $("#questLabel"),
-    questRewardRail: $("#questRewardRail"),
-    questRewardTrack: $("#questRewardTrack"),
-    questRewardNext: $("#questRewardNext"),
-    dailyQuestTitle: $("#dailyQuestTitle"),
-    dailyQuestFill: $("#dailyQuestFill"),
-    dailyQuestSource: $("#dailyQuestSource"),
-    dailyAnswerLabel: $("#dailyAnswerLabel"),
-    dailyAnswerText: $("#dailyAnswerText"),
-    dailyCorrectLabel: $("#dailyCorrectLabel"),
-    dailyCorrectText: $("#dailyCorrectText"),
-    dailyWeakLabel: $("#dailyWeakLabel"),
-    dailyWeakText: $("#dailyWeakText"),
-    dailyQuestButton: $("#dailyQuestButton"),
-    mockCaseButton: $("#mockCaseButton"),
-    mockAButton: $("#mockAButton"),
-    mockBButton: $("#mockBButton"),
-    mockCButton: $("#mockCButton"),
-    passQuestButton: $("#passQuestButton"),
-    weakQuestButton: $("#weakQuestButton"),
-    sprintButton: $("#sprintButton"),
-    sprintTimer: $("#sprintTimer"),
-    sprintStatus: $("#sprintStatus"),
-    saveExportButton: $("#saveExportButton"),
-    saveShareButton: $("#saveShareButton"),
-    saveRestorePreviousButton: $("#saveRestorePreviousButton"),
-    saveImportButton: $("#saveImportButton"),
-    saveImportInput: $("#saveImportInput"),
-    saveTransferStatus: $("#saveTransferStatus"),
-    saveProtectionStatus: $("#saveProtectionStatus"),
-    todayCommandPanel: $("#todayCommandPanel"),
-    todayCommandKicker: $("#todayCommandKicker"),
-    todayCommandTitle: $("#todayCommandTitle"),
-    todayCommandText: $("#todayCommandText"),
-    todaySpacedReviewCount: $("#todaySpacedReviewCount"),
-    todaySpacedReviewButton: $("#todaySpacedReviewButton"),
-    todayCommandStartButton: $("#todayCommandStartButton"),
-    todayCommandPracticalButton: $("#todayCommandPracticalButton"),
-    todayCommandCalculationButton: $("#todayCommandCalculationButton"),
-    todayCommandOfficialActions: $("#todayCommandOfficialActions"),
-    officialDrillOpenButton: $("#officialDrillOpenButton"),
-    officialDrillPanel: $("#officialDrillPanel"),
-    officialDrillTitle: $("#officialDrillTitle"),
-    officialDrillQuestionRange: $("#officialDrillQuestionRange"),
-    officialDrillSummary: $("#officialDrillSummary"),
-    officialDrillQuestionLink: $("#officialDrillQuestionLink"),
-    officialDrillStartButton: $("#officialDrillStartButton"),
-    officialDrillTimer: $("#officialDrillTimer"),
-    officialDrillForm: $("#officialDrillForm"),
-    officialDrillAnswerGrid: $("#officialDrillAnswerGrid"),
-    officialDrillPrevButton: $("#officialDrillPrevButton"),
-    officialDrillNextButton: $("#officialDrillNextButton"),
-    officialDrillJumpSelect: $("#officialDrillJumpSelect"),
-    officialDrillProgress: $("#officialDrillProgress"),
-    officialDrillSubmitButton: $("#officialDrillSubmitButton"),
-    officialDrillResult: $("#officialDrillResult"),
-    officialDrillStatus: $("#officialDrillStatus"),
-    todayCommandReviewActions: $("#todayCommandReviewActions"),
-    todayReviewTargets: $("#todayReviewTargets"),
-    todayReviewLabel: $("#todayReviewLabel"),
-    todayReviewInput: $("#todayReviewInput"),
-    todayCommandReviewButton: $("#todayCommandReviewButton"),
-    todayCommandMinutesActions: $("#todayCommandMinutesActions"),
-    todayCommandStatus: $("#todayCommandStatus"),
-    foundationRouteContext: $("#foundationRouteContext"),
-    foundationRouteStage: $("#foundationRouteStage"),
-    foundationRouteTitle: $("#foundationRouteTitle"),
-    foundationRouteText: $("#foundationRouteText"),
-    foundationUnitsProgress: $("#foundationUnitsProgress"),
-    foundationQuestionsProgress: $("#foundationQuestionsProgress"),
-    foundationPracticalProgress: $("#foundationPracticalProgress"),
-    foundationRoutePrimaryButton: $("#foundationRoutePrimaryButton"),
-    foundationRoutePracticalButton: $("#foundationRoutePracticalButton"),
-    restrictionMasteryPanel: $("#restrictionMasteryPanel"),
-    restrictionMasteryContacted: $("#restrictionMasteryContacted"),
-    restrictionMasteryGrounded: $("#restrictionMasteryGrounded"),
-    restrictionMasteryRetained: $("#restrictionMasteryRetained"),
-    restrictionMasteryGuesses: $("#restrictionMasteryGuesses"),
-    restrictionMasteryStatus: $("#restrictionMasteryStatus"),
-    restrictionMasteryTopics: $("#restrictionMasteryTopics"),
-    restrictionExamStart: $("#restrictionExamStart"),
-    restrictionPrecisionStart: $("#restrictionPrecisionStart"),
-    restrictionMasteryTwenty: $("#restrictionMasteryTwenty"),
-    rightsMasteryContacted: $("#rightsMasteryContacted"),
-    rightsMasteryGrounded: $("#rightsMasteryGrounded"),
-    rightsMasteryRetained: $("#rightsMasteryRetained"),
-    rightsMasteryGuesses: $("#rightsMasteryGuesses"),
-    rightsMasteryPanel: $("#rightsMasteryPanel"),
-    rightsMasteryTwenty: $("#rightsMasteryTwenty"),
-    rightsMasteryFresh: $("#rightsMasteryFresh"),
-    rightsMasteryAll: $("#rightsMasteryAll"),
-    rightsMasteryTopic: $("#rightsMasteryTopic"),
-    rightsMasteryTopicStart: $("#rightsMasteryTopicStart"),
-    rightsMasteryStatus: $("#rightsMasteryStatus"),
-    rightsMasteryTopics: $("#rightsMasteryTopics"),
-    restrictionAuthoredTwenty: $("#restrictionAuthoredTwenty"),
-    restrictionTopicOpen: $("#restrictionTopicOpen"),
-    passPlanPanel: $("#passPlanPanel"),
-    passPhaseTitle: $("#passPhaseTitle"),
-    passPhaseText: $("#passPhaseText"),
-    examTargetDate: $("#examTargetDate"),
-    examCountdown: $("#examCountdown"),
-    foundationGateStatus: $("#foundationGateStatus"),
-    coreCoverageStatus: $("#coreCoverageStatus"),
-    coreRetentionStatus: $("#coreRetentionStatus"),
-    textbookCoverageStatus: $("#textbookCoverageStatus"),
-    textbookRetentionStatus: $("#textbookRetentionStatus"),
-    officialReadinessStatus: $("#officialReadinessStatus"),
-    officialPracticeCoverageStatus: $("#officialPracticeCoverageStatus"),
-    officialPracticeTrendStatus: $("#officialPracticeTrendStatus"),
-    dailyMissionStatus: $("#dailyMissionStatus"),
-    dailyMissionSummary: $("#dailyMissionSummary"),
-    passReadinessCard: $("#passReadinessCard"),
-    passReadinessKicker: $("#passReadinessKicker"),
-    passReadinessTitle: $("#passReadinessTitle"),
-    passReadinessPace: $("#passReadinessPace"),
-    passReadinessNote: $("#passReadinessNote"),
-    passReadinessStatus: $("#passReadinessStatus"),
-    examProfileSelect: $("#examProfileSelect"),
-    currentYearExamProfileNote: $("#currentYearExamProfileNote"),
-    passBusinessAction: $("#passBusinessAction"),
-    passThemeAction: $("#passThemeAction"),
-    passLawGateAction: $("#passLawGateAction"),
-    passMockAction: $("#passMockAction"),
-    questExamStart: $("#questExamStart"),
-    passTimeAllocation: $("#passTimeAllocation"),
-    passSubjectBusiness: $("#passSubjectBusiness"),
-    passSubjectRights: $("#passSubjectRights"),
-    passSubjectRestrictions: $("#passSubjectRestrictions"),
-    passSubjectTax: $("#passSubjectTax"),
-    passSubjectOther: $("#passSubjectOther"),
-    currentYearFreshnessStatus: $("#currentYearFreshnessStatus"),
-    currentYearFreshnessList: $("#currentYearFreshnessList"),
-    missionBattleStep: $("#missionBattleStep"),
-    missionBattleLabel: $("#missionBattleLabel"),
-    missionBattleStatus: $("#missionBattleStatus"),
-    missionOfficialStep: $("#missionOfficialStep"),
-    missionOfficialLabel: $("#missionOfficialLabel"),
-    missionOfficialStatus: $("#missionOfficialStatus"),
-    missionReviewStep: $("#missionReviewStep"),
-    missionReviewLabel: $("#missionReviewLabel"),
-    missionReviewStatus: $("#missionReviewStatus"),
-    missionMinutesStep: $("#missionMinutesStep"),
-    missionMinutesLabel: $("#missionMinutesLabel"),
-    missionMinutesStatus: $("#missionMinutesStatus"),
-    missionMinutesInput: $("#missionMinutesInput"),
-    missionMinutesButton: $("#missionMinutesButton"),
-    officialLedgerSummary: $("#officialLedgerSummary"),
     officialLedgerPanel: $(".official-ledger"),
-    officialExamAttemptType: $("#officialExamAttemptType"),
-    officialExamId: $("#officialExamId"),
-    officialExamQuestionLink: $("#officialExamQuestionLink"),
-    officialExamStartButton: $("#officialExamStartButton"),
-    officialExamTimer: $("#officialExamTimer"),
-    officialExamSessionForm: $("#officialExamSessionForm"),
-    officialExamQuestionNumber: $("#officialExamQuestionNumber"),
-    officialExamQuestionSection: $("#officialExamQuestionSection"),
-    officialExamAnswerChoices: $("#officialExamAnswerChoices"),
-    officialExamPrevButton: $("#officialExamPrevButton"),
-    officialExamNextButton: $("#officialExamNextButton"),
-    officialExamJumpSelect: $("#officialExamJumpSelect"),
-    officialExamProgress: $("#officialExamProgress"),
-    officialLawNotice: $("#officialLawNotice"),
-    officialExamSubmitButton: $("#officialExamSubmitButton"),
-    officialExamAbandonButton: $("#officialExamAbandonButton"),
-    officialExamManualForm: $("#officialExamManualForm"),
-    officialExamYear: $("#officialExamYear"),
-    officialExamScore: $("#officialExamScore"),
-    officialRightsScore: $("#officialRightsScore"),
-    officialRestrictionsScore: $("#officialRestrictionsScore"),
-    officialBusinessScore: $("#officialBusinessScore"),
-    officialTaxOtherScore: $("#officialTaxOtherScore"),
-    officialExamMinutes: $("#officialExamMinutes"),
-    officialExamStatus: $("#officialExamStatus"),
-    officialExamHistory: $("#officialExamHistory"),
-    calculationDrillPanel: $("#calculationDrillPanel"),
-    calculationDrillSummary: $("#calculationDrillSummary"),
-    calculationDrillStage: $("#calculationDrillStage"),
-    calculationDrillProgress: $("#calculationDrillProgress"),
-    calculationDrillResetButton: $("#calculationDrillResetButton"),
-    calculationDrillQuestion: $("#calculationDrillQuestion"),
-    calculationDrillCategory: $("#calculationDrillCategory"),
-    calculationDrillRetryStatus: $("#calculationDrillRetryStatus"),
-    calculationDrillPrompt: $("#calculationDrillPrompt"),
-    calculationDrillChoices: $("#calculationDrillChoices"),
-    calculationDrillFeedback: $("#calculationDrillFeedback"),
-    calculationDrillVerdict: $("#calculationDrillVerdict"),
-    calculationDrillFormula: $("#calculationDrillFormula"),
-    calculationDrillTrap: $("#calculationDrillTrap"),
-    calculationDrillSource: $("#calculationDrillSource"),
-    calculationDrillConfidence: $("#calculationDrillConfidence"),
-    calculationDrillNextButton: $("#calculationDrillNextButton"),
-    calculationDrillComplete: $("#calculationDrillComplete"),
-    calculationDrillCompleteText: $("#calculationDrillCompleteText"),
-    calculationDrillRestartButton: $("#calculationDrillRestartButton"),
-    calculationDrillExitButton: $("#calculationDrillExitButton"),
-    practicalDrillPanel: $("#practicalDrillPanel"),
-    vocabularyPanel: $("#vocabularyPanel"),
-    reformPanel: $("#reformPanel"),
-    reformStart: $("#reformStart"),
-    reformCustomStart: $("#reformCustomStart"),
-    reformMode: $("#reformMode"),
-    reformTopic: $("#reformTopic"),
-    reformTopicField: $("#reformTopicField"),
-    reformSize: $("#reformSize"),
-    reformContacted: $("#reformContacted"),
-    reformGrounded: $("#reformGrounded"),
-    reformRetained: $("#reformRetained"),
-    reformReview: $("#reformReview"),
-    reformStatus: $("#reformStatus"),
-    vocabularyStart: $("#vocabularyStart"),
-    vocabularyCustomStart: $("#vocabularyCustomStart"),
-    vocabularyMode: $("#vocabularyMode"),
-    vocabularyTopic: $("#vocabularyTopic"),
-    vocabularyTopicField: $("#vocabularyTopicField"),
-    vocabularySize: $("#vocabularySize"),
-    vocabularyContacted: $("#vocabularyContacted"),
-    vocabularyGrounded: $("#vocabularyGrounded"),
-    vocabularyRetained: $("#vocabularyRetained"),
-    vocabularyReview: $("#vocabularyReview"),
-    vocabularyStatus: $("#vocabularyStatus"),
-    practicalDrillSummary: $("#practicalDrillSummary"),
-    practicalDrillOverview: $("#practicalDrillOverview"),
-    practicalDrillScope: $("#practicalDrillScope"),
-    practicalDrillSize: $("#practicalDrillSize"),
-    practicalDrillStartButton: $("#practicalDrillStartButton"),
-    practicalDrillSession: $("#practicalDrillSession"),
-    practicalDrillStage: $("#practicalDrillStage"),
-    practicalDrillProgress: $("#practicalDrillProgress"),
-    practicalDrillUnit: $("#practicalDrillUnit"),
-    practicalDrillRetryStatus: $("#practicalDrillRetryStatus"),
-    practicalDrillPrompt: $("#practicalDrillPrompt"),
-    practicalConfidenceHint: $("#practicalConfidenceHint"),
-    practicalDrillForecast: $("#practicalDrillForecast"),
-    practicalGroundingChecklist: $("#practicalGroundingChecklist"),
-    practicalGroundingStatus: $("#practicalGroundingStatus"),
-    practicalDrillChoices: $("#practicalDrillChoices"),
-    practicalDrillSaveError: $("#practicalDrillSaveError"),
-    practicalDrillFeedback: $("#practicalDrillFeedback"),
-    practicalDrillVerdict: $("#practicalDrillVerdict"),
-    practicalDrillReasoning: $("#practicalDrillReasoning"),
-    practicalDrillSources: $("#practicalDrillSources"),
-    practicalDrillConfidence: $("#practicalDrillConfidence"),
-    practicalDrillNextButton: $("#practicalDrillNextButton"),
-    practicalDrillCancelButton: $("#practicalDrillCancelButton"),
-    practicalDrillDiscardButton: $("#practicalDrillDiscardButton"),
-    practicalDrillComplete: $("#practicalDrillComplete"),
-    practicalDrillCompleteText: $("#practicalDrillCompleteText"),
-    practicalDrillRestartButton: $("#practicalDrillRestartButton"),
-    practicalDrillChangeButton: $("#practicalDrillChangeButton"),
-    practicalDrillExitButton: $("#practicalDrillExitButton"),
-    businessMasteryPanel: $("#businessMasteryPanel"),
-    businessMasteryStatus: $("#businessMasteryStatus"),
-    businessFoundationGate: $("#businessFoundationGate"),
-    businessTransferGate: $("#businessTransferGate"),
-    businessOfficialGate: $("#businessOfficialGate"),
-    businessMasteryMetrics: $("#businessMasteryMetrics"),
-    businessMasteryPace: $("#businessMasteryPace"),
-    businessMasteryWeakness: $("#businessMasteryWeakness"),
-    businessMasteryGrid: $("#businessMasteryGrid"),
-    businessMasteryPrimary: $("#businessMasteryPrimary"),
-    businessMasteryFull: $("#businessMasteryFull"),
-    businessKnockPanel: $("#businessKnockPanel"),
-    businessKnockDifficulty: $("#businessKnockDifficulty"),
-    businessKnockStats: $("#businessKnockStats"),
-    businessKnockScope: $("#businessKnockScope"),
-    businessKnockAttempts: $("#businessKnockAttempts"),
-    businessKnockAccuracy: $("#businessKnockAccuracy"),
-    businessKnockRecovery: $("#businessKnockRecovery"),
-    businessKnockUntouched: $("#businessKnockUntouched"),
-    businessKnockMode: $("#businessKnockMode"),
-    businessKnockUnitField: $("#businessKnockUnitField"),
-    businessKnockUnit: $("#businessKnockUnit"),
-    businessKnockSize: $("#businessKnockSize"),
-    businessKnockStart: $("#businessKnockStart"),
-    businessKnockFreshStart: $("#businessKnockFreshStart"),
-    businessKnockFreshStatus: $("#businessKnockFreshStatus"),
-    businessKnockStatus: $("#businessKnockStatus"),
-    businessLegacyDrawer: $("#businessLegacyDrawer"),
-    businessArchiveMode: $("#businessArchiveMode"),
-    businessArchiveUnitField: $("#businessArchiveUnitField"),
-    businessArchiveUnit: $("#businessArchiveUnit"),
-    businessArchiveSize: $("#businessArchiveSize"),
-    businessArchiveKnockStart: $("#businessArchiveKnockStart"),
-    businessArchiveStatus: $("#businessArchiveStatus"),
-    guaranteeSpecialStart: $("#guaranteeSpecialStart"),
-    guaranteeSpecialFullStart: $("#guaranteeSpecialFullStart"),
-    postTrainingGuide: $("#postTrainingGuide"),
-    postTrainingStatus: $("#postTrainingStatus"),
-    postTrainingGuaranteeReview: $("#postTrainingGuaranteeReview"),
-    postTrainingRestrictions: $("#postTrainingRestrictions"),
-    postTrainingBusiness: $("#postTrainingBusiness"),
-    postTrainingExam: $("#postTrainingExam"),
-    postTrainingTarget: $("#postTrainingTarget"),
   };
 
   let fallbackIdSequence = 0;
@@ -1659,6 +1276,9 @@
     questCompletion: null,
     daily: createDailyState(),
     mock: createMockState(),
+    questBookmarks: {},
+    questFocus: "",
+    questChoices: {},
     mockHistory: [],
     officialExamHistory: [],
     officialExamSession: null,
@@ -1686,6 +1306,7 @@
   });
 
   let state = loadState();
+  if (FIRST_PASS_PARAM && !isMockMode()) state.runMode = RUN_MODE_FIRST_PASS;
   syncWriterId = createOpaqueId("writer");
   syncBaseState = STATE_SYNC?.clone ? STATE_SYNC.clone(state) : JSON.parse(JSON.stringify(state));
   applyQuestionBalance();
@@ -1966,6 +1587,8 @@
         Math.max(0, Number(input?.position) || 0)
       ),
       startedAt: String(input?.startedAt || ""),
+      pausedAt: validPauseTime(input?.pausedAt),
+      pausedMs: Math.max(0, Number(input?.pausedMs) || 0),
       finishedAt: finalized ? String(input?.finishedAt || "") : "",
       elapsedMs: finalized ? Math.max(0, Number(input?.elapsedMs) || 0) : 0,
       results,
@@ -2632,7 +2255,7 @@
           selected,
           correct: selected === currentQuestion.answer,
           confidence: selected === currentQuestion.answer
-            ? (["confident", "uncertain"].includes(rawAttempt?.confidence) ? rawAttempt.confidence : bankId === VOCABULARY_BANK_ID ? "confident" : "")
+            ? (["confident", "uncertain"].includes(rawAttempt?.confidence) ? rawAttempt.confidence : "")
             : "wrong"
         }
       : null;
@@ -3089,6 +2712,8 @@
       sessionStartedAt: Number.isFinite(Date.parse(input?.sessionStartedAt))
         ? String(input.sessionStartedAt).slice(0, 64)
         : "",
+      pausedAt: validPauseTime(input?.pausedAt),
+      pausedMs: Math.max(0, Number(input?.pausedMs) || 0),
       restrictionExamSession,
       restrictionExamResult,
       completedAt: stage === "complete" && Number.isFinite(Date.parse(input?.completedAt))
@@ -3190,6 +2815,28 @@
     next.step = Number(next.step) || next.attempts || 0;
     next.sessionId = next.sessionId || createOpaqueId("session");
     next.mock = normalizeMockState(input?.mock);
+    next.questBookmarks = {};
+    next.questChoices = Object.fromEntries(Object.entries(input?.questChoices || {})
+      .filter(([key, value]) => key.length < 200 && typeof value === "string" && value.length <= 1000).slice(-60));
+    if (previousExamContentVersion === EXAM_CONTENT_VERSION && input?.questBookmarks) {
+      for (const key of Object.keys(REVIEW_LABELS)) {
+        const mark = input.questBookmarks[key];
+        if (mark?.scope === input.studyScope && (key === "pass" || mark.day === todayKey()) && ORDER.includes(mark.id)) {
+          next.questBookmarks[key] = mark;
+        }
+      }
+      for (const chapter of CURRICULUM_CHAPTERS) {
+        const mark = input.questBookmarks[chapter.id];
+        if (!mark || !chapter.ids.includes(mark.id)) continue;
+        next.questBookmarks[chapter.id] = {
+          id: mark.id,
+          answered: mark.answered?.id === mark.id ? mark.answered : null,
+          cut: mark.cut?.id === mark.id ? mark.cut : null,
+          at: Number(mark.at) || 0
+        };
+      }
+    }
+    next.questFocus = typeof input?.questFocus === "string" ? input.questFocus.slice(0, 100) : "";
     next.mockHistory = normalizeMockHistory(input?.mockHistory);
     next.officialExamHistory = normalizeOfficialExamHistory(input?.officialExamHistory);
     next.officialExamSession = normalizeOfficialExamSession(input?.officialExamSession);
@@ -3252,7 +2899,7 @@
     const requestedMock = input?.runMode === RUN_MODE_MOCK && mockFormById(next.mock.formId);
     const requestedChapterModeId = String(input?.chapterModeId || "").slice(0, 80);
     const requestedChapter = CHAPTERS.find((chapter) => chapter.id === requestedChapterModeId);
-    next.runMode = FIRST_PASS_PARAM || next.runMode === RUN_MODE_FIRST_PASS
+    next.runMode = next.runMode === RUN_MODE_FIRST_PASS
       ? RUN_MODE_FIRST_PASS
       : requestedMock
         ? RUN_MODE_MOCK
@@ -4551,6 +4198,13 @@
   }
 
   function renderSaveProtectionStatus() {
+    const warning = $("#questSaveWarning");
+    if (warning) {
+      warning.hidden = !lastSaveError;
+      warning.querySelector("span").textContent = lastSaveError
+        ? (saveStoreSession.writeBlocked ? "新しい保存形式を保護中です。アプリを更新してください。"
+          : "保存できませんでした。空き容量や別タブを確認し、もう一度操作してください。") : "";
+    }
     if (!elements.saveProtectionStatus) return;
     const previous = SAVE_STORE?.getPrevious(localStorage, STORAGE_ID);
     const canRestore = Boolean(previous);
@@ -5238,6 +4892,165 @@
     return state.runMode === RUN_MODE_MOCK && Boolean(mockFormById(state.mock?.formId));
   }
 
+  function validPauseTime(value) {
+    return Number.isFinite(Date.parse(value || "")) ? String(value).slice(0, 40) : "";
+  }
+
+  function pauseTimer(session) {
+    if (!session.pausedAt) session.pausedAt = new Date().toISOString();
+  }
+
+  function resumeTimer(session) {
+    if (!session.pausedAt) return;
+    session.pausedMs = (session.pausedMs || 0) + Math.max(0, Date.now() - Date.parse(session.pausedAt));
+    session.pausedAt = "";
+  }
+
+  function trainingElapsed(session, start, end = Date.now()) {
+    const stop = session.pausedAt ? Date.parse(session.pausedAt) : end;
+    return Math.max(0, stop - Date.parse(start) - (session.pausedMs || 0));
+  }
+
+  function pendingMock() {
+    return Boolean(state.mock?.startedAt && !state.mock.finalized && mockFormById(state.mock.formId));
+  }
+
+  function questSessions() {
+    const list = [state.practicalDrill, ...Object.values(state.practicalDrill.paused || {})]
+      .filter(drillSlot).map((drill) => ({
+        slot: drillSlot(drill),
+        title: ({ taxOther: "税", reform2026: "2026法改正", vocabulary: "用語4択" })[drillSlot(drill)] ||
+          activeLearningSession(drillSlot(drill)).label.replace(/^進行中の/, ""),
+        count: `${drill.position + 1} / ${drill.queue.length}問`
+      }));
+    const calc = state.calculationDrill;
+    if (["active", "retry"].includes(calc.stage)) {
+      list.push({ slot: "calculation", title: "計算・金額", count: `${calc.position + 1} / ${calc.queue.length}問` });
+    }
+    if (pendingMock()) {
+      list.push({ slot: "mock", title: "模試", count: `${state.mock.position + 1} / ${examProfileQuestionCount(state.mock.examProfile)}問` });
+    }
+    for (const [slot, title] of Object.entries(REVIEW_LABELS)) {
+      const mark = state.questBookmarks[slot];
+      if (mark) list.push({ slot, title, count: mark.answered ? "解答の確認" : "解答の続き" });
+    }
+    return list;
+  }
+
+  function recentQuest() {
+    if (state.officialExamSession) return null;
+    const mark = state.questBookmarks[state.questFocus];
+    const chapter = mark && CURRICULUM_CHAPTERS.find((item) => item.id === state.questFocus);
+    if (chapter) {
+      return { slot: chapter.id, title: chapter.topicLabel || chapter.label, unit: true };
+    }
+    return questSessions().find((item) => item.slot === state.questFocus) || null;
+  }
+
+  // 単元は問題と解答だけを覚え、経験値・正答数などの集計は巻き戻さない。
+  function rememberChapter() {
+    const chapter = chapterModeChapter();
+    if (!chapter?.textbookPart) return;
+    if (state.finished) {
+      delete state.questBookmarks[chapter.id];
+      return;
+    }
+    state.questBookmarks[chapter.id] = {
+      id: currentId(), answered: state.answered, cut: state.activeCutCheck, at: Date.now()
+    };
+  }
+
+  function choiceKey(play) {
+    const d = state.practicalDrill;
+    if (play === "drill") return [drillSlot(d), d.presentationKey, d.stage, d.position, d.queue[d.position]].join("/");
+    return [isMockMode() ? state.mock.startedAt : state.chapterModeId || state.questFocus, currentId()].join("/");
+  }
+
+  function pauseQuest(play, page) {
+    const drill = state.practicalDrill;
+    const inMock = isMockMode();
+    const inCalc = page === "calculationDrillPanel";
+    const timed = isRestrictionExamDrill(drill) && drillSlot(drill) && !drill.pausedAt;
+    if (!inMock && !play && !inCalc && !timed) return true;
+    const previous = cloneStateForSync(state);
+    if (play) {
+      const draft = window.TAKKEN_ANSWER_CHECK?.pendingText();
+      const key = choiceKey(play);
+      if (draft) state.questChoices[key] = draft;
+      else delete state.questChoices[key];
+    }
+    if (timed) pauseTimer(drill);
+    if (inMock) {
+      if (!state.mock.finalized) pauseTimer(state.mock);
+      state.questFocus = state.mock.finalized ? "" : "mock";
+      state.runMode = "quest";
+      state.chapterModeId = "";
+      state.index = 0;
+      state.finished = false;
+      state.answered = null;
+      state.activeCutCheck = null;
+    } else if (play === "chapter") {
+      rememberChapter();
+      const slot = state.chapterModeId || (isFirstPassMode() ? "pass" : state.questFocus === "weak" ? "weak" : "daily");
+      if (!state.chapterModeId) {
+        if (state.finished) delete state.questBookmarks[slot];
+        else state.questBookmarks[slot] = {
+          id: currentId(), answered: state.answered, cut: state.activeCutCheck, scope: state.studyScope, day: todayKey()
+        };
+      }
+      state.questFocus = state.finished ? "" : slot;
+    } else if (play === "drill") {
+      state.questFocus = drillSlot(drill);
+    } else if (inCalc && ["active", "retry"].includes(state.calculationDrill.stage)) {
+      state.questFocus = "calculation";
+    }
+    if (!saveState()) {
+      state = previous;
+      return false;
+    }
+    if (inMock) {
+      setFirstPassUrl(false);
+      render();
+    }
+    return true;
+  }
+
+  function resumeQuest(slot) {
+    if (Object.hasOwn(REVIEW_LABELS, slot)) return resumeReview(slot);
+    if (slot === "mock" && pendingMock()) return startMock(state.mock.formId);
+    if (slot === "calculation") return openCalculationDrill();
+    const index = CHAPTERS.findIndex((chapter) => chapter.id === slot && state.questBookmarks[slot]);
+    if (index >= 0) {
+      if (selectChapter(index, { fromPath: true }) !== false) window.TAKKEN_QUEST_HOME?.showChapter();
+      return;
+    }
+    return resumeActiveLearningSession(slot);
+  }
+
+  function resumeReview(slot) {
+    const mark = state.questBookmarks[slot];
+    if (!mark || !document.body.dataset.questView || isMockMode() || state.officialExamSession) return false;
+    const previous = cloneStateForSync(state);
+    rememberChapter();
+    state.questFocus = slot;
+    state.runMode = slot === "pass" ? RUN_MODE_FIRST_PASS : "quest";
+    state.chapterModeId = "";
+    state.index = ORDER.indexOf(mark.id);
+    state.answered = mark.answered;
+    state.activeCutCheck = mark.cut;
+    state.finished = false;
+    state.questCompletion = null;
+    delete state.questBookmarks[slot];
+    if (!saveState()) {
+      state = previous;
+      return true;
+    }
+    setFirstPassUrl(slot === "pass");
+    render();
+    window.TAKKEN_QUEST_HOME.showChapter();
+    return true;
+  }
+
   function drillSlot(drill) {
     if (!["active", "retry"].includes(drill?.stage)) return "";
     if (drill.bankId === SUBJECT_SPRINT_BANK_ID) return drill.scope;
@@ -5258,9 +5071,15 @@
     const drill = state.practicalDrill;
     const current = drillSlot(drill);
     const paused = { ...drill.paused };
-    if (current) paused[current] = drillSession(drill);
+    if (current) {
+      paused[current] = drillSession(drill);
+      if (isRestrictionExamDrill(drill)) pauseTimer(paused[current]);
+    }
     delete paused[slot];
-    return { ...drill, ...drill.paused?.[slot], paused };
+    state.questFocus = slot;
+    const next = { ...drill, pausedAt: "", pausedMs: 0, ...drill.paused?.[slot], paused };
+    resumeTimer(next);
+    return next;
   }
 
   function activeLearningSession(slot) {
@@ -5312,11 +5131,14 @@
   function resumeActiveLearningSession(slot) {
     const active = activeLearningSession(slot);
     if (!active) return false;
-    if (active.kind === "practical" && slot && slot !== drillSlot(state.practicalDrill)) {
-      const previous = state.practicalDrill;
-      state.practicalDrill = switchDrill(slot);
+    if (active.kind === "practical") {
+      const target = slot || drillSlot(state.practicalDrill);
+      const previous = cloneStateForSync(state);
+      if (target !== drillSlot(state.practicalDrill)) state.practicalDrill = switchDrill(target);
+      else resumeTimer(state.practicalDrill);
+      state.questFocus = target;
       if (!saveState()) {
-        state.practicalDrill = previous;
+        state = previous;
         setTodayCommandStatus("分野の切り替えを保存できませんでした。", true);
         return true;
       }
@@ -5441,7 +5263,7 @@
   function mockElapsedMs() {
     if (state.mock?.finalized) return Math.max(0, Number(state.mock.elapsedMs) || 0);
     const startedAt = Date.parse(state.mock?.startedAt || "");
-    return Number.isFinite(startedAt) ? Math.max(0, Date.now() - startedAt) : 0;
+    return Number.isFinite(startedAt) ? trainingElapsed(state.mock, state.mock.startedAt) : 0;
   }
 
   function formatElapsed(ms) {
@@ -7539,6 +7361,10 @@
     } else if (action === "law-gate") {
       startCurrentLawGate();
     } else if (action === "mock") {
+      if (pendingMock()) {
+        startMock(state.mock.formId);
+        return true;
+      }
       const snapshot = passReadinessSnapshot();
       if (["choice", "required-full-mock"].includes(snapshot?.dailyPlan?.mode)) {
         setMissionForDate(todayKey(), { sundayMode: "full-mock" });
@@ -7577,7 +7403,7 @@
 
   function changeExamProfile() {
     const requested = normalizeExamProfile(elements.examProfileSelect?.value);
-    if (activeLearningSession()) {
+    if (activeLearningSession() || pendingMock()) {
       if (elements.examProfileSelect) elements.examProfileSelect.value = state.examProfile;
       setTodayCommandStatus("進行中のセットを終えてから受験区分を変更してください。", true);
       return;
@@ -8026,8 +7852,9 @@
         : `令和実戦${snapshot.examProfile.questions}問で現在地を測る`
     );
     if (elements.passMockAction) elements.passMockAction.disabled = Boolean(active);
-    setPassCommandAction(elements.questExamStart, active ? "resume" : "mock",
-      active ? activeResumeLabel(active) : `令和実戦${snapshot.examProfile.questions}問を始める`);
+    setPassCommandAction(elements.questExamStart, state.officialExamSession ? "resume" : "mock",
+      state.officialExamSession ? activeResumeLabel(active) : pendingMock()
+        ? `模試の続きから再開（${state.mock.position + 1}問目）` : `令和実戦${snapshot.examProfile.questions}問を始める`);
     setPassCommandAction(
       elements.passLawGateAction,
       "law-gate",
@@ -8757,19 +8584,25 @@
 
   function goToQuestion(id, { scrollMode = "top" } = {}) {
     const nextIndex = ORDER.indexOf(id);
-    if (nextIndex < 0) return;
+    if (nextIndex < 0) return false;
+    const previous = cloneStateForSync(state);
     state.index = nextIndex;
     state.answered = null;
     state.activeCutCheck = null;
     state.finished = false;
     state.questCompletion = null;
-    saveState();
+    if (!saveState()) {
+      state = previous;
+      return false;
+    }
     render();
+    if (document.body.dataset.questView === "page") window.TAKKEN_QUEST_HOME?.showChapter();
     if (scrollMode === "question") {
       revealCurrentQuestionAfterAdvance();
     } else {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+    return true;
   }
 
   function formatCalculationValue(value, unit = "円") {
@@ -8897,6 +8730,7 @@
     const drill = state.calculationDrill;
     const item = currentCalculationQuestion();
     if (!item || drill.currentAttempt || !Number.isInteger(selected) || selected < 0 || selected > 3) return;
+    const before = cloneStateForSync(state);
     const selectedChoiceTop = elements.calculationDrillChoices
       ?.querySelectorAll(".calculation-drill-choice")[selected]
       ?.getBoundingClientRect().top;
@@ -8930,16 +8764,13 @@
       drill.retryIds = addCalculationId(drill.retryIds, item.id);
       drill.masteredIds = removeCalculationId(drill.masteredIds, item.id);
     }
-    const calculationSaved = saveState();
-    if (calculationSaved) window.TAKKEN_USAGE_COUNTS?.firstAnswer();
-    renderCalculationDrill();
-    if (calculationSaved) {
-      FEEL?.onAnswer({
-        correct,
-        today: todayKey(),
-        anchor: elements.calculationDrillChoices?.querySelectorAll(".calculation-drill-choice")[selected]
-      });
-    }
+    if (!commitCalculation(before)) return;
+    window.TAKKEN_USAGE_COUNTS?.firstAnswer();
+    FEEL?.onAnswer({
+      correct,
+      today: todayKey(),
+      anchor: elements.calculationDrillChoices?.querySelectorAll(".calculation-drill-choice")[selected]
+    });
     const keepSelectedChoiceInPlace = () => {
       if (state.calculationDrill?.currentAttempt?.id !== item.id || !Number.isFinite(selectedChoiceTop)) return;
       const renderedChoice = elements.calculationDrillChoices
@@ -8955,11 +8786,20 @@
     });
   }
 
+  function commitCalculation(before) {
+    state.questFocus = "calculation";
+    const saved = saveState();
+    if (!saved) state = before;
+    renderCalculationDrill();
+    return saved;
+  }
+
   function setCalculationConfidence(confidence) {
     const drill = state.calculationDrill;
     const attempt = drill.currentAttempt;
     const item = currentCalculationQuestion();
     if (!item || !attempt?.correct || !["confident", "uncertain"].includes(confidence)) return;
+    const before = cloneStateForSync(state);
     const history = drill.history[item.id];
     if (attempt.confidence === "uncertain" && history) {
       history.uncertain = Math.max(0, (history.uncertain || 0) - 1);
@@ -8976,11 +8816,11 @@
       drill.retryIds = removeCalculationId(drill.retryIds, item.id);
       drill.masteredIds = addCalculationId(drill.masteredIds, item.id);
     }
-    saveState();
-    renderCalculationDrill();
+    commitCalculation(before);
   }
 
   function advanceCalculationDrill() {
+    const before = cloneStateForSync(state);
     const drill = state.calculationDrill;
     if (!drill.currentAttempt || (drill.currentAttempt.correct && !drill.currentAttempt.confidence)) return;
     if (drill.position + 1 < drill.queue.length) {
@@ -8998,8 +8838,7 @@
       drill.currentAttempt = null;
       drill.completedAt = new Date().toISOString();
     }
-    saveState();
-    renderCalculationDrill();
+    if (!commitCalculation(before)) return;
     renderPassPlan();
     window.requestAnimationFrame(() => {
       if (["active", "retry"].includes(drill.stage)) {
@@ -9012,6 +8851,7 @@
   }
 
   function startCalculationDrill() {
+    const before = cloneStateForSync(state);
     state.calculationDrill = {
       ...state.calculationDrill,
       version: CALCULATION_DRILL?.VERSION || 1,
@@ -9023,8 +8863,7 @@
       completedAt: ""
     };
     if (elements.calculationDrillPanel) elements.calculationDrillPanel.open = true;
-    saveState();
-    renderCalculationDrill();
+    if (!commitCalculation(before)) return;
     renderPassPlan();
     window.requestAnimationFrame(() =>
       elements.calculationDrillPanel?.scrollIntoView({ block: "start", behavior: "smooth" })
@@ -9406,7 +9245,7 @@
     const firstPass = drill.sessionIds
       .map((id) => answers[id])
       .filter(Boolean);
-    const elapsedMs = Math.max(0, Date.parse(completedAt) - Date.parse(drill.sessionStartedAt));
+    const elapsedMs = trainingElapsed(drill, drill.sessionStartedAt, Date.parse(completedAt));
     if (!Number.isFinite(elapsedMs)) return null;
     return normalizeRestrictionExamResult({
       presentationKey: drill.presentationKey,
@@ -9436,7 +9275,7 @@
     }
     const startedAt = Date.parse(drill.sessionStartedAt || "");
     if (!Number.isFinite(startedAt)) return `残り ${RESTRICTION_EXAM_TARGET_MINUTES}:00`;
-    const remainingMs = RESTRICTION_EXAM_TARGET_MS - Math.max(0, Date.now() - startedAt);
+    const remainingMs = RESTRICTION_EXAM_TARGET_MS - trainingElapsed(drill, drill.sessionStartedAt);
     return remainingMs >= 0
       ? `残り ${formatElapsed(remainingMs)}`
       : `超過 +${formatElapsed(Math.abs(remainingMs))}`;
@@ -9449,7 +9288,7 @@
     const result = currentRestrictionExamResult(drill);
     const over = result
       ? result.elapsedMs > RESTRICTION_EXAM_TARGET_MS
-      : Date.now() - Date.parse(drill.sessionStartedAt || "") > RESTRICTION_EXAM_TARGET_MS;
+      : trainingElapsed(drill, drill.sessionStartedAt) > RESTRICTION_EXAM_TARGET_MS;
     elements.practicalDrillRetryStatus.classList.toggle("is-over", Boolean(over));
     elements.practicalDrillRetryStatus.textContent =
       `${restrictionExamTimeText(drill)}・再出題 ${sessionRetryCount}`;
@@ -10343,7 +10182,7 @@
     const unitSession = drill.unitId
       ? activePracticalUnits(drill).find((unit) => unit.id === drill.unitId)
       : null;
-    if (!idle && elements.practicalDrillPanel) elements.practicalDrillPanel.open = true;
+    if (!idle && elements.practicalDrillPanel && !document.body.dataset.questView) elements.practicalDrillPanel.open = true;
     elements.practicalDrillOverview.hidden = !idle;
     elements.practicalDrillSession.hidden = idle || complete;
     elements.practicalDrillComplete.hidden = !complete;
@@ -10647,7 +10486,9 @@
   function focusCurrentPracticalContext({ force = false } = {}) {
     const drill = state.practicalDrill;
     if (!["active", "retry"].includes(drill?.stage)) return;
+    if (force) window.TAKKEN_QUEST_HOME?.showDrill();
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      if (document.body.dataset.questView && document.body.dataset.questPlay !== "drill") return;
       const activeElement = document.activeElement;
       const unrelatedControlHasFocus = activeElement &&
         activeElement !== document.body &&
@@ -11708,17 +11549,12 @@
     };
   }
 
-  function vocabularyBlockingSession() {
-    return activeLearningSession() || (["active", "retry"].includes(state.calculationDrill?.stage)
-      ? { kind: "calculation", label: "進行中の計算・金額特訓" } : null);
-  }
-
   function renderVocabulary() {
     if (!elements.vocabularyStart) return;
     const summary = vocabularySummary();
     const total = VOCABULARY_QUESTIONS.length;
-    const active = vocabularyBlockingSession();
-    const vocabularyActive = state.practicalDrill.bankId === VOCABULARY_BANK_ID && active?.kind === "practical";
+    const active = activeLearningSession(VOCABULARY_BANK_ID);
+    const vocabularyActive = active?.kind === "practical";
     elements.vocabularyContacted.textContent = `${summary.contacted} / ${total}`;
     elements.vocabularyGrounded.textContent = `${summary.grounded} / ${total}`;
     elements.vocabularyRetained.textContent = `${summary.retained} / ${total}`;
@@ -11741,20 +11577,13 @@
     elements.vocabularyStart.textContent = vocabularyActive ? "語彙4択の続きから再開"
       : active ? "進行中のセットを再開" : "用語10問を始める";
     elements.vocabularyStatus.textContent = vocabularyActive
-      ? `第${state.practicalDrill.position + 1}問から再開できます。解答・再出題も保存済みです。`
+      ? `第${drillFor(VOCABULARY_BANK_ID).position + 1}問から再開できます。解答・再出題も保存済みです。`
       : active ? `${active.label}を先に再開します。終わった後に語彙4択を選べます。`
       : `全${total}問。未接触${total - summary.contacted}問、要復習${summary.review}問。用語だけの記録です。`;
   }
 
   function startVocabularySession(requestedPreset) {
-    if (state.practicalDrill.paused?.[VOCABULARY_BANK_ID]) return resumeActiveLearningSession(VOCABULARY_BANK_ID);
-    if (vocabularyBlockingSession()?.kind === "calculation") {
-      renderCalculationDrill();
-      focusStudyNavigationTarget(elements.calculationDrillPanel, { focusSelector: "#calculationDrillPrompt" });
-      setTodayCommandStatus("進行中の計算・金額特訓を保存位置から再開します。完了後に語彙4択を選べます。");
-      return;
-    }
-    if (resumeActiveLearningSession()) return;
+    if (resumeActiveLearningSession(VOCABULARY_BANK_ID)) return;
     const preset = normalizeVocabularyPreset(requestedPreset || {
       mode: elements.vocabularyMode.value,
       topicId: elements.vocabularyTopic.value,
@@ -11777,7 +11606,7 @@
       .slice(0, size).map((question) => question.id);
     if (!queue.length) return;
     state.practicalDrill = {
-      ...state.practicalDrill,
+      ...switchDrill(VOCABULARY_BANK_ID),
       bankId: VOCABULARY_BANK_ID, bankVersion: VOCABULARY_BANK.VERSION, planMode: "vocabulary",
       vocabularyPreset: preset, presentationKey: sessionKey, presentationOverrides: {},
       stage: "active", scope: "vocabulary", unitId: preset.mode === "topic" ? preset.topicId : "",
@@ -11821,8 +11650,8 @@
     if (!elements.reformStart) return;
     const summary = reformSummary();
     const total = REFORM_2026_QUESTIONS.length;
-    const active = vocabularyBlockingSession();
-    const reformActive = state.practicalDrill.bankId === REFORM_2026_BANK_ID && active?.kind === "practical";
+    const active = activeLearningSession(REFORM_2026_BANK_ID);
+    const reformActive = active?.kind === "practical";
     elements.reformContacted.textContent = `${summary.contacted} / ${total}`;
     elements.reformGrounded.textContent = `${summary.grounded} / ${total}`;
     elements.reformRetained.textContent = `${summary.retained} / ${total}`;
@@ -11845,13 +11674,13 @@
     elements.reformStart.textContent = reformActive ? "法改正ノックの続きから再開"
       : active ? "進行中のセットを再開" : "法改正10問を始める";
     elements.reformStatus.textContent = reformActive
-      ? `第${state.practicalDrill.position + 1}問から再開できます。解答・手応え・再出題を保存済みです。`
+      ? `第${drillFor(REFORM_2026_BANK_ID).position + 1}問から再開できます。解答・手応え・再出題を保存済みです。`
       : active ? `${active.label}を先に再開します。完了後に法改正ノックを選べます。`
       : `全${total}問・${REFORM_2026_TOPICS.length}テーマ。未接触${total - summary.contacted}問、要復習${summary.review}問。法改正だけの記録です。`;
   }
 
   function updateReformPreset() {
-    if (vocabularyBlockingSession()) return;
+    if (activeLearningSession(REFORM_2026_BANK_ID)) return;
     const previousState = cloneStateForSync(state);
     state.practicalDrill.reformPreset = normalizeReformPreset({
       mode: elements.reformMode.value,
@@ -11866,14 +11695,7 @@
   }
 
   function startReformSession(requestedPreset) {
-    if (state.practicalDrill.paused?.[REFORM_2026_BANK_ID]) return resumeActiveLearningSession(REFORM_2026_BANK_ID);
-    if (vocabularyBlockingSession()?.kind === "calculation") {
-      renderCalculationDrill();
-      focusStudyNavigationTarget(elements.calculationDrillPanel, { focusSelector: "#calculationDrillPrompt" });
-      setTodayCommandStatus("進行中の計算・金額特訓を保存位置から再開します。完了後に法改正ノックを選べます。");
-      return;
-    }
-    if (resumeActiveLearningSession()) return;
+    if (resumeActiveLearningSession(REFORM_2026_BANK_ID)) return;
     const preset = normalizeReformPreset(requestedPreset || state.practicalDrill.reformPreset);
     const previousState = cloneStateForSync(state);
     const eligible = REFORM_2026_QUESTIONS.filter((question) => preset.mode !== "topic" || question.unitId === preset.topicId);
@@ -11883,7 +11705,7 @@
     });
     if (!queue.length) return;
     state.practicalDrill = {
-      ...state.practicalDrill,
+      ...switchDrill(REFORM_2026_BANK_ID),
       bankId: REFORM_2026_BANK_ID, bankVersion: REFORM_2026_BANK.VERSION, planMode: "reform",
       reformPreset: preset, presentationKey: sessionKey, presentationOverrides: {},
       stage: "active", scope: REFORM_2026_BANK_ID, unitId: preset.mode === "topic" ? preset.topicId : "",
@@ -12194,6 +12016,7 @@
     const recordedConfidence = predictedConfidence === "confident" ? "confident" : "uncertain";
     const predictedWithoutGrounding = forecastSession && predictedConfidence !== "confident";
     const previousState = cloneStateForSync(state);
+    delete state.questChoices[choiceKey("drill")];
     const correct = selected === question.answer;
     const answeredAt = new Date().toISOString();
     const previous = drill.history[question.id] || {
@@ -12433,6 +12256,7 @@
 
   function pausePracticalDrill() {
     if (!["active", "retry"].includes(state.practicalDrill?.stage)) return;
+    if (isRestrictionExamDrill() && !pauseQuest("drill")) return;
     if (elements.practicalDrillPanel) elements.practicalDrillPanel.open = false;
     setTodayCommandStatus("セットを一時停止しました。次は保存位置から再開します。");
     window.requestAnimationFrame(() => {
@@ -13948,6 +13772,8 @@
 
   function renderQuestPanel() {
     if (!elements.dailyQuestTitle) return;
+    if (elements.mockCaseButton) elements.mockCaseButton.textContent =
+      pendingMock() && state.mock.formId === "case-form-2026-a" && !isMockMode() ? "事例実戦Aを再開" : "新・事例実戦A";
     state.daily = normalizeDailyState(state.daily);
     elements.questCard?.classList.toggle("is-mock", isMockMode());
     elements.questCard?.classList.toggle("is-first-pass", isFirstPassMode());
@@ -14072,6 +13898,12 @@
     const reviewDue = spacedReviewIds().length;
     elements.weakQuestButton.textContent = reviewDue ? `期限の復習 ${reviewDue}問` : "弱点狩り";
     elements.weakQuestButton.disabled = !reviewDue && !readySpacedRetry() && weakIds().length === 0;
+    for (const [key, button] of [["daily", elements.dailyQuestButton], ["weak", elements.weakQuestButton], ["pass", elements.passQuestButton]]) {
+      if (button && state.questBookmarks[key]) {
+        button.textContent = REVIEW_LABELS[key] + "を再開";
+        button.disabled = false;
+      }
+    }
   }
 
   function dailyQuestIsComplete() {
@@ -14494,12 +14326,29 @@
 
   function selectChapter(chapterIndex, { fromPath = false } = {}) {
     const chapter = CHAPTERS[chapterIndex];
-    if (!chapter) return;
+    if (!chapter) return false;
     if (fromPath && !state.finished && chapterModeChapter() === chapter) return;
+    const previous = cloneStateForSync(state);
+    rememberChapter();
     selectedTextbookChapterId = chapter.textbookPart ? chapter.id : "";
     state.runMode = RUN_MODE_CHAPTER;
     state.chapterModeId = chapter.id;
+    state.questFocus = chapter.id;
     setFirstPassUrl(false);
+    const mark = fromPath && state.questBookmarks[chapter.id];
+    if (mark && chapter.ids.includes(mark.id)) {
+      state.index = ORDER.indexOf(mark.id);
+      state.answered = mark.answered;
+      state.activeCutCheck = mark.cut;
+      state.finished = false;
+      state.questCompletion = null;
+      if (!saveState()) {
+        state = previous;
+        return false;
+      }
+      render();
+      return true;
+    }
     const isLegacyChapter = chapter.ids.every((id) => LEGACY_ID_SET.has(id));
     const nextId = isLegacyChapter
       ? chapter.ids.find((id) => !isContacted(id)) ||
@@ -14508,7 +14357,11 @@
           (Number(statsFor(a).lastStep) || 0) - (Number(statsFor(b).lastStep) || 0)
         )[0]
       : chapter.ids.find((id) => fromPath ? !isContacted(id) : !answeredToday(id) && !isRetained(id)) || chapter.ids[0];
-    goToQuestion(nextId);
+    if (!goToQuestion(nextId)) {
+      state = previous;
+      return false;
+    }
+    return true;
   }
 
   function setStudyScope(scopeId) {
@@ -14548,14 +14401,17 @@
   }
 
   function jumpToWeakPoint() {
+    if (resumeReview("weak")) return;
     if (spacedReviewIds().length || (state.daily.planMode === "spaced" && nextDailyQuestId())) {
       startSpacedReviewQuest();
       return;
     }
-    if (resumeActiveLearningSession()) return;
+    if (state.officialExamSession && resumeActiveLearningSession()) return;
     const targets = weakIds().filter((id) => !pendingSpacedRetry(id));
     const nextId = readySpacedRetry() || targets.find((id) => id !== currentId()) || targets[0];
     if (!nextId) return;
+    rememberChapter();
+    state.questFocus = "weak";
     state.runMode = "quest";
     state.chapterModeId = "";
     setFirstPassUrl(false);
@@ -14606,6 +14462,9 @@
   }
 
   function startDailyQuest() {
+    if (resumeReview("daily")) return;
+    rememberChapter();
+    state.questFocus = "daily";
     state.runMode = "quest";
     state.chapterModeId = "";
     setFirstPassUrl(false);
@@ -14636,7 +14495,7 @@
   }
 
   function startSpacedReviewQuest() {
-    if (resumeActiveLearningSession()) return;
+    if (state.officialExamSession && resumeActiveLearningSession()) return;
     if (state.daily.planMode !== "spaced" || !nextDailyQuestId()) {
       const plan = focusedQuestPlan(state.studyScope, true);
       if (!plan.ids.length) return;
@@ -14658,6 +14517,9 @@
   }
 
   function startFirstPass() {
+    if (resumeReview("pass")) return;
+    rememberChapter();
+    state.questFocus = "pass";
     state.dailyFinishedDate = "";
     state.runMode = RUN_MODE_FIRST_PASS;
     state.chapterModeId = "";
@@ -14687,47 +14549,55 @@
     state.finished = false;
     saveState();
     render();
+    window.TAKKEN_QUEST_HOME?.showChapter();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function startMock(formId) {
-    const active = activeLearningSession();
-    if (active && active.kind !== "mock") {
+    if (state.officialExamSession) {
       resumeActiveLearningSession();
       return;
     }
     const form = mockFormById(formId);
     if (!form) return;
-    const examProfile = normalizeExamProfile(state.examProfile);
+    const resume = pendingMock() && state.mock.formId === formId && !isMockMode();
+    const examProfile = normalizeExamProfile(resume ? state.mock.examProfile : state.examProfile);
     const formIds = mockIdsForForm(form, examProfile);
     if (formIds.length !== examProfileQuestionCount(examProfile)) return;
-    const activeAttempt = isMockMode() && !state.mock.finalized && mockAnsweredCount() > 0;
+    const activeAttempt = !resume && pendingMock() && state.mock.results.length > 0;
     if (
       activeAttempt &&
-      !window.confirm(`${mockFormShortLabel()}の途中結果を破棄して${form.label}を最初から開始する？`)
+      !window.confirm(`${mockFormShortLabel(mockFormById(state.mock.formId))}の途中結果を破棄して${form.label}を最初から開始する？`)
     ) {
       return;
     }
+    const previous = cloneStateForSync(state);
+    rememberChapter();
     state.runMode = RUN_MODE_MOCK;
+    state.questFocus = "mock";
     state.chapterModeId = "";
-    state.mock = {
-      ...createMockState(form.id, examProfile),
-      startedAt: new Date().toISOString()
-    };
-    state.index = ORDER.indexOf(formIds[0]);
-    state.answered = null;
+    if (resume) resumeTimer(state.mock);
+    else state.mock = { ...createMockState(form.id, examProfile), startedAt: new Date().toISOString() };
+    state.index = ORDER.indexOf(formIds[state.mock.position]);
+    const submitted = state.mock.results[state.mock.position];
+    state.answered = submitted
+      ? { id: submitted.id, selected: submitted.selected, correct: null, mock: true }
+      : null;
     state.activeCutCheck = null;
-    state.dailyFinishedDate = "";
     state.finished = false;
+    if (!saveState()) {
+      state = previous;
+      return;
+    }
     setFirstPassUrl(false);
-    saveState();
-    logStudyEvent("mock-start", {
+    logStudyEvent(resume ? "mock-resume" : "mock-start", {
       formId: form.id,
       examProfile,
       questionCount: formIds.length,
       durationMinutes: examProfileDurationMinutes(examProfile)
     });
     render();
+    window.TAKKEN_QUEST_HOME?.showChapter();
     revealCurrentQuestionAfterAdvance();
   }
 
@@ -14790,6 +14660,11 @@
 
   function tickMockTimer() {
     if (!isMockMode() || state.mock.finalized) return;
+    const timer = $("#questMockTime");
+    if (timer && !timer.hidden) {
+      timer.textContent = mockTimeText();
+      timer.dataset.over = String(timer.textContent.startsWith("超過"));
+    }
     if (elements.dailyWeakText) elements.dailyWeakText.textContent = mockTimeText();
     if (elements.streakText) elements.streakText.textContent = mockTimeText();
   }
@@ -14810,6 +14685,7 @@
     const selectedChoiceTop = elements.choices
       ?.querySelectorAll(".choice-button")[index]?.getBoundingClientRect().top;
     const previousState = cloneStateForSync(state);
+    delete state.questChoices[choiceKey("chapter")];
     const result = {
       id: question.id,
       selected: index,
@@ -14872,6 +14748,7 @@
       return;
     }
     const previousState = cloneStateForSync(state);
+    delete state.questChoices[choiceKey("chapter")];
     const isCorrect = index === question.answer;
     const cutCheckMissed = Boolean(cutCheck && !cutCheck.allCorrect);
     const wasMarked = Boolean(state.marked[question.id]);
@@ -15425,11 +15302,16 @@
         finishMock();
         return;
       }
+      const previous = cloneStateForSync(state);
       state.mock.position += 1;
       state.index = ORDER.indexOf(ids[state.mock.position]);
       state.answered = null;
       state.activeCutCheck = null;
-      saveState();
+      if (!saveState()) {
+        state = previous;
+        render();
+        return;
+      }
       render();
       revealCurrentQuestionAfterAdvance();
       return;
@@ -15499,6 +15381,7 @@
     const form = currentMockForm();
     const formIds = mockQuestionIds();
     if (!form || state.mock.finalized || state.mock.results.length !== formIds.length) return;
+    const previousState = cloneStateForSync(state);
     const finishedAt = new Date().toISOString();
     const elapsedMs = mockElapsedMs();
     const results = state.mock.results.map((result) => ({ ...result }));
@@ -15583,7 +15466,11 @@
     state.answered = null;
     state.activeCutCheck = null;
     state.finished = true;
-    saveState();
+    if (!saveState()) {
+      state = previousState;
+      render();
+      return;
+    }
     logStudyEvent("mock-complete", {
       formId: form.id,
       score,
@@ -15768,7 +15655,8 @@
           ? "条件差を判断する独自の事例演習です。本試験の何点相当かは換算できません。初見実力は未見の公式過去問で確認します。"
           : "基礎・既習命題の再構成による練習結果です。出題範囲や難易度に偏りがあり、本試験の安全圏判定には使いません。" }));
       const meta = resultElement("div", { className: "mock-result-meta" });
-      [["経過時間（中断を含む）", formatElapsed(state.mock.elapsedMs)], ["誤答", `${wrongResults.length}問`], ["基礎弱点へ登録", `${weakSourceCount}論点`]].forEach(([label, value]) => {
+      const timeLabel = state.mock.pausedMs ? "解答時間（中断を除く）" : "経過時間（中断を含む）";
+      [[timeLabel, formatElapsed(state.mock.elapsedMs)], ["誤答", `${wrongResults.length}問`], ["基礎弱点へ登録", `${weakSourceCount}論点`]].forEach(([label, value]) => {
         const item = resultElement("span", { text: `${label} ` });
         item.append(resultElement("strong", { text: value }));
         meta.append(item);
@@ -15881,12 +15769,7 @@
       });
     });
     $("#mockDailyButton")?.addEventListener("click", () => {
-      state.runMode = "quest";
-      state.chapterModeId = "";
-      state.finished = false;
-      state.answered = null;
-      setFirstPassUrl(false);
-      saveState();
+      if (!pauseQuest("chapter")) return;
       window.location.reload();
     });
   }
@@ -15921,6 +15804,7 @@
       : nextDescriptor?.button || "";
     const previousFinished = state.finished;
     state.finished = true;
+    if (isChapterMode()) delete state.questBookmarks[chapter.id];
     if (elements.answerDock) {
       elements.answerDock.hidden = true;
       document.body.classList.remove("has-answer-dock");
@@ -16401,7 +16285,11 @@
     elements.saveRestorePreviousButton?.addEventListener("click", restorePreviousSave);
     elements.saveImportButton?.addEventListener("click", () => elements.saveImportInput?.click());
     elements.saveImportInput?.addEventListener("change", importSaveFile);
-    elements.calculationDrillResetButton?.addEventListener("click", startCalculationDrill);
+    elements.calculationDrillResetButton?.addEventListener("click", () => {
+      if (["active", "retry"].includes(state.calculationDrill.stage) && state.calculationDrill.attempts &&
+          !window.confirm("計算の途中位置をリセットして1問目から始めますか？ 解答履歴は残ります。")) return;
+      startCalculationDrill();
+    });
     elements.calculationDrillRestartButton?.addEventListener("click", startCalculationDrill);
     elements.calculationDrillExitButton?.addEventListener("click", exitCalculationDrill);
     elements.calculationDrillNextButton?.addEventListener("click", advanceCalculationDrill);
