@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "version": "20270102-quest-review-64b591c618d4",
-  "digest": "sha256:64b591c618d4b357c182ff14fa9eddd17a5fbabaa8dca656aaa24ac1ed81d7fd",
+  "version": "20270102-quest-review-70e8f7a71bbe",
+  "digest": "sha256:70e8f7a71bbea0934931dedca4b7679aaea22f8fc2739c39e29e6a556f429210",
   "assetCount": 99,
   "assets": [
     {
       "path": "answer-check.js",
-      "sha256": "d8948de786162fc99e6d94d1a4fbed01e99841804814fe8357ab17a563f445af"
+      "sha256": "80d878a640583fb16ac602a9ccad35a84fd7ddcf3c45c9930967d7b8687683c9"
     },
     {
       "path": "app.js",
-      "sha256": "285e6cc9e289a6fd07ce41cc3a94fb05e735ac8d3721ab4ccb0edf12c48155eb"
+      "sha256": "dc6307dc46b85a82fefa80ce5398ba030b8705698a3b4d22e1cba08291815724"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -202,7 +202,7 @@
     },
     {
       "path": "feel.js",
-      "sha256": "d8db2f4ad0088adac5d548e5c1ddcdfcd15f94d02ba8bdca3e2e7dd0ceb32942"
+      "sha256": "fc09b613443fc44d2bad1d9916c416dcb1c4b9188326416e03c11d7fc3d4549b"
     },
     {
       "path": "guarantee-association-drill.js",
@@ -302,7 +302,7 @@
     },
     {
       "path": "reward-system.js",
-      "sha256": "bf8b3a1a40209275cf3a15c919ecc641d783f1ed5fccc9555971d3519e001db3"
+      "sha256": "e138947e19a7cea3361a0bb5bb37501f9277d0c874af160be024081940d089cc"
     },
     {
       "path": "rights-transfer-bank.js",
@@ -366,7 +366,7 @@
     },
     {
       "path": "state-sync.js",
-      "sha256": "8504e5e6824407b9991f05beb4a8f0fd2f50087bec9d180983510f1c48cc8aae"
+      "sha256": "489d9d000174faa176347ff707b7ff7eb15a9b15e37f30a5e8ddd4987ba302e7"
     },
     {
       "path": "styles.css",

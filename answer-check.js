@@ -104,7 +104,7 @@
     if (state.advancing && !done) {
       state.advancing = false;
       if (kind) root.TAKKEN_FEEL?.finishResult(Boolean(kind === "chapter"
-        ? $("[data-chapter-result]") : !$("#practicalDrillComplete").hidden));
+        ? $("[data-chapter-result], [data-daily-quest-result]") : !$("#practicalDrillComplete").hidden));
     }
     const active = Boolean(kind && choices.length);
     document.body.classList.toggle("qcheck-on", active);

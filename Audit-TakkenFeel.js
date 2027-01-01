@@ -90,7 +90,10 @@ const mockBody = app.slice(app.indexOf("  function answerMock(index) {"), app.in
 assert.ok(mockBody.length > 0, "answerMock must exist");
 assert.doesNotMatch(mockBody, /FEEL\?\.onAnswer/, "timed exams must not reveal correctness through sound or animation");
 const answerBody = app.slice(app.indexOf("  function answer(index) {"), app.indexOf("  function answer(index) {") + 20000);
-assert.ok(answerBody.indexOf("if (!saveState())") < answerBody.indexOf("FEEL?.onAnswer"), "feel only reacts after the answer is saved");
+const saved = answerBody.indexOf("const credited = saveEarnedXp(xpReward)");
+assert.ok(saved >= 0 && saved < answerBody.indexOf("xpReward = credited") &&
+  answerBody.indexOf("xpReward = credited") < answerBody.indexOf("FEEL?.onAnswer"),
+  "feel uses the XP actually credited after merging concurrent saves");
 const resetBody = app.slice(app.indexOf("  function resetAll() {"), app.indexOf("  function toggleMarked() {"));
 assert.ok(resetBody.indexOf("saveState({ replace: true") < resetBody.indexOf("FEEL?.clearHistory()"),
   "a full reset clears the feel streak history only after the main reset is saved");

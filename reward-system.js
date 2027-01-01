@@ -70,7 +70,47 @@
     return ARMORY_RANKS.find((item) => item.rank === safeRank + 1) || null;
   }
 
+  const PLAYER_RANKS = [
+    { level: 1, title: "見習い" },
+    { level: 3, title: "調査騎士" },
+    { level: 5, title: "権利攻略兵" },
+    { level: 8, title: "法令剣士" },
+    { level: 12, title: "四分野の守人" },
+    { level: 18, title: "合格執行官" },
+    { level: 25, title: "宅建英雄" },
+    { level: 35, title: "合格圏の覇者" }
+  ];
+
+  function xpNeededForLevel(level) {
+    return 260 + Math.max(0, level - 1) * 90;
+  }
+
+  function progressionForXp(totalXp) {
+    let level = 1;
+    let spentXp = 0;
+    let needed = xpNeededForLevel(level);
+    while (level < 99 && totalXp - spentXp >= needed) {
+      spentXp += needed;
+      level += 1;
+      needed = xpNeededForLevel(level);
+    }
+    return {
+      level,
+      currentXp: Math.max(0, totalXp - spentXp),
+      needed,
+      fill: Math.min(100, Math.max(0, ((totalXp - spentXp) / needed) * 100))
+    };
+  }
+
+  function rankBonusForLevels(previousLevel, nextLevel) {
+    const unlocked = PLAYER_RANKS.filter((rank) => rank.level > previousLevel && rank.level <= nextLevel);
+    return unlocked.length * BATTLE_REWARDS.titleUnlock.crystals;
+  }
+
   const api = {
+    PLAYER_RANKS,
+    progressionForXp,
+    rankBonusForLevels,
     VERSION,
     CHEST_TIERS,
     QUEST_REWARDS,

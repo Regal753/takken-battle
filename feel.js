@@ -622,9 +622,24 @@
     renderStreak();
   }
 
+  // 手応え・ミス分析の確定後に付く分も、解答数を変えずに結果へ反映する。
+  function addXp(amount, progression, day, levelUp) {
+    store = readStore();
+    if (store.days[day]) {
+      store.days[day].xp += amount;
+      writeStore();
+    }
+    if (lesson.answers) lesson.xp += amount;
+    if (pendingResult) pendingResult.progression = progression;
+    else {
+      popXp(amount);
+      if (levelUp) play("fanfare");
+    }
+  }
+
   // 保存成功時のみ。模試は対象外。
   function onAnswer({ correct, xp = 0, levelUp = false, chestOpened = false, questComplete = false,
-    progression = null, adventureDays = null, today = "", anchor = null, timed = false, deferResult = false } = {}) {
+    progression = null, adventureDays = null, today = "", anchor = null, timed = false, deferResult = false, deferRetry = false } = {}) {
     store = readStore();
     const isCorrect = correct === true;
     const gained = Math.max(0, Number(xp) || 0);
@@ -656,7 +671,7 @@
     renderStreak();
     renderLessonBar();
     const inLesson = root.TAKKEN_ANSWER_CHECK?.isOn();
-    const resultDue = !timed && (inLesson || !automated()) && shouldShowResult({ sessionAnswers: lesson.answers, questComplete });
+    const resultDue = !timed && !deferRetry && (inLesson || !automated()) && shouldShowResult({ sessionAnswers: lesson.answers, questComplete });
     pulse(isCorrect);
     play(isCorrect ? "correct" : "wrong", sessionCombo);
     const call = isCorrect ? comboCall(sessionCombo) : "";
@@ -743,5 +758,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind, { once: true });
   else bind();
 
-  root.TAKKEN_FEEL = { ...api, onAnswer, onSelect: () => play("select"), study, finishResult, weekRow, syncStreak, recordMock, toggleSound, clearHistory, exportData, importData, isMuted: () => store.muted };
+  root.TAKKEN_FEEL = { ...api, onAnswer, addXp, onSelect: () => play("select"), study, finishResult, weekRow, syncStreak, recordMock, toggleSound, clearHistory, exportData, importData, isMuted: () => store.muted };
 })(typeof window !== "undefined" ? window : null);

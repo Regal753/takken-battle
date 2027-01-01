@@ -202,7 +202,10 @@ async function answerCurrentCorrectly(page) {
       /低廉な空家等の特例を適用しない通常報酬/
     );
     assert.match(await desktop.locator("#calculationDrillRetryStatus").textContent(), /再出題 1/);
-    await desktop.locator("#calculationDrillNextButton").click();
+    await desktop.locator("#calculationDrillNextButton").press("Enter");
+    await desktop.waitForFunction(() => document.activeElement?.classList.contains("calculation-drill-choice"));
+    await desktop.keyboard.press("Enter");
+    assert.equal(await desktop.locator("#calculationDrillFeedback").isVisible(), false, "Enterの連打で次の計算を採点しない");
 
     await desktop.locator("#calculationDrillChoices .calculation-drill-choice").nth(1).click();
     await desktop.locator('[data-calculation-confidence="uncertain"]').click();

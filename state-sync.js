@@ -2,6 +2,8 @@
 
 (function exposeStateSync(root) {
   const MISSING = Symbol("missing");
+  const rewards = root?.TAKKEN_REWARDS || (typeof require === "function" && require("./reward-system.js"));
+  const claimMaps = new Set(["questRewardClaims", "analysisRewardClaims", "importedQuestClaims"]);
   const COUNTER_KEYS = new Set([
     "attempts", "correct", "wrong", "step", "correctAttempts", "sessionsCompleted",
     "answers", "weakAdded", "cutCheckAttempts", "cutCheckCorrect", "cutCheckWrong",
@@ -188,6 +190,43 @@
     return [...new Set(arrays.flatMap((items) => Array.isArray(items) ? items : []))];
   }
 
+  // Independent answers add up, but shared unlocks are payable only once.
+  function duplicateRewards(base, local, remote, context) {
+    let xp = 0, crystals = 0;
+    if (!rewards || context.clocksEqual || context.localDominatesRemote || context.remoteDominatesLocal) {
+      return { xp, crystals };
+    }
+    function count(item) {
+      if (!item) return;
+      xp += item.xp;
+      crystals += item.crystals;
+    }
+    for (const key of ["questRewardClaims", "analysisRewardClaims"]) {
+      for (const [day, entries] of Object.entries(local[key] || {})) {
+        if (!Array.isArray(remote[key]?.[day]) || !Array.isArray(entries)) continue;
+        const prior = new Set(unionPrimitiveArrays(base[key]?.[day]));
+        const other = new Set(remote[key][day]);
+        for (const id of new Set(entries)) {
+          if (prior.has(id) || !other.has(id)) continue;
+          if (key === "analysisRewardClaims") count(rewards.BATTLE_REWARDS.analysis);
+          else if (![local, remote].some(s => s.importedQuestClaims?.[day]?.includes?.(id))) {
+            count(rewards.QUEST_REWARDS.find(item => item.id === id));
+          }
+        }
+      }
+    }
+    for (const id of Object.keys(local.weakRewards || {})) {
+      if (!base.weakRewards?.[id] && local.weakRewards[id] && remote.weakRewards?.[id]) count(rewards.BATTLE_REWARDS.weakBreak);
+    }
+    const commonXp = Math.min(local.totalXp, remote.totalXp);
+    if (commonXp > (base.totalXp || 0)) {
+      crystals += rewards.rankBonusForLevels(
+        rewards.progressionForXp(base.totalXp || 0).level, rewards.progressionForXp(commonXp).level
+      );
+    }
+    return { xp, crystals };
+  }
+
   function recordKey(item) {
     if (!isObject(item)) return JSON.stringify(canonical(item));
     if (item.recordId) return `record:${item.recordId}`;
@@ -254,6 +293,7 @@
     }
 
     if (Array.isArray(local) && Array.isArray(remote)) {
+      if (path.length === 2 && claimMaps.has(path[0])) return unionPrimitiveArrays(remote, local);
       if (SET_ARRAY_KEYS.has(key)) return unionPrimitiveArrays(remote, local).sort();
       if (RECORD_ARRAY_KEYS.has(key)) {
         return mergeRecordArrays(
@@ -938,11 +978,14 @@
     merged.centralMarked = clone(
       centralPreferred === "remote" ? safeRemote.centralMarked || {} : safeLocal.centralMarked || {}
     );
-    const lifetimeCrystals = mergeMonotonicCounter(
-      Math.max(0, Number(safeBase.crystals) || 0) + Math.max(0, Number(safeBase.crystalSpent) || 0),
-      Math.max(0, Number(safeLocal.crystals) || 0) + Math.max(0, Number(safeLocal.crystalSpent) || 0),
-      Math.max(0, Number(safeRemote.crystals) || 0) + Math.max(0, Number(safeRemote.crystalSpent) || 0),
-      context
+    const duplicate = duplicateRewards(safeBase, safeLocal, safeRemote, context);
+    if (duplicate.xp) merged.totalXp = Math.max(
+      Number(safeLocal.totalXp) || 0, Number(safeRemote.totalXp) || 0, (merged.totalXp || 0) - duplicate.xp
+    );
+    const earned = s => Math.max(0, Number(s.crystals) || 0) + Math.max(0, Number(s.crystalSpent) || 0);
+    let lifetimeCrystals = mergeMonotonicCounter(earned(safeBase), earned(safeLocal), earned(safeRemote), context);
+    if (duplicate.crystals) lifetimeCrystals = Math.max(
+      earned(safeLocal), earned(safeRemote), lifetimeCrystals - duplicate.crystals
     );
     merged.crystalSpent = Math.max(
       0,

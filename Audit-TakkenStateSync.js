@@ -772,6 +772,43 @@ assert.equal(crystalMerged.crystalSpent, 50);
 assert.equal(crystalMerged.crystals, 60, "concurrent earning must not undo an armory purchase");
 assert.equal(crystalMerged.armoryRank, 1);
 
+// Repeat the same daily finish in two tabs, then merge again after saving.
+const day = "2027-01-02";
+const start = { totalXp: 1965, crystals: 320, questRewardClaims: {},
+  syncMeta: { revision: 1, clock: { base: 1 } } };
+const finish = (writerId, extra = {}) => ({
+  ...start, totalXp: 2105, crystals: 420, questRewardClaims: { [day]: ["complete"] },
+  syncMeta: { writerId, revision: 2, clock: { base: 1, [writerId]: 2 } }, ...extra
+});
+const awards = s => [s.totalXp, s.crystals];
+const once = sync.reconcileForSave(start, finish("A"), finish("B"), { writerId: "A" });
+assert.equal(once.hasConflict, false);
+assert.deepEqual(awards(once.state), [2105, 420]);
+assert.deepEqual(awards(sync.mergeStates(start, once.state, finish("B"))), [2105, 420]);
+const differentDay = finish("B", { questRewardClaims: { "2027-01-03": ["complete"] } });
+assert.deepEqual(awards(sync.mergeStates(start, finish("A"), differentDay)), [2245, 520]);
+const a = finish("A", { questRewardClaims: { [day]: ["supply", "complete"] },
+  totalXp: 2145, crystals: 370, crystalSpent: 50 });
+const b = finish("B", { questRewardClaims: { [day]: ["continue", "complete"] },
+  totalXp: 2255, crystals: 430 });
+for (const both of [sync.mergeStates(start, a, b), sync.mergeStates(start, b, a)]) {
+  assert.deepEqual(awards(both), [2295, 380]);
+  assert.deepEqual(both.questRewardClaims[day].sort(), ["complete", "continue", "supply"]);
+}
+const imported = finish("B", { importedQuestClaims: { [day]: ["complete"] } });
+assert.deepEqual(awards(sync.mergeStates(start, finish("A"), imported)), [2245, 520]);
+const shared = { totalXp: 2027, crystals: 350, questRewardClaims: {}, weakRewards: { b001: true },
+  analysisRewardClaims: { [day]: ["b002"] } };
+const repeated = sync.mergeStates(start, finish("A", shared), finish("B", {
+  ...shared, totalXp: 2039, analysisRewardClaims: { [day]: ["b002", "b003"] }
+}));
+assert.deepEqual(awards(repeated), [2039, 350]);
+assert.deepEqual(repeated.analysisRewardClaims[day].sort(), ["b002", "b003"]);
+const rank = { totalXp: 640, crystals: 520 };
+assert.deepEqual(awards(sync.mergeStates({ ...start, totalXp: 500 }, finish("A", rank), finish("B", rank))), [640, 520]);
+const claimed = { ...start, questRewardClaims: { [day]: ["complete"] } };
+assert.deepEqual(awards(sync.mergeStates(claimed, finish("A"), finish("B"))), [2245, 520]);
+
 console.log(JSON.stringify({
   status: "ok",
   schema: base.stateSchemaVersion,

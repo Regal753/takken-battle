@@ -859,16 +859,7 @@
     { id: "ambiguous", label: "設問自体が曖昧" }
   ];
   const MISTAKE_CAUSE_IDS = new Set(MISTAKE_CAUSES.map((item) => item.id));
-  const PLAYER_RANKS = [
-    { level: 1, title: "見習い" },
-    { level: 3, title: "調査騎士" },
-    { level: 5, title: "権利攻略兵" },
-    { level: 8, title: "法令剣士" },
-    { level: 12, title: "四分野の守人" },
-    { level: 18, title: "合格執行官" },
-    { level: 25, title: "宅建英雄" },
-    { level: 35, title: "合格圏の覇者" }
-  ];
+  const { PLAYER_RANKS, progressionForXp, rankBonusForLevels } = REWARD_SYSTEM;
   const CONTINUITY_MILESTONES = [3, 7, 14, 30];
   const BATTLE_PROFILES = {
     sentinel: {
@@ -1329,6 +1320,7 @@
   let isAdvancing = false;
   let advanceTimer;
   let choiceSaveTimer;
+  let calculationKeyReadyAt = 0;
   let isFlushingEvents = false;
   let practicalGroundingDraft = { questionId: "", axes: new Set() };
   let activeDayKey = todayKey();
@@ -3207,6 +3199,12 @@
     };
   }
 
+  // Only credit the day for EXP this save actually added under the tab lease.
+  function saveEarnedXp(amount) {
+    const receipt = {};
+    return saveState({ receipt }) ? Math.min(amount, receipt.xp) : null;
+  }
+
   function saveState(options = {}) {
     let releaseLease = null;
     try {
@@ -3311,6 +3309,7 @@
             (initializing && !options.replace) || Boolean(options.skipPreviousRotation) || saveStoreSession.skipPreviousRotation
         });
       }
+      if (options.receipt) options.receipt.xp = Math.max(0, candidate.totalXp - remote.totalXp);
       state = candidate;
       syncBaseState = cloneStateForSync(state);
       saveStoreSession.skipPreviousRotation = false;
@@ -3865,11 +3864,12 @@
     return day <= EXAM_DATE && retry?.anchorDay === day && retry.retryStep > 0 && retry.retryStep === stats.lastStep;
   }
 
-  function readySpacedRetry(ids = STUDY_ORDER) {
+  function readySpacedRetry(ids = STUDY_ORDER, answering = "") {
     const day = todayKey();
-    return ids.find((id) => eligibleForStudy(id) && pendingSpacedRetry(id, day) &&
-      STUDY_ORDER.filter((other) => other !== id && statsFor(other).lastStep > statsFor(id).lastStep &&
-        localDateKey(statsFor(other).lastAnsweredAt) === day).length >= SPACED_REVIEW.RETRY_GAP);
+    return ids.find((id) => id !== answering && eligibleForStudy(id) && pendingSpacedRetry(id, day) &&
+      STUDY_ORDER.filter((other) => other !== id && (other === answering ||
+        (statsFor(other).lastStep > statsFor(id).lastStep &&
+          localDateKey(statsFor(other).lastAnsweredAt) === day))).length >= SPACED_REVIEW.RETRY_GAP);
   }
 
   function focusedQuestPlan(scopeId = state.studyScope, globalReview = false) {
@@ -4098,6 +4098,13 @@
 
       state.centralMarked = Object.fromEntries([...weakSet].map((id) => [id, true]));
       Object.entries(payload.questClaims || {}).forEach(([date, claims]) => {
+        // A central snapshot can mark rewards claimed without paying them here.
+        const incoming = (Array.isArray(claims) ? claims : [])
+          .filter((id) => !state.questRewardClaims[date]?.includes(id));
+        if (incoming.length) {
+          state.importedQuestClaims ||= {};
+          state.importedQuestClaims[date] = [...new Set([...(state.importedQuestClaims[date] || []), ...incoming])];
+        }
         state.questRewardClaims[date] = [
           ...new Set([
             ...(state.questRewardClaims[date] || []),
@@ -4594,37 +4601,11 @@
     return [...String(value)].reduce((total, char) => total + char.charCodeAt(0), 0) % modulo;
   }
 
-  function xpNeededForLevel(level) {
-    return 260 + Math.max(0, level - 1) * 90;
-  }
-
-  function progressionForXp(totalXp) {
-    let level = 1;
-    let spentXp = 0;
-    let needed = xpNeededForLevel(level);
-    while (level < 99 && totalXp - spentXp >= needed) {
-      spentXp += needed;
-      level += 1;
-      needed = xpNeededForLevel(level);
-    }
-    return {
-      level,
-      currentXp: Math.max(0, totalXp - spentXp),
-      needed,
-      fill: Math.min(100, Math.max(0, ((totalXp - spentXp) / needed) * 100))
-    };
-  }
-
   function titleForLevel(level) {
     return PLAYER_RANKS.reduce(
       (title, rank) => level >= rank.level ? rank.title : title,
       PLAYER_RANKS[0].title
     );
-  }
-
-  function rankBonusForLevels(previousLevel, nextLevel) {
-    const unlocked = PLAYER_RANKS.filter((rank) => rank.level > previousLevel && rank.level <= nextLevel);
-    return unlocked.length * REWARD_SYSTEM.BATTLE_REWARDS.titleUnlock.crystals;
   }
 
   function renderProgression() {
@@ -8906,7 +8887,8 @@
     elements.answerDock.hidden = !visible;
     elements.answerDock.classList.toggle("is-mock-mode", visible && mockMode);
     document.body.classList.toggle("has-answer-dock", visible);
-    if (!visible) return;
+    // 中断から戻るときは、表示先が切り替わる前にシート用の文言と手応えを復元する。
+    if (!answered || state.finished) return;
     // Colors the dock like a correct/wrong feedback sheet; timed exams keep their neutral look.
     elements.answerDock.dataset.result = mockMode ? "" : (answered.correct ? "correct" : "wrong");
 
@@ -9107,6 +9089,11 @@
         button.classList.toggle("is-correct", item.answer === index);
         button.classList.toggle("is-wrong", attempt.selected === index && !attempt.correct);
       }
+      button.addEventListener("keydown", (event) => {
+        if (["Enter", " "].includes(event.key) && (event.repeat || performance.now() < calculationKeyReadyAt)) {
+          event.preventDefault();
+        }
+      });
       button.addEventListener("click", () => answerCalculationDrill(index));
       elements.calculationDrillChoices.append(button);
     });
@@ -9272,7 +9259,8 @@
     }
     if (!commitCalculation(before)) return;
     renderPassPlan();
-    FEEL?.finishResult();
+    calculationKeyReadyAt = performance.now() + 400;
+    FEEL?.finishResult(drill.stage === "complete");
     window.requestAnimationFrame(() => {
       if (["active", "retry"].includes(drill.stage)) {
         elements.calculationDrillChoices?.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
@@ -11913,6 +11901,7 @@
 
   function renderVocabularyCard(question, attempt) {
     const drill = state.practicalDrill;
+    elements.practicalDrillRetryStatus.classList.remove("is-over");
     elements.practicalDrillStage.textContent = drill.stage === "retry" ? "意味の取り違えを復習" : "語彙4択";
     elements.practicalDrillProgress.textContent = (drill.position + 1) + " / " + drill.queue.length + "問";
     const vocabularySource = VOCABULARY_BANK.MEANING_QUESTIONS_BY_ID[question.id];
@@ -14026,9 +14015,9 @@
     if (claimedIds.has(answered.id)) {
       answered.analysisRewardGranted = true;
       answered.analysisRewardRepeated = true;
-      saveState();
       return false;
     }
+    const before = cloneStateForSync(state);
     const previousProgression = progressionForXp(state.totalXp);
     const analysisXp = REWARD_SYSTEM.BATTLE_REWARDS.analysis.xp;
     state.totalXp += analysisXp;
@@ -14047,7 +14036,13 @@
         answered.rewardBreakdown.push({ label: "称号昇格", xp: 0, crystals: rankBonus });
       }
     }
-    saveState();
+    const credited = saveEarnedXp(analysisXp);
+    if (credited === null) {
+      state = before;
+      return null;
+    }
+    if (!credited) return false;
+    FEEL?.addXp(credited, nextProgression, claimDate, nextProgression.level > previousProgression.level);
     logStudyEvent("analysis-reward", {
       id: answered.id,
       xp: analysisXp,
@@ -14403,7 +14398,10 @@
       date: todayKey(),
       chapterId: unitChapter?.id || ""
     };
-    if (!saveState()) {
+    // 解き直しを別の復習で終えた場合も、日課の完了と報酬を一緒に保存する。
+    const completion = claimQuestCompletion();
+    const credited = saveEarnedXp(completion?.xp || 0);
+    if (credited === null) {
       state = previousState;
       render();
       setTodayCommandStatus(
@@ -14411,6 +14409,10 @@
         true
       );
       return false;
+    }
+    if (credited) {
+      logQuestCompletion(completion);
+      FEEL?.addXp(credited, progressionForXp(state.totalXp), todayKey(), false);
     }
     if (unitChapter) {
       showChapterFinished(unitChapter, { persist: false });
@@ -14425,7 +14427,7 @@
     return Array.isArray(claims) ? claims : [];
   }
 
-  function grantQuestCompletionIfEarned() {
+  function claimQuestCompletion() {
     if (state.daily.origin || !dailyQuestIsComplete()) return false;
     const completion = REWARD_SYSTEM.QUEST_REWARDS.find((reward) => reward.id === "complete");
     if (
@@ -14463,7 +14465,10 @@
         }
       }
     }
-    saveState();
+    return completion;
+  }
+
+  function logQuestCompletion(completion) {
     logStudyEvent("daily-quest", {
       rewardClaim: completion.id,
       questDate: todayQuest.date,
@@ -14473,6 +14478,21 @@
       xp: completion.xp,
       crystals: completion.crystals
     });
+  }
+
+  function grantQuestCompletionIfEarned() {
+    if (state.daily.origin || !dailyQuestIsComplete() || questClaimsForToday().includes("complete")) return false;
+    const previous = cloneStateForSync(state);
+    const completion = claimQuestCompletion();
+    if (!completion) return false;
+    const credited = saveEarnedXp(completion.xp);
+    if (credited === null) {
+      state = previous;
+      return false;
+    }
+    if (!credited) return false;
+    logQuestCompletion(completion);
+    FEEL?.addXp(credited, progressionForXp(state.totalXp), todayKey(), false);
     render();
     return true;
   }
@@ -15305,12 +15325,15 @@
     const advancesQuestContact = isQuestQuestion && !answeredToday(question.id);
     const questDoneAfter = questDoneBefore + (advancesQuest ? 1 : 0);
     const questContactDoneAfter = questContactDoneBefore + (advancesQuestContact ? 1 : 0);
+    // 今回の解答で再出題の間隔に達する場合、最後の再挑戦まで完走報酬を保留する。
+    const retryDue = isQuestQuestion && !state.daily.origin && !state.daily.round &&
+      questContactDoneAfter >= DAILY_TARGET && Boolean(readySpacedRetry(dailyQuestIds(), question.id));
     const questRewards = isQuestQuestion && !state.daily.origin
       ? REWARD_SYSTEM.questRewardsForProgress(
           questDoneAfter,
           questClaimsForToday(),
           questContactDoneAfter
-        )
+        ).filter((item) => item.id !== "complete" || !retryDue)
       : [];
     const qualityGain = rewardEligible
       ? REWARD_SYSTEM.chestQualityGain({
@@ -15504,10 +15527,12 @@
       }
     }
     state.activeCutCheck = null;
-    if (!saveState()) {
+    const credited = saveEarnedXp(xpReward);
+    if (credited === null) {
       rollbackFailedAnswer(previousState);
       return;
     }
+    xpReward = credited;
     window.TAKKEN_USAGE_COUNTS?.firstAnswer();
     if (navigator.vibrate) {
       navigator.vibrate(isCorrect
@@ -15576,6 +15601,7 @@
       levelUp,
       chestOpened,
       questComplete: !state.daily.origin && dailyQuestIsComplete() && questRewards.some((item) => item.id === "complete"),
+      deferRetry: retryDue,
       progression: nextProgression,
       adventureDays: Object.keys(state.adventureDays || {}),
       today: todayKey(),
@@ -15716,13 +15742,20 @@
     }
     if (!state.answered.correct && mistakeRecorded()) {
       logMistakeDetail();
-      grantMistakeAnalysisReward();
+      if (grantMistakeAnalysisReward() === null) return;
     }
     if (state.answered.correct && state.answered.confidence === "clear") {
+      const before = state.answered.weakBreakCandidate && cloneStateForSync(state);
       const weakBreakReward = confirmWeakBreak(currentId());
       if (weakBreakReward) {
-        saveState();
-        logStudyEvent("weak-break", {
+        const credited = saveEarnedXp(weakBreakReward.xp);
+        if (credited === null) {
+          state = before;
+          return;
+        }
+        if (credited) FEEL?.addXp(credited, progressionForXp(state.totalXp), todayKey(),
+          weakBreakReward.level > progressionForXp(before.totalXp).level);
+        if (credited) logStudyEvent("weak-break", {
           id: currentId(),
           reward: weakBreakReward,
           runMode: state.runMode

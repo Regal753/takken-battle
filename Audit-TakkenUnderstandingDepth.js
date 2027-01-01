@@ -72,10 +72,12 @@ if (!answerBody) {
   issues.push("answer function could not be inspected");
 } else {
   const statsAt = answerBody.indexOf("state.questionStats[question.id] = nextStats;");
-  const saveAt = answerBody.indexOf("if (!saveState())", statsAt);
-  const rollbackAt = answerBody.indexOf("rollbackFailedAnswer(previousState);", saveAt);
+  const saveAt = answerBody.indexOf("const credited = saveEarnedXp(xpReward);", statsAt);
+  const failedAt = answerBody.indexOf("if (credited === null)", saveAt);
+  const rollbackAt = answerBody.indexOf("rollbackFailedAnswer(previousState);", failedAt);
   const renderAt = answerBody.indexOf("render();", saveAt);
-  if (!(statsAt >= 0 && saveAt > statsAt && rollbackAt > saveAt && renderAt > rollbackAt)) {
+  if (!/function saveEarnedXp\(amount\) \{[^}]*\{\};\s*return saveState\(\{ receipt \}\) \? [^;]+ : null;/.test(app) ||
+      !(statsAt >= 0 && saveAt > statsAt && failedAt > saveAt && rollbackAt > failedAt && renderAt > rollbackAt)) {
     issues.push("answer must persist stats, roll back a failed write, then render the explanation");
   }
 }

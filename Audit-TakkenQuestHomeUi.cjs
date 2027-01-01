@@ -621,6 +621,73 @@ async function auditScopedReview(browser, base) {
     await page.waitForFunction(() => document.querySelector("#questPlayCount").textContent === "1/4");
     const next = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).daily.planIds, key);
     assert.deepEqual(next, ["b023", "b024", "b025", "b026"]);
+    await tap("#questPlayClose");
+
+    // Leave the tenth answer open, resolve the pending retry in weak practice,
+    // then return to the daily result without reloading or re-answering.
+    const ids = Array.from({ length: 10 }, (_, i) => "b" + String(i + 1).padStart(3, "0"));
+    const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+    const grade = async (id, correct) => {
+      await page.locator(`#quizCard[data-question-id="${id}"]`).waitFor();
+      const q = await page.evaluate(id => window.TAKKEN_EXAM_QUESTIONS[id], id);
+      const rows = page.locator(".cut-check-row:visible");
+      const explanations = q.statementExplanations || q.choiceExplanations || [];
+      for (let n = 0; n < await rows.count(); n++) {
+        const yes = String(explanations[n]).match(/[○×]/)?.[0] === "○";
+        await rows.nth(n).locator("button").nth(yes ? 0 : 1).tap();
+      }
+      await tap(`#choices [data-index="${correct ? q.answer : (q.answer + 1) % 4}"]`);
+      await tap("[data-qcheck=check]");
+      await page.locator(".qcheck-guard").waitFor({ state: "detached" });
+    };
+    const feelKey = "takken-battle-feel-v1";
+    const dailyXp = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).days["2027-01-12"].xp, feelKey);
+    for (const concurrent of [false, true]) {
+      await page.evaluate(k => localStorage.removeItem(k), feelKey);
+      await load({ ...initial, questFocus: "daily", daily: { ...initial.daily, planMode: "coverage",
+        planIds: ids, target: 10, planScope: initial.studyScope, planUnitId: "" } });
+      await openReview("#dailyQuestButton");
+      for (const id of ids) {
+        await grade(id, id !== "b007");
+        if (id !== "b010") await tap(".qcheck-primary");
+      }
+      assert.ok(!(await saved()).questRewardClaims["2027-01-12"]?.includes("complete"));
+      await tap("#questPlayClose");
+      await openReview("#weakQuestButton");
+      await grade("b007", true);
+      await tap("#questPlayClose");
+      await openReview("#dailyQuestButton");
+      assert.equal(await question(), "b010");
+      const before = await saved();
+      const priorXp = await dailyXp();
+      if (concurrent) {
+        // The other tab's finish lands immediately before our save lease is acquired.
+        await page.evaluate(([key, feelKey]) => {
+          const s = JSON.parse(localStorage.getItem(key));
+          s.totalXp += 140;
+          s.crystals += 100;
+          s.questRewardClaims["2027-01-12"].push("complete");
+          s.syncMeta.writerId = "other-tab";
+          s.syncMeta.clock["other-tab"] = ++s.syncMeta.revision;
+          s.dailyFinishedDate = "2027-01-12";
+          s.finished = true;
+          s.questCompletion = { kind: "daily", date: "2027-01-12", chapterId: "" };
+          localStorage.setItem(key, JSON.stringify(s));
+          const feel = JSON.parse(localStorage.getItem(feelKey));
+          feel.days["2027-01-12"].xp += 140;
+          localStorage.setItem(feelKey, JSON.stringify(feel));
+        }, [key, feelKey]);
+      }
+      await tap(".qcheck-primary");
+      await page.locator("#dailyResultHomeButton").waitFor();
+      const after = await saved();
+      assert.equal(after.totalXp, before.totalXp + 140);
+      assert.ok(after.crystals >= before.crystals + 100);
+      assert.equal(after.questRewardClaims["2027-01-12"].filter(id => id === "complete").length, 1);
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal((await saved()).totalXp, after.totalXp);
+      assert.equal(await dailyXp(), priorXp + 140);
+    }
   } finally {
     await context.close();
   }
