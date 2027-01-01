@@ -258,6 +258,15 @@
     };
   }
 
+  function latestBackupKey(storage, storageId, suffix) {
+    if (![BEFORE_IMPORT_SUFFIX, BEFORE_RESTORE_SUFFIX].includes(suffix)) return "";
+    const prefix = storageId + suffix;
+    try {
+      return storageKeys(storage).filter(key => key.startsWith(prefix) && backupTimestamp(key, prefix) > 0)
+        .sort((a, b) => backupTimestamp(b, prefix) - backupTimestamp(a, prefix))[0] || "";
+    } catch { return ""; }
+  }
+
   function getPrevious(storage, storageId) {
     try {
       return parsedObject(storage.getItem(`${storageId}${PREVIOUS_SUFFIX}`) || "");
@@ -291,6 +300,7 @@
     PREVIOUS_SUFFIX,
     TIMESTAMPED_BACKUP_SUFFIXES,
     backupCurrent,
+    latestBackupKey,
     getPrevious,
     load,
     pruneBackups,

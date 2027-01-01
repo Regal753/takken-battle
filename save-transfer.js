@@ -5,9 +5,10 @@
   const PROGRESS_FORMAT = "takken-battle-progress-v1";
   const SAVE_PACKAGE_VERSION = 2;
   const INTEGRITY_ALGORITHM = "fnv1a32";
-  const MAX_PACKAGE_CHARS = 750_000;
+  const MAX_PACKAGE_CHARS = 2_000_000;
+  const MAX_FILE_BYTES = 4_000_000;
   const MAX_TRANSFER_URL_CHARS = 180_000;
-  const MAX_PACKAGE_BYTES = MAX_PACKAGE_CHARS * 4;
+  const MAX_PACKAGE_BYTES = 3_000_000;
   const MAX_COUNTER = 1_000_000;
 
   function plainObject(value) {
@@ -411,6 +412,9 @@
       throw new Error("本人用引継ぎリンクには端末セーブ形式が必要です。");
     }
     const verified = validatePackage(input);
+    if (new TextEncoder().encode(JSON.stringify(verified)).length > MAX_PACKAGE_BYTES) {
+      throw new Error("セーブが大きいためリンク化できません。JSONバックアップを使ってください。");
+    }
     const token = await encodeCompressedPackage(verified);
     if (!token) return createTransferUrl(verified, baseUrl);
     const url = new URL(String(baseUrl || ""));
@@ -429,6 +433,7 @@
     INTEGRITY_ALGORITHM,
     SAVE_FORMAT,
     SAVE_PACKAGE_VERSION,
+    MAX_FILE_BYTES,
     PROGRESS_FORMAT,
     createCompressedTransferUrl,
     createSavePackage,

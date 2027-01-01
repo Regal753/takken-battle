@@ -10,6 +10,9 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const ASSETS = [
+  "case-exam-questions.js",
+  "case-exam-bank.js",
+  "reiwa-exam-bank.js",
   "tax-authored-bank.js",
   "tax-cases-v59.js",
   "restrictions-cases-city-land.js",
@@ -327,7 +330,7 @@ async function main() {
     for (const subject of (focus === "all" ? ["tax", "law"] : ["tax"])) await existingSession(browser, server.url, subject);
     for (const [index, asset] of (focus === "all" ? ASSETS : []).entries()) await firstVisit(browser, server.url, asset, index);
     if (focus === "all") for (const subject of ["calculation", "business"]) await helperSession(browser, server.url, subject);
-    assert.equal(result.scenarios.length, focus === "all" ? 44 : 2, "bank-recovery scenario coverage changed");
+    assert.equal(result.scenarios.length, focus === "all" ? 53 : 2, "bank-recovery scenario coverage changed");
     assert.equal(result.layouts.length, focus === "all" ? 6 : 0, "bank-recovery viewport coverage changed");
     result.status = "ok";
   } catch (error) {

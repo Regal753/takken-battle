@@ -71,7 +71,8 @@ async function auditViewport(browser, base, viewport) {
     assert.equal(await page.locator("#questHome").isVisible(), false);
     if (nav === "exam") {
       assert.equal(await page.evaluate(() => window.scrollY), 0, "do not jump over the app's mock exam");
-      const actions = await page.$$eval("#questExamMenu button", (buttons) => buttons.map((button) => {
+      assert.equal(await page.locator("#questExamResult").isVisible(), false, "no result link before the first exam");
+      const actions = await page.$$eval("#questExamMenu button:not([hidden])", (buttons) => buttons.map((button) => {
         const rect = button.getBoundingClientRect();
         return rect.height >= 44 && rect.top >= 0 && rect.bottom <= innerHeight;
       }));
@@ -222,6 +223,12 @@ async function auditSubjectSwitch(browser, base) {
     await noOverflow(page, "subject picker");
     await page.locator("#questPaused button").filter({ hasText: "法令上の制限" }).tap();
     await check(law);
+    assert.ok((await saved()).pausedAt);
+    await tap('#questHome [data-home-nav="review"]');
+    await tap("#practicalDrillPanel > summary");
+    await page.locator('body[data-quest-play="drill"]').waitFor();
+    assert.equal((await saved()).pausedAt, "", "復習から開いても診断の時計を再開する");
+    await check(law);
     for (const [area, unit] of [["権利関係", "02-01"], ["法令上の制限", "03-01"]]) {
       await tap("#questAreaToggle");
       await page.locator("#questAreaUnits button").filter({ hasText: area }).tap();
@@ -316,6 +323,135 @@ async function auditResumeFlows(browser, base) {
     await page.locator("#calculationDrillConfidence").waitFor();
     assert.deepEqual((await saved()).calculationDrill, correct);
     await noOverflow(page, "resumed calculation");
+  } finally {
+    await context.close();
+  }
+}
+
+async function auditReviewPlans(browser, base) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: "block", reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    const saved = () => page.evaluate(() => JSON.parse(localStorage["takken-battle-study-clean-v2-hard"]));
+    const question = () => page.locator("#quizCard").getAttribute("data-question-id");
+    const tap = (selector) => page.locator(selector).first().tap();
+    const home = () => tap("#questPlayClose");
+    const nav = (area) => tap(`#questHome [data-home-nav="${area}"]`);
+    const plan = async () => {
+      await nav("exam");
+      if (!await page.locator("#passPlanPanel").evaluate((node) => node.open)) await tap("#passPlanPanel > summary");
+    };
+    const grade = async () => {
+      await tap("#choices .choice-button");
+      await tap("[data-qcheck=check]");
+      await page.locator(".qcheck-guard").waitFor({ state: "detached" });
+    };
+    const advance = async () => {
+      const id = await question();
+      await tap(".qcheck-primary");
+      await page.waitForFunction((id) => document.querySelector("#quizCard").dataset.questionId !== id, id);
+    };
+    await page.clock.setFixedTime(new Date("2027-01-12T02:00:00Z"));
+    await page.goto(base, { waitUntil: "networkidle" });
+    await nav("review");
+    await tap("#dailyQuestButton");
+    await grade();
+    await advance();
+    const second = await question();
+    await home();
+    const original = (await saved()).daily.planIds;
+    await nav("vocabulary");
+    await tap("#vocabularyStart");
+    const vocabulary = (await saved()).practicalDrill.queue;
+    assert.equal(vocabulary.length, 10);
+    await home();
+    await plan();
+    for (const id of ["passLawGateAction", "passMockAction", "passThemeAction"]) {
+      assert.ok(await page.locator(`#${id}`).isEnabled(), "用語を中断したまま別の演習に進める");
+    }
+    await tap("#passLawGateAction");
+    assert.equal(await question(), "b020");
+    await grade();
+    await home();
+    await page.reload({ waitUntil: "networkidle" });
+    await tap("#questHomeStart");
+    assert.equal(await question(), "b020");
+    await advance();
+    assert.equal(await question(), "b040", "改正2問の2問目は次の単元へ逸れない");
+    await grade();
+    await tap(".qcheck-primary");
+    await page.locator("#dailyResultHomeButton").waitFor();
+    if (await page.locator(".feel-result-continue").isVisible()) await tap(".feel-result-continue");
+    await home();
+    assert.deepEqual((await saved()).daily.planIds, original, "改正2問を終えても日課は未完了のまま");
+    await nav("vocabulary");
+    await tap("#vocabularyStart");
+    assert.deepEqual((await saved()).practicalDrill.queue, vocabulary);
+    await home();
+    await nav("review");
+    await tap("#dailyQuestButton");
+    assert.equal(await question(), second);
+    assert.deepEqual((await saved()).daily.planIds, original, "中断した読後セットも出題順を保つ");
+    await grade();
+    await tap(".qcheck-primary");
+    const result = page.locator("#chapterDailyButton");
+    await result.waitFor();
+    if (await page.locator(".feel-result-continue").isVisible()) await tap(".feel-result-continue");
+    await result.tap();
+    assert.equal((await saved()).questBookmarks.daily, undefined);
+    assert.equal((await saved()).questBookmarks.lawGate, undefined);
+    await nav("exam");
+    await tap("#questExamStart");
+    await grade();
+    await page.evaluate(() => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === "takken-battle-study-clean-v2-hard") {
+          Storage.prototype.setItem = original;
+          throw new DOMException("test", "QuotaExceededError");
+        }
+        return original.call(this, key, value);
+      };
+    });
+    await tap(".qcheck-primary");
+    await page.locator("#questSaveWarning").waitFor();
+    await page.locator(".qcheck-primary:enabled").waitFor();
+    assert.equal((await saved()).mock.position, 0, "保存失敗時は同じ解答のまま再試行");
+    await advance();
+    const mockId = await question();
+    const secondTab = await context.newPage();
+    await secondTab.goto(base, { waitUntil: "networkidle" });
+    assert.equal(await question(), mockId, "別タブの起動で模試の画面が通常問題に替わらない");
+    assert.equal((await saved()).runMode, "mock");
+    await secondTab.close();
+    await home();
+    await plan();
+    for (const accept of [false, true]) {
+      page.once("dialog", (dialog) => accept ? dialog.accept() : dialog.dismiss());
+      await page.locator("#examProfileSelect").selectOption("fiveExempt");
+      const state = await saved();
+      assert.equal(state.mock.results.length, accept ? 0 : 1);
+      assert.equal(state.examProfile, accept ? "fiveExempt" : "general");
+    }
+    await tap("#questPageBack");
+    let building;
+    for (const topic of ["building", "agriculture", "building"]) {
+      await plan();
+      const selector = `[data-subject-sprint-topic="${topic}"]`;
+      await page.locator(selector).evaluate((node) => {
+        for (; node; node = node.parentElement) if (node.matches("details")) node.open = true;
+      });
+      await tap(selector);
+      await page.locator('body[data-quest-play="drill"]').waitFor();
+      const drill = (await saved()).practicalDrill;
+      assert.ok(drill.presentationKey.includes(`topic-${topic}:`));
+      if (topic === "building") {
+        if (building) assert.deepEqual(drill.queue, building);
+        building = drill.queue;
+      }
+      await home();
+      await page.reload({ waitUntil: "networkidle" });
+    }
   } finally {
     await context.close();
   }
@@ -472,7 +608,8 @@ async function auditChapter(browser, base) {
     const viewports = [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 }, { width: 1280, height: 860 }];
     await Promise.all([...viewports.map((viewport) => auditViewport(browser, server.url, viewport)), auditChapter(browser, server.url), auditUnitPath(browser, server.url),
       auditSilentStart(browser, server.url, "exam", /令和実戦50問/), auditSilentStart(browser, server.url, "review", /事例実戦A/), auditSilentStart(browser, server.url, "review", /読後残り/)]);
-    await Promise.all([auditPathLabels(browser, server.url), auditSubjectSwitch(browser, server.url), auditResumeFlows(browser, server.url)]);
+    await Promise.all([auditPathLabels(browser, server.url), auditSubjectSwitch(browser, server.url),
+      auditResumeFlows(browser, server.url), auditReviewPlans(browser, server.url)]);
     console.log(JSON.stringify({ status: "ok", audit: "quest-home-ui", viewports: viewports.length, pages: PAGES.length, pathUnits: 45 }));
   } finally {
     await browser.close();

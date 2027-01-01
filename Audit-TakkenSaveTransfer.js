@@ -2,6 +2,18 @@
 
 const assert = require("node:assert/strict");
 const transfer = require("./save-transfer.js");
+// A full study history can exceed the original 750k limit.
+const longSave = transfer.createSavePackage({
+  questionStats: Object.fromEntries(Array.from({ length: 445 }, (_, i) => [`item${i}`, { lastMistakeNote: "問".repeat(160) }])),
+  practicalDrill: { history: Object.fromEntries(Array.from({ length: 923 }, (_, i) => [`drill${i}`, {
+    attempts: 30, lastConfidence: "confident", lastAnsweredAt: "2026-08-02T02:00:00Z",
+    confidentDayKeys: Array.from({ length: 22 }, (_, j) => `2026-07-${String(j+1).padStart(2,"0")}`),
+    mistakeTags: Object.fromEntries(Array.from({ length: 19 }, (_, j) => [`mistake-category-${j}`, 1]))
+  }])) }
+});
+assert.ok(JSON.stringify(longSave).length > 750_000);
+assert.ok(Buffer.byteLength(JSON.stringify(longSave)) < transfer.MAX_FILE_BYTES);
+assert.deepEqual(transfer.validatePackage(longSave).state, longSave.state);
 
 const allowedIds = ["q1", "q2", "q3"];
 const vocabularyState = {

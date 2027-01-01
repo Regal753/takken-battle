@@ -23,8 +23,7 @@
       ],
       sourceQuestionIds: ["b001"], sources: [law("第2条第2号、第3条第1項")],
       explanation: "建物には一部も含み、住宅に限定されない。用途地域の条件を建物の定義へ持ち込まず、店舗の区分所有権を反復転売するA自身の行為で判断する。",
-      trap: "『宅地』の用途地域の論点と、『建物』の対象範囲を混ぜない。", diagnosticTags: ["transaction-type", "subject", "principle-exception"],
-      noveltyNote: "従前の土地現況・転貸事例ではなく、非居住用建物の専有部分と用途地域外を組み合わせる。"
+      trap: "『宅地』の用途地域の論点と、『建物』の対象範囲を混ぜない。", diagnosticTags: ["transaction-type", "subject", "principle-exception"]
     },
     {
       id: "hard55-002", unitId: "business-book-01", topic: "金銭を伴わない交換・代理の主体", ask: "incorrect", format: "single",
@@ -38,8 +37,7 @@
       ],
       sourceQuestionIds: ["b001"], sources: [law("第2条第2号、第3条第1項"), guide("第2条第2号関係1・業として行うかの総合判断")],
       explanation: "等価交換にも交換の代理は成立する。Bの名で契約するという代理の仕組みと、Aが代理行為を事業にしていることを分ける。",
-      trap: "代金を受け取らないことや本人名義で契約することを、免許の免除条件にしない。", diagnosticTags: ["subject", "transaction-type", "counterparty"],
-      noveltyNote: "自己売買・転貸から離れ、所有権を取得しない代理人と金銭差金のない交換を判定する。"
+      trap: "代金を受け取らないことや本人名義で契約することを、免許の免除条件にしない。", diagnosticTags: ["subject", "transaction-type", "counterparty"]
     },
     {
       id: "hard55-003", unitId: "business-book-01", topic: "相続物件の処分・事業性の総合判断", ask: "correct", format: "single",
@@ -53,8 +51,7 @@
       ],
       sourceQuestionIds: ["b001"], sources: [law("第2条第2号"), guide("第2条第2号関係1(2)①〜⑤・相続、納税目的、区画割り販売")],
       explanation: "相続と納税目的は免許の一律免除ではない。処分方法を一括売却から一般向け区画分譲へ変えるなら、事業性の判断材料も変わる。",
-      trap: "総合判断の一要素を、例外規定のように絶対視しない。", diagnosticTags: ["transaction-type", "principle-exception"],
-      noveltyNote: "転売目的の仕入れを断定した既存事例と異なり、相続・納税目的を一律免除にしない判断を問う。"
+      trap: "総合判断の一要素を、例外規定のように絶対視しない。", diagnosticTags: ["transaction-type", "principle-exception"]
     },
     {
       id: "hard55-004", unitId: "business-book-01", topic: "地方公共団体と出資会社の区別", ask: "correct", format: "count",
@@ -68,8 +65,7 @@
       ],
       sourceQuestionIds: ["b001"], sources: [law("第2条第2号、第3条第1項、第78条第1項")],
       explanation: "正しいのは3つ。A市自身の適用除外と、市が出資するB、市から媒介を受託するCの免許を別々に判断する。",
-      trap: "行政との関係が深いという事情と、地方公共団体そのものであることを取り違えない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "従前になかった地方公共団体・全額出資会社・受託媒介業者の三主体を比較する。"
+      trap: "行政との関係が深いという事情と、地方公共団体そのものであることを取り違えない。", diagnosticTags: ["subject", "principle-exception"]
     },
     {
       id: "hard55-005", unitId: "business-book-01", topic: "破産管財人の換価・民間媒介業者", ask: "incorrect", format: "single",
@@ -83,8 +79,7 @@
       ],
       sourceQuestionIds: ["b001"], sources: [law("第2条第2号、第3条第1項"), guide("第2条第2号関係2(2)・破産管財人の任意売却")],
       explanation: "免許不要の理由は、物件が破産財団にあることだけではなく、Aが裁判所の監督下で管財人の職務を行うことにある。媒介業者Bはその地位を引き継がない。",
-      trap: "売主に関する特別な扱いを、取引に関与する全員へ広げない。", diagnosticTags: ["subject", "transaction-type", "principle-exception"],
-      noveltyNote: "相続人の契約結了とは異なり、裁判所監督下の管財人が新たに換価する行為を扱う。"
+      trap: "売主に関する特別な扱いを、取引に関与する全員へ広げない。", diagnosticTags: ["subject", "transaction-type", "principle-exception"]
     },
     {
       id: "hard55-006", unitId: "business-book-01", topic: "信託会社の特例・免許と業務規制", ask: "correct", format: "combination",
@@ -98,8 +93,7 @@
       ],
       sourceQuestionIds: ["b001", "b002"], sources: [law("第77条第1項〜第3項、第35条")],
       explanation: "正しいのはア・ウ。信託会社の特例は宅建業法の全適用除外ではない。別途免許は不要でも大臣への届出と、列挙外の業務規制が残る。",
-      trap: "『免許規定が適用されない』を『宅建業法が適用されない』に置き換えない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "通常の知事・大臣免許の比較でなく、信託会社への免許規定除外とみなし適用の境界を追加。"
+      trap: "『免許規定が適用されない』を『宅建業法が適用されない』に置き換えない。", diagnosticTags: ["subject", "principle-exception"]
     },
     {
       id: "hard55-007", unitId: "business-book-02", topic: "業者の変更届・氏名と住所の違い", ask: "correct", format: "single",
@@ -113,8 +107,7 @@
       ],
       sourceQuestionIds: ["b002", "b008"], sources: [law("第4条第1項第2号・第4号・第5号、第9条、第20条")],
       explanation: "9条が参照する届出項目を確認する。専任者の氏名・営業所名称は対象だが、役員の住所だけの変更は同じリストにない。",
-      trap: "業者の届出と宅建士個人の変更登録を、同じ関係者の変更だからと一本化しない。", diagnosticTags: ["subject", "timing"],
-      noveltyNote: "既存の宅建士本人の改姓・転居ではなく、法人の変更届で役員住所と専任氏名を区別する。"
+      trap: "業者の届出と宅建士個人の変更登録を、同じ関係者の変更だからと一本化しない。", diagnosticTags: ["subject", "timing"]
     },
     {
       id: "hard55-008", unitId: "business-book-02", topic: "刑の全部執行猶予満了・実刑終了", ask: "incorrect", format: "single",
@@ -128,8 +121,7 @@
       ],
       sourceQuestionIds: ["b003"], sources: [law("第5条第1項第5号・第12号"), source("刑法", "https://laws.e-gov.go.jp/law/140AC0000000045?occasion_date=20260401", "第27条第1項・刑の全部執行猶予期間経過の効果")],
       explanation: "Bは猶予満了で刑の言渡しの効力が失われる。Cは実刑の執行終了後5年を待つ。罪名を限定する罰金刑のルールを拘禁刑へ当てはめない。",
-      trap: "『刑を受けた』で一括せず、全部執行猶予の満了か、実刑の執行終了かを確認する。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "旧問の傷害罪の罰金と復権から進め、全部執行猶予の失効と実刑後5年を同一申請で比較。"
+      trap: "『刑を受けた』で一括せず、全部執行猶予の満了か、実刑の執行終了かを確認する。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-009", unitId: "business-book-02", topic: "大臣免許の新規申請・記載と添付", ask: "correct", format: "count",
@@ -143,8 +135,7 @@
       ],
       sourceQuestionIds: ["b002"], sources: [law("第4条第1項第5号・第6号、第2項第3号・第6号"), source("国土交通省・免許申請等のオンライン化", "https://www.mlit.go.jp/tochi_fudousan_kensetsugyo/const/tochi_fudousan_kensetsugyo_const_tk3_000001_00062.html", "2024年5月25日・大臣免許申請等の都道府県知事経由事務廃止")],
       explanation: "4つとも正しい。提出ルート、兼業種類、専任者氏名、法人の添付書類はそれぞれ別の申請要件で、公開表示の簡略化とも混同しない。",
-      trap: "オンライン化や公開項目の見直しを、申請時の確認資料の全面省略と受け取らない。", diagnosticTags: ["subject", "amendment"],
-      noveltyNote: "既存の免許区分・更新時期から、2024年以降の提出経路と法人申請の具体的記載資料へ拡張。"
+      trap: "オンライン化や公開項目の見直しを、申請時の確認資料の全面省略と受け取らない。", diagnosticTags: ["subject", "amendment"]
     },
     {
       id: "hard55-010", unitId: "business-book-02", topic: "未成年の免許・法定代理人の欠格", ask: "correct", format: "single",
@@ -158,8 +149,7 @@
       ],
       sourceQuestionIds: ["b003"], sources: [law("第5条第1項第6号・第11号・第15号")],
       explanation: "A本人だけを見る審査ではない。営業についての行為能力を有しない未成年者には法定代理人の審査が及ぶ一方、成年と同一の行為能力を得た場合とは区別される。",
-      trap: "未成年の免許申請、宅建士登録、専任宅建士の成年要件を一つの規制として扱わない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "17歳役員宅建士のみなし専任の旧問と異なり、個人免許申請者に法定代理人の罰金欠格が及ぶ場面。"
+      trap: "未成年の免許申請、宅建士登録、専任宅建士の成年要件を一つの規制として扱わない。", diagnosticTags: ["subject", "principle-exception"]
     },
     {
       id: "hard55-011", unitId: "business-book-02", topic: "吸収合併・消滅法人の届出者", ask: "incorrect", format: "single",
@@ -173,8 +163,7 @@
       ],
       sourceQuestionIds: ["b004"], sources: [law("第11条第1項第2号・第2項、第76条")],
       explanation: "合併の一般承継から届出義務者を推測せず、法が指定する『消滅法人の元代表者』を選ぶ。Aの免許はBの免許とは別である。",
-      trap: "承継会社の現代表者と、消滅法人を代表していた者を取り違えない。", diagnosticTags: ["subject", "timing"],
-      noveltyNote: "旧問の個人死亡・相続人ではなく、既存免許を持つ存続法人と消滅法人の元代表を切り分ける。"
+      trap: "承継会社の現代表者と、消滅法人を代表していた者を取り違えない。", diagnosticTags: ["subject", "timing"]
     },
     {
       id: "hard55-012", unitId: "business-book-02", topic: "聴聞公示後の廃業・取消し回避", ask: "correct", format: "combination",
@@ -188,8 +177,7 @@
       ],
       sourceQuestionIds: ["b003", "b004"], sources: [law("第5条第1項第3号・第4号、第11条第1項第5号")],
       explanation: "正しいのはア・ウ。取消処分がなくても、聴聞公示後の理由なき廃業による5年欠格がある。元役員は公示日前60日、5年の起算は廃業届の日で分ける。",
-      trap: "処分を受ける前に廃業すれば欠格を避けられると考えない。", diagnosticTags: ["subject", "timing", "number"],
-      noveltyNote: "旧問の実際の免許取消しではなく、取消前の回避廃業と60日外の完全退任者を追加して比較する。"
+      trap: "処分を受ける前に廃業すれば欠格を避けられると考えない。", diagnosticTags: ["subject", "timing", "number"]
     },
     {
       id: "hard55-013", unitId: "business-book-02", topic: "事業休止による取消し・再申請", ask: "correct", format: "single",
@@ -203,8 +191,7 @@
       ],
       sourceQuestionIds: ["b003", "b038"], sources: [law("第5条第1項第2号、第66条第1項第6号、第3条第1項")],
       explanation: "取消しの有無だけでなく、その根拠号を見る。休止による取消しは5年欠格の列挙に入らないが、旧免許の復活もない。",
-      trap: "取消し後の『新たな免許を受けられる』と『免許なしで再開できる』を分ける。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "既存の不正取消し5年や取消後の取引結了ではなく、休止取消し後の新規再申請の可否を問う。"
+      trap: "取消し後の『新たな免許を受けられる』と『免許なしで再開できる』を分ける。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-014", unitId: "business-book-02", topic: "大臣から知事への免許換え・新期間", ask: "correct", format: "single",
@@ -218,8 +205,7 @@
       ],
       sourceQuestionIds: ["b002"], sources: [law("第7条第1項本文・第1号、第3条第2項")],
       explanation: "他県支店をなくす場合も免許換えが必要で、新しい知事免許に切り替わる。宅建士証の登録移転のような残り期間の引継ぎではない。",
-      trap: "大臣免許のほうが広いから維持できる、又は免許換えは残存期間だけという推測をしない。", diagnosticTags: ["subject", "timing", "number"],
-      noveltyNote: "他県への支店移転で大臣免許にする旧問と逆方向を扱い、新免許5年と宅建士証残期を区別。"
+      trap: "大臣免許のほうが広いから維持できる、又は免許換えは残存期間だけという推測をしない。", diagnosticTags: ["subject", "timing", "number"]
     },
     {
       id: "hard55-015", unitId: "business-book-02", topic: "個人業から法人成り・免許主体", ask: "incorrect", format: "single",
@@ -233,8 +219,7 @@
       ],
       sourceQuestionIds: ["b002", "b004"], sources: [law("第3条第1項、第9条、第12条")],
       explanation: "個人Aと法人Bは別の免許主体。法人成りは屋号変更とは違う。Bには新免許が必要で、営業目的の広告も免許前だからこそ確認が必要になる。",
-      trap: "同じ代表者・屋号・店舗という外形から、免許もそのまま引き継げると判断しない。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "死亡・合併による消滅でなく、個人と新設法人の主体分離を、同一の屋号と店舗という事情で問う。"
+      trap: "同じ代表者・屋号・店舗という外形から、免許もそのまま引き継げると判断しない。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-016", unitId: "business-book-02", topic: "名義貸し広告・未成約の段階", ask: "correct", format: "single",
@@ -248,8 +233,7 @@
       ],
       sourceQuestionIds: ["b001", "b039"], sources: [law("第12条第2項、第13条第2項")],
       explanation: "無免許営業と名義貸しは契約実行だけを規制するものではない。独立したBの事業をAの名義で広告させた段階にも、両者の禁止規定が働く。",
-      trap: "成約ゼロを、広告行為の規制まで未発生という意味にしない。", diagnosticTags: ["subject", "timing", "transaction-type"],
-      noveltyNote: "免許を持つ業者への媒介一任とは異なり、取引担当しないAの名義を広告だけで貸す場面を追加。"
+      trap: "成約ゼロを、広告行為の規制まで未発生という意味にしない。", diagnosticTags: ["subject", "timing", "transaction-type"]
     },
     {
       id: "hard55-017", unitId: "business-book-03", topic: "複数県合格・登録先は一つ", ask: "correct", format: "single",
@@ -263,8 +247,7 @@
       ],
       sourceQuestionIds: ["b005", "b008"], sources: [law("第18条第1項、第19条の2"), rule("第14条")],
       explanation: "複数の有効な合格があっても登録は一つ。甲又は乙で初期登録を受け、必要に応じて後で勤務先の丙県への登録移転を検討する。",
-      trap: "試験地・初期登録地・住所地・後の登録移転先を一つの手続で決めようとしない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "登録済みの転職者という旧問ではなく、二県で合格し未登録の者が第三県に勤務する初期登録を扱う。"
+      trap: "試験地・初期登録地・住所地・後の登録移転先を一つの手続で決めようとしない。", diagnosticTags: ["subject", "principle-exception"]
     },
     {
       id: "hard55-018", unitId: "business-book-03", topic: "実務経験・総務期間と合格前の営業", ask: "incorrect", format: "single",
@@ -278,8 +261,7 @@
       ],
       sourceQuestionIds: ["b005"], sources: [law("第18条第1項"), rule("第13条の15、第13条の16"), guide("第18条関係・一般管理部門の除外、第19条関係2・試験合格前後を問わない")],
       explanation: "会社への在籍2年6か月ではなく、取引実務の1年6か月を数える。一方、営業の経験を合格後に限定することも誤りである。",
-      trap: "在籍期間を丸ごと数える誤りと、合格前の営業経験を切り捨てる誤りの両方を避ける。", diagnosticTags: ["subject", "timing", "number"],
-      noveltyNote: "登録実務講習と法定講習の違いから進め、在籍部門と試験合格前後による実務期間の算入を問う。"
+      trap: "在籍期間を丸ごと数える誤りと、合格前の営業経験を切り捨てる誤りの両方を避ける。", diagnosticTags: ["subject", "timing", "number"]
     },
     {
       id: "hard55-019", unitId: "business-book-03", topic: "不正受験・合格取消しと登録消除", ask: "correct", format: "single",
@@ -293,8 +275,7 @@
       ],
       sourceQuestionIds: ["b005"], sources: [law("第17条第1項〜第3項、第22条第4号")],
       explanation: "指定試験機関による合格取消しと、知事による将来の受験禁止は根拠が別。合格が適法に取り消されると、資格登録にも必要的な消除が及ぶ。",
-      trap: "試験の処分、登録の処分、将来の受験制限を同じ機関の一つの裁量としてまとめない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "既存の事務禁止・免許取消しと異なり、不正受験による合格取消しから登録へ及ぶ効果を問う。"
+      trap: "試験の処分、登録の処分、将来の受験制限を同じ機関の一つの裁量としてまとめない。", diagnosticTags: ["subject", "principle-exception"]
     },
     {
       id: "hard55-020", unitId: "business-book-03", topic: "宅建士証の更新申請中・免許との相違", ask: "incorrect", format: "single",
@@ -308,8 +289,7 @@
       ],
       sourceQuestionIds: ["b006"], sources: [law("第2条第4号、第3条第4項、第22条の2第3項・第6項、第22条の3、第35条")],
       explanation: "更新申請による自動延長は業者免許の制度で、宅建士証へ移して使えない。登録が残っていても、期限切れの証で重要事項説明はできない。",
-      trap: "免許・登録・宅建士証という三つの有効性を、勤務先の免許が有効という一言で済ませない。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "単なる証の期限切れではなく、講習と更新申請を済ませた待機中にも免許の自動延長を流用できない場面。"
+      trap: "免許・登録・宅建士証という三つの有効性を、勤務先の免許が有効という一言で済ませない。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-021", unitId: "business-book-03", topic: "本籍だけの変更・登録と証の記載", ask: "correct", format: "count",
@@ -323,8 +303,7 @@
       ],
       sourceQuestionIds: ["b008", "b006"], sources: [law("第19条の2、第20条、第22条の2第3項"), rule("第14条の2の2第1号、第14条の7、第14条の13")],
       explanation: "正しいのは、本籍の変更登録と、氏名・住所に変更がないため証の書換えは不要という2記述。登録簿・証・登録地を分けて判断する。",
-      trap: "『登録事項が変わる』から『証も交換する』『その県へ登録を移す』まで連鎖させない。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "旧問の改姓・転居・転職ではなく、本籍だけが第三の場所へ動き、証と勤務先は変わらない条件。"
+      trap: "『登録事項が変わる』から『証も交換する』『その県へ登録を移す』まで連鎖させない。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-022", unitId: "business-book-03", topic: "宅建士証の紛失・再交付後の発見", ask: "correct", format: "combination",
@@ -338,8 +317,7 @@
       ],
       sourceQuestionIds: ["b006", "b008"], sources: [law("第35条第4項"), rule("第14条の15第1項・第5項")],
       explanation: "再交付の窓口は甲県知事。再交付後に旧証が出てきたら旧証を返納する。紛失中の画像提示や、発見後の二枚使いは認められない。",
-      trap: "勤務県への変更と証の再交付を混同しない。再交付の前後で、写真データと発見した旧証の扱いを分ける。", diagnosticTags: ["subject", "timing", "article-35"],
-      noveltyNote: "期限切れや登録移転ではなく、紛失・再交付・旧証発見という順番によって必要な証と返納対象が変わる。"
+      trap: "勤務県への変更と証の再交付を混同しない。再交付の前後で、写真データと発見した旧証の扱いを分ける。", diagnosticTags: ["subject", "timing", "article-35"]
     },
     {
       id: "hard55-023", unitId: "business-book-03", topic: "宅建士証失効後の登録者の死亡", ask: "correct", format: "single",
@@ -353,8 +331,7 @@
       ],
       sourceQuestionIds: ["b005", "b006"], sources: [law("第21条第1号、第22条第2号・第3号")],
       explanation: "証の期限切れは資格登録の消除ではない。登録者Aの死亡は、相続人Bが知った日から30日以内に甲県知事へ届け出る。",
-      trap: "業務をしていない・証がないという事実で登録まで消えたと考えず、死亡の起算点は相続人の知った日を見る。", diagnosticTags: ["subject", "timing"],
-      noveltyNote: "旧問の個人業者の死亡・免許失効と異なり、証を何年も更新していない登録者にも死亡届が必要となる条件。"
+      trap: "業務をしていない・証がないという事実で登録まで消えたと考えず、死亡の起算点は相続人の知った日を見る。", diagnosticTags: ["subject", "timing"]
     },
     {
       id: "hard55-024", unitId: "business-book-03", topic: "事務禁止中の本人申請による登録消除", ask: "incorrect", format: "single",
@@ -368,8 +345,7 @@
       ],
       sourceQuestionIds: ["b005"], sources: [law("第18条第1項第11号、第22条第1号")],
       explanation: "本人申請で登録を消しても、元の事務禁止期間中は再登録できない。ただし本件は消除から5年ではなく、元の期間満了を待つ規定である。",
-      trap: "『本人申請なら直ちにやり直せる』と『消除なら必ず5年』の両極端を避け、消除の経路と処分期間を読む。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "旧問の不正登録による処分消除ではなく、事務禁止期間中に本人申請を挟んで再登録を試みる場面。"
+      trap: "『本人申請なら直ちにやり直せる』と『消除なら必ず5年』の両極端を避け、消除の経路と処分期間を読む。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-025", unitId: "business-book-03", topic: "未成年登録者が行為能力の要件を失った場合", ask: "correct", format: "single",
@@ -383,8 +359,7 @@
       ],
       sourceQuestionIds: ["b005"], sources: [law("第18条第1項第1号、第21条第2号、第22条第2号")],
       explanation: "登録後に能力要件を失った場合も届出が必要で、届出義務者はA本人である。今回の消除を不正登録等の5年制限へ置き換えない。",
-      trap: "本人の登録の問題と、法定代理人の属性を審査する個人業者の免許の問題は別制度である。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "営業許可のない初回申請ではなく、適法に登録した17歳がその後に行為能力の要件を失う時点を問う。"
+      trap: "本人の登録の問題と、法定代理人の属性を審査する個人業者の免許の問題は別制度である。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-026", unitId: "business-book-03", topic: "旧姓併記証の記名と住所欄の保護", ask: "incorrect", format: "single",
@@ -398,8 +373,7 @@
       ],
       sourceQuestionIds: ["b006", "b008"], sources: [law("第22条の4、第35条、第37条"), guide("第22条の2関係・旧姓を併記した宅建士証、第22条の4関係・住所欄をシール等で覆う取扱い")],
       explanation: "旧姓併記証の交付後は旧姓による記名が可能。証の住所欄の保護は認められるが、現姓や写真まで隠してよいという制度ではない。",
-      trap: "旧姓使用と住所のプライバシー保護は、それぞれ認められた範囲が異なる二つの取扱いである。", diagnosticTags: ["subject", "article-35", "article-37", "principle-exception"],
-      noveltyNote: "単なる改姓の書換えから進め、旧姓併記の交付後の書面記名と、提示時に隠してよい欄の境界を扱う。"
+      trap: "旧姓使用と住所のプライバシー保護は、それぞれ認められた範囲が異なる二つの取扱いである。", diagnosticTags: ["subject", "article-35", "article-37", "principle-exception"]
     },
     {
       id: "hard55-027", unitId: "business-book-04", topic: "営業保証金・取引債権と営業経費の区別", ask: "correct", format: "single",
@@ -413,8 +387,7 @@
       ],
       sourceQuestionIds: ["b010"], sources: [law("第27条第1項")],
       explanation: "還付の対象はB。宅建業の営業経費だからといって、機器代や広告料まで対象になるわけではない。Eは不動産取引の債権でも業者であるため除外される。",
-      trap: "債権の発生原因が不動産取引か、取引相手が非業者かという二つの条件を別々に確認する。", diagnosticTags: ["counterparty", "transaction-type"],
-      noveltyNote: "還付不足の補充期限ではなく、一社に集まった買主・機器販売・広告・業者売主の債権を発生原因で選別する。"
+      trap: "債権の発生原因が不動産取引か、取引相手が非業者かという二つの条件を別々に確認する。", diagnosticTags: ["counterparty", "transaction-type"]
     },
     {
       id: "hard55-028", unitId: "business-book-04", topic: "営業保証金・取引後の免許取得と廃業", ask: "incorrect", format: "single",
@@ -428,8 +401,7 @@
       ],
       sourceQuestionIds: ["b010"], sources: [law("第27条第1項"), deposit("第1条第1項・確認書交付申請における取引時点の宅建業者非該当の確認")],
       explanation: "業者か非業者かは、今回の取引をした時点で判定する。後で開業したBと、後で廃業したCを現在の肩書だけで逆転させてはならない。",
-      trap: "債権発生後の属性変更を、取引時に決まる営業保証金の保護対象へさかのぼらせない。", diagnosticTags: ["counterparty", "timing", "principle-exception"],
-      noveltyNote: "従来の業者・非業者という固定属性ではなく、売買後にBが開業しCが廃業する入れ替わりを判断する。"
+      trap: "債権発生後の属性変更を、取引時に決まる営業保証金の保護対象へさかのぼらせない。", diagnosticTags: ["counterparty", "timing", "principle-exception"]
     },
     {
       id: "hard55-029", unitId: "business-book-04", topic: "営業開始後の支店増設・供託届出前の開始", ask: "correct", format: "single",
@@ -443,8 +415,7 @@
       ],
       sourceQuestionIds: ["b009", "b007"], sources: [law("第26条第1項・第2項、第25条第4項・第5項、第31条の3第3項"), order("第2条の4")],
       explanation: "追加供託済みでも、新支店はその届出後に開始する。免許換え不要、人員充足、既存店の過去の届出のいずれも、この順番を省く理由にはならない。",
-      trap: "事務所新設の手続を、免許換え・人員・供託のどれか一つを満たせば足りるとまとめない。", diagnosticTags: ["timing", "number", "principle-exception"],
-      noveltyNote: "旧問の最初の開業ではなく、既存店は営業中・新支店の追加供託だけ済んだ段階で開始可能時点を問う。"
+      trap: "事務所新設の手続を、免許換え・人員・供託のどれか一つを満たせば足りるとまとめない。", diagnosticTags: ["timing", "number", "principle-exception"]
     },
     {
       id: "hard55-030", unitId: "business-book-04", topic: "支店廃止による超過分取戻し・10年の起算点", ask: "correct", format: "combination",
@@ -458,8 +429,7 @@
       ],
       sourceQuestionIds: ["b009"], sources: [law("第30条第1項・第2項"), order("第2条の4")],
       explanation: "支店廃止により超過した500万円は取戻し対象だが、今年生じた事由なので原則6か月以上の公告が必要。免許取得12年は公告省略の10年とは別である。",
-      trap: "取戻しが可能な金額と、実際に取戻せる手続・時点は別。10年の時計を事業開始日に戻さない。", diagnosticTags: ["timing", "number", "principle-exception"],
-      noveltyNote: "本店移転時の旧供託ではなく、長年営業した業者が今年支店を廃止し、10年経過の起算点を誤る事例。"
+      trap: "取戻しが可能な金額と、実際に取戻せる手続・時点は別。10年の時計を事業開始日に戻さない。", diagnosticTags: ["timing", "number", "principle-exception"]
     },
     {
       id: "hard55-031", unitId: "business-book-04", topic: "供託届出がない場合の催告と裁量取消し", ask: "incorrect", format: "single",
@@ -473,8 +443,7 @@
       ],
       sourceQuestionIds: ["b009", "b002"], sources: [law("第25条第5項〜第7項")],
       explanation: "3か月未届出なら催告は必須、催告到達から1か月未届出なら取消しは可能。自動失効ではないが、未届出のまま営業できるわけでもない。",
-      trap: "催告の義務、取消しの裁量、事業開始の禁止を同じ『免許がある・ない』の一段階にしない。", diagnosticTags: ["subject", "timing", "number"],
-      noveltyNote: "供託届出前の単純な開業禁止から進み、催告の到達・1か月経過・未処分という三段階の効力を問う。"
+      trap: "催告の義務、取消しの裁量、事業開始の禁止を同じ『免許がある・ない』の一段階にしない。", diagnosticTags: ["subject", "timing", "number"]
     },
     {
       id: "hard55-032", unitId: "business-book-04", topic: "本店移転でも最寄り供託所が変わらない場合", ask: "correct", format: "single",
@@ -488,8 +457,7 @@
       ],
       sourceQuestionIds: ["b009", "b002"], sources: [law("第4条第1項第4号、第9条、第29条第1項、第30条第1項")],
       explanation: "混合供託かどうかを使う前に、最寄り供託所が変わったかを確認する。本件では供託の移動は不要だが、所在地の変更届は必要である。",
-      trap: "『混合供託なら再供託』を前提条件なしに当てはめない。供託所不変でも事務所所在地は実際に変更している。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "旧問の供託所をまたぐ混合供託の移転と逆に、混合でも最寄り供託所が不変である発動条件を問う。"
+      trap: "『混合供託なら再供託』を前提条件なしに当てはめない。供託所不変でも事務所所在地は実際に変更している。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-033", unitId: "business-book-06", topic: "専任宅建士の在宅勤務と適切な業務体制", ask: "correct", format: "single",
@@ -503,8 +471,7 @@
       ],
       sourceQuestionIds: ["b007"], sources: [law("第31条の3第1項"), guide("第31条の3関係・第1項関係3、ITを活用した事務所以外の場所における勤務")],
       explanation: "適切なIT体制の下で通常の勤務時間に本店の業務へ従事する在宅勤務は、それだけで専任性を失わせない。ただし他店の専任を兼ねられるわけではない。",
-      trap: "在室しているかだけで決めず、通常勤務時間・担当事務所・適切な業務体制を確認する。", diagnosticTags: ["subject", "principle-exception", "amendment"],
-      noveltyNote: "旧問の人数計算や未成年役員のみなし専任ではなく、IT体制を備えた在宅勤務でも専任性が認められる条件。"
+      trap: "在室しているかだけで決めず、通常勤務時間・担当事務所・適切な業務体制を確認する。", diagnosticTags: ["subject", "principle-exception", "amendment"]
     },
     {
       id: "hard55-034", unitId: "business-book-06", topic: "専任宅建士による同一業者の他店への一時的応援", ask: "incorrect", format: "single",
@@ -518,8 +485,7 @@
       ],
       sourceQuestionIds: ["b007"], sources: [law("第31条の3第1項"), guide("第31条の3関係・第1項関係3、同一宅建業者の他の事務所等の実務にITで一時的に従事する取扱い")],
       explanation: "条件を満たす一時的な実務応援は可能でも、Bを本店と支店の専任者として二重に数えることはできない。実務の担当と法定配置を分けて読む。",
-      trap: "同じ会社だから専任者も全店共通と考えない。応援の可否と、必要人数を満たすための算入は別である。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "在宅勤務一般ではなく、元店舗の業務休止時間に限った他店応援と、その応援者の二重算入の可否を問う。"
+      trap: "同じ会社だから専任者も全店共通と考えない。応援の可否と、必要人数を満たすための算入は別である。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-035", unitId: "business-book-06", topic: "新設事務所の専任不足・既存店の是正期間との相違", ask: "correct", format: "single",
@@ -533,8 +499,7 @@
       ],
       sourceQuestionIds: ["b007"], sources: [law("第31条の3第1項・第3項"), rule("第15条の5の3")],
       explanation: "分母はBを含む6人、算入できる専任者はBだけなので1人不足。既存店の欠員是正と違い、新店を不足のまま開設することはできない。",
-      trap: "資格者の人数と専任者の人数を区別し、2週間の是正期間を新規開設の猶予へ転用しない。", diagnosticTags: ["subject", "timing", "number"],
-      noveltyNote: "旧問の開設後の欠員是正ではなく、新設時に資格者は2人いても専任は1人しかおらず増員を10日待つ条件。"
+      trap: "資格者の人数と専任者の人数を区別し、2週間の是正期間を新規開設の猶予へ転用しない。", diagnosticTags: ["subject", "timing", "number"]
     },
     {
       id: "hard55-036", unitId: "business-book-06", topic: "従業者名簿の保存・個別退職日と最終記載日", ask: "incorrect", format: "single",
@@ -548,8 +513,7 @@
       ],
       sourceQuestionIds: ["b013"], sources: [law("第48条第3項、第49条"), rule("第17条の2第4項、第18条第3項")],
       explanation: "保存の時計はBの退職日ではなく、この名簿の最終記載日から10年。新しい名簿への切替えや、帳簿の5年保存を理由に旧名簿を先に捨てられない。",
-      trap: "『誰かが退職してから10年』ではなく、保存する名簿という単位と最終記載日を確認する。", diagnosticTags: ["timing", "number"],
-      noveltyNote: "年数の単純比較ではなく、B退職後に他の従業者が追記された一冊を、Bの退職日から処分しようとする事例。"
+      trap: "『誰かが退職してから10年』ではなく、保存する名簿という単位と最終記載日を確認する。", diagnosticTags: ["timing", "number"]
     },
     {
       id: "hard55-037", unitId: "business-book-06", topic: "電子帳簿・本店サーバーと支店での紙面表示", ask: "correct", format: "single",
@@ -563,8 +527,7 @@
       ],
       sourceQuestionIds: ["b013"], sources: [law("第49条"), rule("第18条第2項")],
       explanation: "サーバーの所在地だけで違反とはならないが、必要に応じ乙支店で明確に紙面表示できる条件が必要。本店から後日郵送するだけの運用では足りない。",
-      trap: "データの保存先、各事務所での利用可能性、取引の都度の記録という三つを別々に確認する。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "電子保存一般の可否ではなく、事務所別データはあっても支店では表示できず本店の後日郵送に頼る構成を扱う。"
+      trap: "データの保存先、各事務所での利用可能性、取引の都度の記録という三つを別々に確認する。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-038", unitId: "business-book-06", topic: "共同案内所・同一物件と異なる物件の専任配置", ask: "incorrect", format: "single",
@@ -578,8 +541,7 @@
       ],
       sourceQuestionIds: ["b007", "b013"], sources: [law("第31条の3第1項"), rule("第15条の5の2、第15条の5の3"), guide("第31条の3関係・第1項関係1(5)①、同一物件の共同案内と異なる物件の不動産フェア")],
       explanation: "同一物件を共同で扱う本件は、いずれかの業者による専任配置で足りる。別物件を持ち寄るフェアでは各業者に必要となり、同じ会場という点だけでは決まらない。",
-      trap: "業者の数だけでも、会場の数だけでも決めず、共同で扱うのが同一物件かを読む。", diagnosticTags: ["subject", "number", "principle-exception"],
-      noveltyNote: "単独業者の案内所ではなく、同一物件の売主・媒介の共同配置と、別物件を持ち寄る会場の境界を問う。"
+      trap: "業者の数だけでも、会場の数だけでも決めず、共同で扱うのが同一物件かを読む。", diagnosticTags: ["subject", "number", "principle-exception"]
     },
     {
       id: "hard55-039", unitId: "business-book-06", topic: "事務所と申込案内所・標識と報酬額の掲示", ask: "correct", format: "single",
@@ -593,8 +555,7 @@
       ],
       sourceQuestionIds: ["b013", "b007"], sources: [law("第46条第4項、第50条第1項・第2項"), rule("第15条の5の2、第19条")],
       explanation: "申込みを受ける案内所には標識・専任・事前届出が必要。ただし、本件は事務所ではないため、46条4項の報酬額の掲示義務まで広げない。",
-      trap: "標識、専任者、事前届出、報酬額掲示は対象範囲が同じではない。『申込みを受ける』から全部必要とはしない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "申込みの有無だけでなく、事務所には該当しない媒介案内所に報酬額の掲示義務まで広げる誤りを扱う。"
+      trap: "標識、専任者、事前届出、報酬額掲示は対象範囲が同じではない。『申込みを受ける』から全部必要とはしない。", diagnosticTags: ["subject", "principle-exception"]
     },
     {
       id: "hard55-040", unitId: "business-book-06", topic: "従業者名簿の閲覧・取引関係者と電子表示", ask: "correct", format: "count",
@@ -608,8 +569,7 @@
       ],
       sourceQuestionIds: ["b013"], sources: [law("第48条第3項・第4項、第49条"), rule("第17条の2第3項")],
       explanation: "正しいのはBへの従業者名簿の閲覧義務という1記述。請求者が取引関係者か、対象が名簿か帳簿か、閲覧方法が画面か紙かを分けて判断する。",
-      trap: "事務所にある書類を誰でもすべて閲覧できる制度ではない。閲覧義務と写しの交付も混同しない。", diagnosticTags: ["subject", "counterparty", "principle-exception"],
-      noveltyNote: "保存年数や記載事項から進め、買主と無関係の読者、名簿と帳簿、画面閲覧と紙交付の三つの差を扱う。"
+      trap: "事務所にある書類を誰でもすべて閲覧できる制度ではない。閲覧義務と写しの交付も混同しない。", diagnosticTags: ["subject", "counterparty", "principle-exception"]
     }
   ];
 })();

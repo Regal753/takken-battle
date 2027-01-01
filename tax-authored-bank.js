@@ -43,7 +43,7 @@
     const facts = input.format === "single" ? input.choices : input.statements;
     if (!TOPICS[input.sourceAnchor] || !FORMATS[input.format] || !["correct","incorrect"].includes(input.ask) ||
         !["standard","applied"].includes(input.targetLevel) ||
-        ![input.premise,input.stem,input.topic,input.explanation,input.trap,input.noveltyNote].every(nonblank) ||
+        ![input.premise,input.stem,input.topic,input.explanation,input.trap].every(nonblank) ||
         !Array.isArray(input.diagnosticTags) || !input.diagnosticTags.length || !input.diagnosticTags.every(nonblank) ||
         !Array.isArray(facts) || facts.length !== 4 || Array.from({length:4},(_,i)=>facts[i]).some(f=>
           !f || typeof f.truth !== "boolean" || ![f.text,f.reason,f.reference].every(nonblank))) {
@@ -89,7 +89,7 @@
       displayModel:{intro,items:input.format==="single"?[]:sourceFacts.map((f,i)=>block(f,KANA[i])),
         choiceBlocks:input.format==="single"?sourceFacts.map(f=>block(f)):[]},
       explain:input.explanation,trap:input.trap,memoryRule:input.explanation,
-      diagnosticTags:[...new Set(input.diagnosticTags)],noveltyNote:input.noveltyNote,
+      diagnosticTags:[...new Set(input.diagnosticTags)],
       sourceRef,sourceLocator,sourceUrl:sourceUrls[0],sourceUrls,legalSources:sources,
       legalBaseline:LEGAL_BASELINE,verifiedAt:VERIFIED_AT,qualityVersion:1,
       level:input.targetLevel==="standard"?"標準〜通常応用・税の新作事例":"条件適用・税の新作事例",

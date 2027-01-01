@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20270102-quest-resume-debd0647cdd3";
+  const VERSION = "20270102-quest-review-1d7bebf5d0df";
   const scope = document.currentScript?.dataset.scope || "./";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;
@@ -44,30 +44,32 @@
       else window.location.reload();
     });
     notice.append(reload);
+    const later = document.createElement("button");
+    later.type = "button";
+    later.textContent = "あとで";
+    notice.append(later);
     document.body.append(notice);
 
-    // The answer dock is fixed and its height differs between normal practice,
-    // timed mocks, and narrow screens. Measure it instead of guessing with a
-    // breakpoint so the update control never covers the next action.
-    const positionAboveAnswerDock = () => {
-      const dock = document.getElementById("answerDock");
-      const dockRect = dock && !dock.hidden ? dock.getBoundingClientRect() : null;
-      if (!dockRect || dockRect.height <= 0 || dockRect.top >= window.innerHeight) {
-        notice.style.removeProperty("bottom");
-        return;
+    const bars = document.querySelectorAll("#answerDock, .qcheck, .quest-home-tabs");
+    const position = () => {
+      let top = window.innerHeight;
+      for (const bar of bars) {
+        const rect = bar.getBoundingClientRect();
+        if (rect.height && rect.top > 0) top = Math.min(top, rect.top);
       }
-      notice.style.bottom = `${Math.ceil(window.innerHeight - dockRect.top + 12)}px`;
+      notice.style.bottom = `${Math.ceil(window.innerHeight - top + 12)}px`;
+      notice.style.maxHeight = `${Math.max(48, top - 24)}px`;
     };
-    positionAboveAnswerDock();
-    window.addEventListener("resize", positionAboveAnswerDock, { passive: true });
-    const dock = document.getElementById("answerDock");
-    if (dock) {
-      new ResizeObserver(positionAboveAnswerDock).observe(dock);
-      new MutationObserver(positionAboveAnswerDock).observe(dock, {
-        attributes: true,
-        attributeFilter: ["class", "hidden", "style"]
-      });
-    }
+    const observer = bars.length && new ResizeObserver(position);
+    bars.forEach(bar => observer.observe(bar));
+    position();
+    window.addEventListener("resize", position, { passive: true });
+    later.addEventListener("click", () => {
+      if (reloadRequested) return;
+      window.removeEventListener("resize", position);
+      if (observer) observer.disconnect();
+      notice.style.display = "none";
+    });
   };
 
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return;

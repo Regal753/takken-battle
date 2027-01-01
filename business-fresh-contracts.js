@@ -21,8 +21,7 @@
       ],
       sourceQuestionIds: ["b019", "b028"], sources: [law("第35条第1項、第37条第1項")],
       explanation: "交換は双方が取得者。差金を受け取る側を単純な売主とみなさず、Bには店舗、Cには土地を説明する。",
-      trap: "差金の支払者だけを買主扱いしない。", diagnosticTags: ["counterparty", "transaction-type", "article-35", "article-37"],
-      noveltyNote: "hard54-021の購入代理から、交換で双方に取得対象がある場合へ変更し、差金の方向による誤判定を問う。"
+      trap: "差金の支払者だけを買主扱いしない。", diagnosticTags: ["counterparty", "transaction-type", "article-35", "article-37"]
     },
     {
       id: "hard55-042", unitId: "business-book-07", topic: "宅建士個人と宅建業者の区別", ask: "incorrect", format: "single",
@@ -36,8 +35,7 @@
       ],
       sourceQuestionIds: ["b019", "b020"], sources: [law("第2条第3号・第4号、第35条第1項・第4項・第6項")],
       explanation: "Bの勤務先、資格、購入目的ではなく、今回の取得主体であるB個人の免許の有無を確認する。",
-      trap: "宅建士と宅建業者を同一視しない。", diagnosticTags: ["subject", "counterparty", "article-35"],
-      noveltyNote: "hard54-021の業者代理人ではなく、資格と勤務先免許はあるが本人に業免許がない購入者を設定。"
+      trap: "宅建士と宅建業者を同一視しない。", diagnosticTags: ["subject", "counterparty", "article-35"]
     },
     {
       id: "hard55-043", unitId: "business-book-07", topic: "業者貸主と非業者借主への手続", ask: "correct", format: "single",
@@ -51,8 +49,7 @@
       ],
       sourceQuestionIds: ["b019", "b025", "b028"], sources: [law("第35条第1項・第6項、第37条第2項")],
       explanation: "貸主が業者でも、借主Cに対する35条説明は通常どおり。37条は媒介の両当事者へ交付する。",
-      trap: "取引の片側に業者がいるだけで全手続を業者間特例にしない。", diagnosticTags: ["counterparty", "article-35", "article-37", "transaction-type"],
-      noveltyNote: "hard54-023の電子媒体の個別承諾から、貸主の業者性を非業者借主へ流用する誤りへ変更。"
+      trap: "取引の片側に業者がいるだけで全手続を業者間特例にしない。", diagnosticTags: ["counterparty", "article-35", "article-37", "transaction-type"]
     },
     {
       id: "hard55-044", unitId: "business-book-07", topic: "抹消予定の抵当権と35条", ask: "incorrect", format: "single",
@@ -66,8 +63,7 @@
       ],
       sourceQuestionIds: ["b021"], sources: [law("第35条第1項第1号、第47条第1号")],
       explanation: "現状と決済後の予定を分ける。抹消の見込みがあっても、現に登記された抵当権を『なし』とは説明できない。",
-      trap: "予定された解除・抹消を、完了済みの事実に置き換えない。", diagnosticTags: ["timing", "article-35", "principle-exception"],
-      noveltyNote: "既存20になかった、35条説明時と決済時で登記状態が変わる取引を問う。"
+      trap: "予定された解除・抹消を、完了済みの事実に置き換えない。", diagnosticTags: ["timing", "article-35", "principle-exception"]
     },
     {
       id: "hard55-045", unitId: "business-book-07", topic: "契約不適合責任と履行確保措置", ask: "correct", format: "single",
@@ -81,8 +77,7 @@
       ],
       sourceQuestionIds: ["b021", "b026", "b028"], sources: [law("第35条第1項第13号、第37条第1項第11号")],
       explanation: "責任の約束と保険等は別物。措置を講じない事実も35条で説明し、実際に定めた責任は37条に残す。",
-      trap: "責任ありを保証措置ありに変換しない。", diagnosticTags: ["article-35", "article-37", "counterparty"],
-      noveltyNote: "hard54の調査結果・不告知から、責任の合意と履行確保措置の有無が異なる中古店舗へ展開。"
+      trap: "責任ありを保証措置ありに変換しない。", diagnosticTags: ["article-35", "article-37", "counterparty"]
     },
     {
       id: "hard55-046", unitId: "business-book-07", topic: "媒介業者が預かる50万円の保全説明", ask: "incorrect", format: "single",
@@ -96,8 +91,7 @@
       ],
       sourceQuestionIds: ["b021", "b019"], sources: [law("第35条第1項第11号"), rule("第16条の3第1号〜第4号")],
       explanation: "50万円『未満』と『以下』を区別し、任意保全の有無を説明する義務と強制保全義務を分ける。",
-      trap: "媒介業者だから対象外、措置なしだから説明なし、の両方を避ける。", diagnosticTags: ["subject", "number", "article-35", "principle-exception"],
-      noveltyNote: "hard54-039の撤回時返還や040の信用供与ではなく、媒介預り金の50万円境界と任意保全説明を問う。"
+      trap: "媒介業者だから対象外、措置なしだから説明なし、の両方を避ける。", diagnosticTags: ["subject", "number", "article-35", "principle-exception"]
     },
     {
       id: "hard55-047", unitId: "business-book-07", topic: "代金以外の負担金・35条と37条", ask: "correct", format: "single",
@@ -111,8 +105,7 @@
       ],
       sourceQuestionIds: ["b021", "b026", "b028"], sources: [law("第35条第1項第7号、第37条第1項第6号")],
       explanation: "同じ加入金でも、35条では額・目的、37条では合意した額・時期・目的を確認する。前の書面で説明済みでも後の書面は省略しない。",
-      trap: "『代金以外』を重要事項から外さない。", diagnosticTags: ["article-35", "article-37", "timing"],
-      noveltyNote: "hard54-029の借賃そのものから、代金以外の加入金に変え、両条で授受時期の扱いが違うことを問う。"
+      trap: "『代金以外』を重要事項から外さない。", diagnosticTags: ["article-35", "article-37", "timing"]
     },
     {
       id: "hard55-048", unitId: "business-book-07", topic: "ローンあっせんの内容と不成立時の措置", ask: "incorrect", format: "single",
@@ -126,8 +119,7 @@
       ],
       sourceQuestionIds: ["b021", "b026", "b028"], sources: [law("第35条第1項第12号、第37条第1項第9号"), guide("第35条第1項第12号関係2・ローン不成立等の場合")],
       explanation: "借入れのあっせんと、借入れが成立しない場合の出口を分けて明示する。解除期限は買主が理解すべき重要な条件である。",
-      trap: "35条で理解したことを37条への記載省略の理由にしない。", diagnosticTags: ["article-35", "article-37", "timing"],
-      noveltyNote: "既存20の電子手続から、ローンの条件・不成立時措置・解除期限という契約内容の照合へ変更。"
+      trap: "35条で理解したことを37条への記載省略の理由にしない。", diagnosticTags: ["article-35", "article-37", "timing"]
     },
     {
       id: "hard55-049", unitId: "business-book-07", topic: "不可抗力の負担・売買と貸借", ask: "correct", format: "single",
@@ -141,8 +133,7 @@
       ],
       sourceQuestionIds: ["b026", "b028"], sources: [law("第37条第1項第10号・第12号、第2項第1号")],
       explanation: "貸借にも引用される37条1項10号と、売買の租税負担を区別する。金額が後で確定するからといって、負担ルールを空欄にしない。",
-      trap: "売買と貸借で法定記載項目を一括して同じ又は違うとしない。", diagnosticTags: ["article-37", "transaction-type", "principle-exception"],
-      noveltyNote: "hard54-023の交付先・媒体から、不可抗力条項の貸借への引用と売買の税負担条項を問う二取引比較へ変更。"
+      trap: "売買と貸借で法定記載項目を一括して同じ又は違うとしない。", diagnosticTags: ["article-37", "transaction-type", "principle-exception"]
     },
     {
       id: "hard55-050", unitId: "business-book-07", topic: "IT重説中の片方向通信障害", ask: "incorrect", format: "single",
@@ -156,8 +147,7 @@
       ],
       sourceQuestionIds: ["b022"], sources: [guide("第35条第1項関係2・IT重説の音声・映像及び障害時の中断")],
       explanation: "一方だけ声が聞こえる状態では双方向の説明環境を満たさない。事前確認済みやチャット利用を理由に、聞こえないまま完了扱いにしない。",
-      trap: "映像とチャットが生きていることを音声要件の代替にしない。", diagnosticTags: ["timing", "article-35", "principle-exception"],
-      noveltyNote: "hard54-025の電子書面未到達と異なり、適法交付後に片方向だけ音声を失う場合を問う。"
+      trap: "映像とチャットが生きていることを音声要件の代替にしない。", diagnosticTags: ["timing", "article-35", "principle-exception"]
     },
     {
       id: "hard55-051", unitId: "business-book-07", topic: "宅建士証の住所欄を隠した提示", ask: "correct", format: "single",
@@ -171,8 +161,7 @@
       ],
       sourceQuestionIds: ["b019", "b022"], sources: [law("第35条第4項"), guide("第35条第4項関係・住所欄への容易に剥がせるシール")],
       explanation: "住所欄の適切な目隠しは許されるが、証自体を提示する義務は残る。住所保護と資格確認を分ける。",
-      trap: "プライバシー保護を提示義務の免除に広げない。", diagnosticTags: ["subject", "article-35", "principle-exception"],
-      noveltyNote: "既存の提示義務の有無から、住所欄だけを保護する許容された提示方法へ掘り下げる。"
+      trap: "プライバシー保護を提示義務の免除に広げない。", diagnosticTags: ["subject", "article-35", "principle-exception"]
     },
     {
       id: "hard55-052", unitId: "business-book-07", topic: "電子書面の記名と改変防止の役割", ask: "incorrect", format: "single",
@@ -186,8 +175,7 @@
       ],
       sourceQuestionIds: ["b020", "b027"], sources: [law("第35条第8項"), digital("Q21 宅建士の記名、Q24 改変防止措置の名義")],
       explanation: "記名と改変防止は別の要件。宅建士本人名義の電子署名だけが唯一の方式でもなく、氏名印字だけで全部済むわけでもない。",
-      trap: "電子署名という語で記名と改変防止を一括処理しない。", diagnosticTags: ["subject", "article-35", "amendment"],
-      noveltyNote: "hard54-024の承諾撤回から、宅建士氏名の印字と業者名義の改変防止措置の機能差へ変更。"
+      trap: "電子署名という語で記名と改変防止を一括処理しない。", diagnosticTags: ["subject", "article-35", "amendment"]
     },
     {
       id: "hard55-053", unitId: "business-book-07", topic: "35条電子書面の外部URLと添付", ask: "correct", format: "single",
@@ -201,8 +189,7 @@
       ],
       sourceQuestionIds: ["b020", "b021"], sources: [law("第35条第1項・第8項"), digital("Q22 外部URLのみの記載、Q23 添付書類の提供")],
       explanation: "『詳しくはリンク先』だけでは法定事項の提供にならない。法定内容を置いた別紙は、本文と一体の書面として受領者へ届ける。",
-      trap: "外部情報への案内と、交付すべき事項の記録を混同しない。", diagnosticTags: ["article-35", "amendment", "principle-exception"],
-      noveltyNote: "hard54-025の未ダウンロードではなく、受領できても法定内容が外部URLにしか存在しない欠落を問う。"
+      trap: "外部情報への案内と、交付すべき事項の記録を混同しない。", diagnosticTags: ["article-35", "amendment", "principle-exception"]
     },
     {
       id: "hard55-054", unitId: "business-book-07", topic: "電子重説後・契約前の一部訂正", ask: "incorrect", format: "single",
@@ -216,8 +203,7 @@
       ],
       sourceQuestionIds: ["b020", "b021"], sources: [law("第35条第1項・第8項"), digital("Q26 重要事項説明後の記載変更")],
       explanation: "一部変更は訂正版の再交付と必要な説明で処理する。口頭だけで済ませることも、毎回全説明が無効になるとすることも違う。",
-      trap: "全てやり直すか何も直さないかの二択にしない。", diagnosticTags: ["timing", "article-35", "amendment"],
-      noveltyNote: "hard54-025は初回書面未到達、本問は適法交付・説明完了後の限定訂正と全再説明の要否。"
+      trap: "全てやり直すか何も直さないかの二択にしない。", diagnosticTags: ["timing", "article-35", "amendment"]
     },
     {
       id: "hard55-055", unitId: "business-book-07", topic: "契約書を37条書面として交付", ask: "correct", format: "single",
@@ -231,8 +217,7 @@
       ],
       sourceQuestionIds: ["b025", "b028"], sources: [law("第37条第1項・第3項"), guide("第37条関係・所定事項を記載した契約書の兼用")],
       explanation: "37条書面は表紙の名称で決まらない。所定の契約内容と宅建士記名を満たし、成立後に必要な相手へ交付したかを見る。",
-      trap: "専用の紙がもう1枚ないことだけを違反としない。", diagnosticTags: ["article-37", "transaction-type", "principle-exception"],
-      noveltyNote: "hard54-022/023の交付先から、同一契約書による37条書面兼用の可否へ変更。"
+      trap: "専用の紙がもう1枚ないことだけを違反としない。", diagnosticTags: ["article-37", "transaction-type", "principle-exception"]
     },
     {
       id: "hard55-056", unitId: "business-book-07", topic: "37条の双方確認事項・写真と価格合意", ask: "incorrect", format: "single",
@@ -246,8 +231,7 @@
       ],
       sourceQuestionIds: ["b024", "b026"], sources: [law("第37条第1項第2号の2"), guide("第37条第1項第2号の2関係・写真や告知書等による客観的な双方確認")],
       explanation: "専門調査なしでも、双方が客観的に状態を確認し価格や責任の定めへ反映した場合は、その事項を記載できる。単なる写真の存在だけで判断しない。",
-      trap: "調査報告書の有無だけで双方確認事項の全てを決めない。", diagnosticTags: ["article-37", "principle-exception"],
-      noveltyNote: "hard54-028の古い調査と不告知から、専門調査なしの客観的確認が契約内容を構成する場合へ変更。"
+      trap: "調査報告書の有無だけで双方確認事項の全てを決めない。", diagnosticTags: ["article-37", "principle-exception"]
     },
     {
       id: "hard55-057", unitId: "business-book-07", topic: "建物状況調査の実施が不明な場合", ask: "correct", format: "single",
@@ -261,8 +245,7 @@
       ],
       sourceQuestionIds: ["b024"], sources: [law("第35条第1項第6号の2イ"), guide("第35条第1項第6号の2関係1・売主等への照会後も実施の有無が判明しない場合")],
       explanation: "『ないと確認』と『必要な照会をしても不明』を区別する。後者を未実施と断定せず、調査の新規実施が当然に必須とも考えない。",
-      trap: "不明をなしに書き換えない。", diagnosticTags: ["subject", "article-35", "principle-exception"],
-      noveltyNote: "hard54-026/027は存在する調査の期間・分担、本問は必要な照会後も実施自体が不明な分岐。"
+      trap: "不明をなしに書き換えない。", diagnosticTags: ["subject", "article-35", "principle-exception"]
     },
     {
       id: "hard55-058", unitId: "business-book-07", topic: "設計図書の電子保存と説明範囲", ask: "incorrect", format: "single",
@@ -276,8 +259,7 @@
       ],
       sourceQuestionIds: ["b024"], sources: [rule("第16条の2の3"), guide("第35条第1項第6号の2関係2・書類の有無、電磁的記録を含む")],
       explanation: "紙原本かどうかだけで保存状況を決めない。また保存ありの説明と、書類全文の専門的な解説を混同しない。",
-      trap: "電子で保存されているものを一律に書類なしと扱わない。", diagnosticTags: ["article-35", "principle-exception", "amendment"],
-      noveltyNote: "hard54-029の貸借除外とは異なり、売買での電子保存を紙原本なしとして除外する誤りを問う。"
+      trap: "電子で保存されているものを一律に書類なしと扱わない。", diagnosticTags: ["article-35", "principle-exception", "amendment"]
     },
     {
       id: "hard55-059", unitId: "business-book-07", topic: "専有部分の修繕記録と他住戸の記録", ask: "correct", format: "single",
@@ -291,8 +273,7 @@
       ],
       sourceQuestionIds: ["b023", "b024"], sources: [rule("第16条の2第10号"), guide("第35条第1項第6号関係10・専有部分の維持修繕は取引対象部分の記録")],
       explanation: "修繕は共用部だけではない。一方で、301号室を買う人に他の全住戸の個別工事記録まで説明する制度でもない。",
-      trap: "共用部限定にも全住戸無制限にも広げない。", diagnosticTags: ["article-35", "principle-exception"],
-      noveltyNote: "hard54-034の貸借・修繕積立金から、売買での専有部分修繕の説明範囲へ変更。"
+      trap: "共用部限定にも全住戸無制限にも広げない。", diagnosticTags: ["article-35", "principle-exception"]
     },
     {
       id: "hard55-060", unitId: "business-book-07", topic: "管理委託と管理業者管理者方式の違い", ask: "incorrect", format: "single",
@@ -306,8 +287,7 @@
       ],
       sourceQuestionIds: ["b020", "b023"], sources: [rule("第16条の2第8号・第9号"), guide("第35条第1項第6号関係8・9・管理委託と管理業者管理者方式")],
       explanation: "Mに委託していることとMが管理者であることは違う。2026年の新項目は、管理者が受託するマンション管理業者である場合を対象とする。",
-      trap: "管理会社が入っているマンション全部を新方式と扱わない。", diagnosticTags: ["subject", "article-35", "amendment"],
-      noveltyNote: "基礎b020の改正項目の暗記から、管理委託先と管理者が別人の甲・同一業者の乙の比較へ具体化。"
+      trap: "管理会社が入っているマンション全部を新方式と扱わない。", diagnosticTags: ["subject", "article-35", "amendment"]
     },
     {
       id: "hard55-061", unitId: "business-book-07", topic: "分譲前の規約案・専用使用と減免", ask: "correct", format: "single",
@@ -321,8 +301,7 @@
       ],
       sourceQuestionIds: ["b023"], sources: [rule("第16条の2第4号・第5号・規約の案を含む")],
       explanation: "規約等の説明対象には案を含む項目がある。専用使用・特定者の費用減免は、成立後まで黙ってよい内容ではない。",
-      trap: "『案』を『重要事項ではない』へ読み替えない。", diagnosticTags: ["timing", "article-35", "principle-exception"],
-      noveltyNote: "hard54-034の既存規約と貸借から、未成立の専用使用・管理費減免案を新規買主へ説明する場面へ変更。"
+      trap: "『案』を『重要事項ではない』へ読み替えない。", diagnosticTags: ["timing", "article-35", "principle-exception"]
     },
     {
       id: "hard55-062", unitId: "business-book-07", topic: "土地貸借の契約終了条件", ask: "incorrect", format: "single",
@@ -336,8 +315,7 @@
       ],
       sourceQuestionIds: ["b021", "b028"], sources: [rule("第16条の4の3第8号・第9号・第11号・第13号"), guide("第35条第1項第14号関係13・土地貸借終了時の建物取壊し")],
       explanation: "契約前に判断するため、55年後の終了条件も説明する。期間・更新なし・取壊し・保証金精算は別々の項目である。",
-      trap: "将来の条件を契約後の説明事項として先送りしない。", diagnosticTags: ["timing", "article-35", "transaction-type"],
-      noveltyNote: "hard54-029の土地貸借の私道負担から、定期借地終了時の建物取壊しと保証金精算を問う。"
+      trap: "将来の条件を契約後の説明事項として先送りしない。", diagnosticTags: ["timing", "article-35", "transaction-type"]
     },
     {
       id: "hard55-063", unitId: "business-book-07", topic: "新築住宅の性能評価と設備整備", ask: "correct", format: "single",
@@ -351,8 +329,7 @@
       ],
       sourceQuestionIds: ["b021", "b024"], sources: [law("第35条第1項第4号"), rule("第16条の4の3第6号及び柱書")],
       explanation: "性能評価で売買・貸借の対象差はあるが、水道等の未整備の説明まで同じように除外しない。",
-      trap: "一つの除外を隣の項目へ広げない。", diagnosticTags: ["article-35", "transaction-type", "principle-exception"],
-      noveltyNote: "hard54の既存建物調査から、新築の住宅性能評価と給水施設という別項目の適用差へ変更。"
+      trap: "一つの除外を隣の項目へ広げない。", diagnosticTags: ["article-35", "transaction-type", "principle-exception"]
     },
     {
       id: "hard55-064", unitId: "business-book-07", topic: "非明示型の一般媒介と他業者への依頼", ask: "incorrect", format: "single",
@@ -366,8 +343,7 @@
       ],
       sourceQuestionIds: ["b017"], sources: [law("第34条の2第1項第3号"), guide("第34条の2関係6(3)⑩・非明示型一般媒介の特約")],
       explanation: "一般媒介であることと他業者を明示する義務があることは同じではない。本件は義務なしを明確に合意している。",
-      trap: "一般媒介を全部明示型として暗記しない。", diagnosticTags: ["counterparty", "principle-exception"],
-      noveltyNote: "hard54-036の値引き申込み報告から、依頼者の他業者明示義務が契約で異なるケースへ変更。"
+      trap: "一般媒介を全部明示型として暗記しない。", diagnosticTags: ["counterparty", "principle-exception"]
     },
     {
       id: "hard55-065", unitId: "business-book-07", topic: "媒介価格の根拠・納得と書面化", ask: "correct", format: "single",
@@ -381,8 +357,7 @@
       ],
       sourceQuestionIds: ["b017"], sources: [law("第34条の2第2項"), guide("第34条の2関係8(1)・口頭、合理性、納得、査定費用")],
       explanation: "根拠は合理的に示すが、書面だけに限定されず、提案価格への賛成まで強制しない。査定費の当然の別請求とも結び付けない。",
-      trap: "根拠の説明義務と売主の価格決定権を混ぜない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "case52-b05の根拠明示の有無から、根拠の口頭明示・合理性・依頼者の不同意の効果へ掘り下げる。"
+      trap: "根拠の説明義務と売主の価格決定権を混ぜない。", diagnosticTags: ["subject", "principle-exception"]
     },
     {
       id: "hard55-066", unitId: "business-book-07", topic: "媒介成立日と書面交付日・登録期限", ask: "correct", format: "single",
@@ -396,8 +371,7 @@
       ],
       sourceQuestionIds: ["b017"], sources: [rule("第15条の10"), guide("第34条の2関係6(3)①ハ・合意成立日、書面交付日ではない、初日不算入")],
       explanation: "起算の基準は書面を渡した日ではなく合意成立日。9月1日を除き、休業日の2・6・9日も除いて7日を数える。",
-      trap: "初日・休業日・書面交付日の三つを別々に処理する。", diagnosticTags: ["timing", "number", "principle-exception"],
-      noveltyNote: "hard54-035の期限一般論から、合意と交付が別日で定休日も入る具体的な登録期限計算へ変更。"
+      trap: "初日・休業日・書面交付日の三つを別々に処理する。", diagnosticTags: ["timing", "number", "principle-exception"]
     },
     {
       id: "hard55-067", unitId: "business-book-07", topic: "購入物件未特定の媒介契約書", ask: "incorrect", format: "single",
@@ -411,8 +385,7 @@
       ],
       sourceQuestionIds: ["b017"], sources: [law("第34条の2第1項"), guide("第34条の2関係2(2)①・取得希望物件が具体的に決まっていない場合")],
       explanation: "物件探索から始める購入媒介では、特定できる希望条件を記載する方法がある。地番未確定を契約禁止や交付無期限延期に結び付けない。",
-      trap: "売却媒介の物件特定の形を、探索段階の購入媒介へそのまま要求しない。", diagnosticTags: ["timing", "transaction-type", "principle-exception"],
-      noveltyNote: "既存20の売却物件が確定した媒介から、購入希望条件だけが決まった探索段階の契約へ変更。"
+      trap: "売却媒介の物件特定の形を、探索段階の購入媒介へそのまま要求しない。", diagnosticTags: ["timing", "transaction-type", "principle-exception"]
     },
     {
       id: "hard55-068", unitId: "business-book-07", topic: "調査実施者のあっせんと追加料金", ask: "correct", format: "single",
@@ -426,8 +399,7 @@
       ],
       sourceQuestionIds: ["b017", "b024"], sources: [law("第34条の2第1項第4号"), guide("第34条の2関係7・具体的手配、あっせん料の別途受領不可")],
       explanation: "Cの調査に料金が発生することと、Aが紹介料を別途もらえることは別。具体的な日程調整もあっせんの一環である。",
-      trap: "専門家が有料だから紹介者も別料金を取れる、としない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "case52-b05の調査実施強制の誤りから、調査者の実施報酬と媒介業者のあっせん料金の区別へ変更。"
+      trap: "専門家が有料だから紹介者も別料金を取れる、としない。", diagnosticTags: ["subject", "principle-exception"]
     },
     {
       id: "hard55-069", unitId: "business-book-07", topic: "独自一般媒介の6か月期間", ask: "incorrect", format: "single",
@@ -441,8 +413,7 @@
       ],
       sourceQuestionIds: ["b017"], sources: [law("第34条の2第1項・第3項"), guide("第34条の2関係6(3)④・一般媒介の法と標準約款の期間")],
       explanation: "法定の3か月上限は専任媒介。標準約款の一般媒介の期間設定と、独自一般媒介に直接適用される法律を混同しない。",
-      trap: "『媒介は3か月』という省略した暗記を使わない。", diagnosticTags: ["number", "timing", "principle-exception"],
-      noveltyNote: "hard54-035の専任媒介から、標準約款ではない一般媒介の期間を比較して法と約款を区別する。"
+      trap: "『媒介は3か月』という省略した暗記を使わない。", diagnosticTags: ["number", "timing", "principle-exception"]
     },
     {
       id: "hard55-070", unitId: "business-book-07", topic: "売却代理の依頼契約と貸借代理", ask: "correct", format: "single",
@@ -456,8 +427,7 @@
       ],
       sourceQuestionIds: ["b017", "b025"], sources: [law("第34条の2、第34条の3、第37条第1項・第2項")],
       explanation: "依頼者との代理契約と、後に成立する売買・貸借を分ける。34条の3の準用は売買・交換で、37条は貸借代理にも適用される。",
-      trap: "代理だから全部不要、又は貸借も全部同じ、という一括判断をしない。", diagnosticTags: ["subject", "transaction-type", "article-37", "principle-exception"],
-      noveltyNote: "hard54-023の貸借成立後の交付から、依頼段階の売買代理と貸借代理の準用範囲へ変更。"
+      trap: "代理だから全部不要、又は貸借も全部同じ、という一括判断をしない。", diagnosticTags: ["subject", "transaction-type", "article-37", "principle-exception"]
     },
     {
       id: "hard55-071", unitId: "business-book-07", topic: "広告後の代理権授与と注文時の明示", ask: "incorrect", format: "single",
@@ -471,8 +441,7 @@
       ],
       sourceQuestionIds: ["b014", "b015"], sources: [law("第34条第1項・第2項")],
       explanation: "広告時と注文時は別の時点。過去に媒介と書いていても、現在は代理なら現在の態様を注文者へ明らかにする。",
-      trap: "広告を見た注文者には再度の明示が不要、としない。", diagnosticTags: ["timing", "subject", "transaction-type"],
-      noveltyNote: "基礎の広告・注文時の二重明示から、両時点の間に媒介が代理へ変わった場合へ具体化。"
+      trap: "広告を見た注文者には再度の明示が不要、としない。", diagnosticTags: ["timing", "subject", "transaction-type"]
     },
     {
       id: "hard55-072", unitId: "business-book-07", topic: "不当に高額な報酬の要求段階", ask: "correct", format: "single",
@@ -486,8 +455,7 @@
       ],
       sourceQuestionIds: ["b016", "b018"], sources: [law("第47条第2号")],
       explanation: "47条は不当な高額報酬の『要求』を禁止する。受領済み・損害発生・紙の請求書という条件を追加しない。",
-      trap: "受領上限の規制と、不当要求自体の禁止を区別する。", diagnosticTags: ["timing", "subject", "principle-exception"],
-      noveltyNote: "hard54-039の預り金返還拒否から、金銭を受領する前の不当報酬要求という別の禁止行為へ変更。"
+      trap: "受領上限の規制と、不当要求自体の禁止を区別する。", diagnosticTags: ["timing", "subject", "principle-exception"]
     },
     {
       id: "hard55-073", unitId: "business-book-07", topic: "同一売買の金銭・登記・私道事項", ask: "correct", format: "count",
@@ -501,8 +469,7 @@
       ],
       sourceQuestionIds: ["b021", "b026", "b028"], sources: [law("第35条第1項第3号・第7号・第12号、第37条第1項第5号・第9号")],
       explanation: "正しいのはアの1つ。加入金、ローン不成立時措置も35条対象で、移転登記の申請時期は37条に記載する。",
-      trap: "同じ取引の事項でも、どの条文のどの項目かを一つずつ対応させる。", diagnosticTags: ["article-35", "article-37", "timing"],
-      noveltyNote: "hard54-029の貸借二案と異なり、土地売買の4種類の義務を35条と37条へ振り分ける。"
+      trap: "同じ取引の事項でも、どの条文のどの項目かを一つずつ対応させる。", diagnosticTags: ["article-35", "article-37", "timing"]
     },
     {
       id: "hard55-074", unitId: "business-book-07", topic: "レインズの成約通知・契約日と決済日", ask: "correct", format: "count",
@@ -516,8 +483,7 @@
       ],
       sourceQuestionIds: ["b017"], sources: [law("第34条の2第7項"), rule("第15条の13")],
       explanation: "正しいのはア・イの2つ。実際の取引価格・登録番号・契約成立年月日を、契約成立後遅滞なく通知する。決済や登記の完了を待たない。",
-      trap: "売出価格と取引価格、契約成立日と決済日を入れ替えない。", diagnosticTags: ["timing", "number", "principle-exception"],
-      noveltyNote: "hard54-037の受付状況の虚偽登録から、成約後の通知事項と決済未了の時点へ変更。"
+      trap: "売出価格と取引価格、契約成立日と決済日を入れ替えない。", diagnosticTags: ["timing", "number", "principle-exception"]
     },
     {
       id: "hard55-075", unitId: "business-book-07", topic: "勧誘前の告知・昼間の迷惑電話", ask: "correct", format: "count",
@@ -531,8 +497,7 @@
       ],
       sourceQuestionIds: ["b016"], sources: [law("第47条の2第1項・第3項"), rule("第16条の11第1号ロ・ハ・ホ"), guide("第47条の2第1項関係・断定的判断の提供は故意を要しない")],
       explanation: "正しいのはア・ウ・エの3つ。昼なら自由ではなく、迷惑を覚えさせる時間かが問題。故意のない断定や判断時間の不当な拒否も別に規制される。",
-      trap: "深夜以外・悪意なしを禁止行為の免罪符にしない。", diagnosticTags: ["subject", "timing", "principle-exception"],
-      noveltyNote: "hard54-039の明確拒否後の再勧誘から、昼の迷惑時間、事前3事項、故意不要の断定へ条件を拡張。"
+      trap: "深夜以外・悪意なしを禁止行為の免罪符にしない。", diagnosticTags: ["subject", "timing", "principle-exception"]
     },
     {
       id: "hard55-076", unitId: "business-book-07", topic: "三種類の書面と記名押印", ask: "correct", format: "count",
@@ -546,8 +511,7 @@
       ],
       sourceQuestionIds: ["b017", "b019", "b025"], sources: [law("第34条の2第1項、第35条第5項、第37条第3項")],
       explanation: "4つとも正しい。紙の媒介契約書の業者の記名押印、35条・37条の宅建士記名、口頭説明の有無と担当者の同一性を分ける。",
-      trap: "押印廃止を全ての書面へ広げず、記名ありを説明義務ありへ広げない。", diagnosticTags: ["subject", "article-35", "article-37", "amendment"],
-      noveltyNote: "hard54-022/023の二書面比較へ紙の媒介契約書を追加し、業者と二人の宅建士の役割を横断判定する。"
+      trap: "押印廃止を全ての書面へ広げず、記名ありを説明義務ありへ広げない。", diagnosticTags: ["subject", "article-35", "article-37", "amendment"]
     },
     {
       id: "hard55-077", unitId: "business-book-07", topic: "確認済みマンションの変更確認", ask: "correct", format: "combination",
@@ -561,8 +525,7 @@
       ],
       sourceQuestionIds: ["b015", "b019"], sources: [law("第36条、第35条第1項第5号"), guide("第36条関係(1)〜(3)・他住戸変更、セレクトプランの変更確認")],
       explanation: "正しいのはア・イ。当初確認済みである点と変更の内容・保護措置を読む。初回確認未取得や説明義務の免除へ飛躍しない。",
-      trap: "必要な確認前は全部同じ、とも、一つ例外があれば全部契約可、ともしない。", diagnosticTags: ["timing", "principle-exception", "transaction-type"],
-      noveltyNote: "hard54-038の開発許可未取得の交換から、初回確認済みマンションにおける変更確認の例外条件へ変更。"
+      trap: "必要な確認前は全部同じ、とも、一つ例外があれば全部契約可、ともしない。", diagnosticTags: ["timing", "principle-exception", "transaction-type"]
     },
     {
       id: "hard55-078", unitId: "business-book-07", topic: "割賦販売と銀行ローンの違い", ask: "correct", format: "combination",
@@ -576,8 +539,7 @@
       ],
       sourceQuestionIds: ["b019", "b021"], sources: [law("第35条第2項")],
       explanation: "正しいのはア・ウ。銀行への返済ではなく売主の代金受領条件を見る。割賦なら現金販売価格も含めた追加説明が必要となる。",
-      trap: "長期ローンを全部、売主による割賦販売として扱わない。", diagnosticTags: ["timing", "number", "article-35", "transaction-type"],
-      noveltyNote: "既存20にない、売主への後払と銀行への返済を比較して35条の追加説明を判断する事例。"
+      trap: "長期ローンを全部、売主による割賦販売として扱わない。", diagnosticTags: ["timing", "number", "article-35", "transaction-type"]
     },
     {
       id: "hard55-079", unitId: "business-book-07", topic: "35条書面の事前到達と契約書案", ask: "correct", format: "combination",
@@ -591,8 +553,7 @@
       ],
       sourceQuestionIds: ["b020", "b025", "b028"], sources: [law("第35条第1項、第37条第1項"), digital("Q19 電子書面の提供時点・契約成立前の37条書面交付不可、Q34 同時交付")],
       explanation: "正しいのはア・ウ。35条書面を保存しただけでは説明を終えたことにならず、売買契約書案の事前送付だけでは成立後の37条交付にならない。",
-      trap: "同じPDFを持っていることと、法定の時期に必要な手続を終えたことを混同しない。", diagnosticTags: ["timing", "article-35", "article-37", "amendment"],
-      noveltyNote: "hard54-025の書面未到達と異なり、全資料が到達済みでも未説明・契約未成立という時期の不足を問う。"
+      trap: "同じPDFを持っていることと、法定の時期に必要な手続を終えたことを混同しない。", diagnosticTags: ["timing", "article-35", "article-37", "amendment"]
     },
     {
       id: "hard55-080", unitId: "business-book-07", topic: "価格査定に必要な情報と依頼者の秘密", ask: "correct", format: "combination",
@@ -606,8 +567,7 @@
       ],
       sourceQuestionIds: ["b016", "b017"], sources: [law("第34条の2第2項、第45条、第75条の3"), guide("第34条の2関係8(2)①・価格意見の根拠に必要な限度の取引事例提示")],
       explanation: "正しいのはア・エ。必要な範囲の価格根拠の提示と、不要な個人事情の暴露を区別する。廃業・退職でも義務は続く。",
-      trap: "業務目的という一語で無制限の開示を認めない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "基礎b016の守秘継続から、34条の2の根拠明示という正当な情報利用と必要範囲を具体的に比較する。"
+      trap: "業務目的という一語で無制限の開示を認めない。", diagnosticTags: ["subject", "principle-exception"]
     }
   ];
 })();

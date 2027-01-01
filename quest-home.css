@@ -606,7 +606,9 @@ body[data-quest-page="passPlanPanel"] #officialExamAnswerChoices :checked + span
   background: white; color: var(--q-navy); border: 2px solid var(--q-line); border-radius: 14px;
   box-shadow: 0 4px var(--q-line); font: 900 16px/1.45 var(--q-round);
 }
-#questExamMenu article:first-child button { background: #8052ce; color: white; border: 0; box-shadow: 0 4px #6036ae; }
+#questExamMenu #questExamStart { background: #8052ce; color: white; border: 0; box-shadow: 0 4px #6036ae; }
+#examProfileNotice:empty { display: none; }
+#examProfileNotice { grid-column: 1 / -1; color: var(--q-navy); }
 #questExamMenu button:enabled:active { transform: translateY(3px); box-shadow: none; }
 @media (max-width: 360px) {
   #questExamMenu article { gap: 8px; padding: 12px 14px 16px; }

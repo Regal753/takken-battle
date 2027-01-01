@@ -185,6 +185,12 @@ async function main() {
     const first = bank.QUESTIONS[0];
     await page.locator(`[data-transfer-choice="${(first.answer + 1) % 4}"]`).click();
     const partial = (await saved(page)).rightsTransferQuiz;
+    assert.equal(await page.evaluate(() => document.activeElement.id), "rightsTransferProgress");
+    await page.locator("[data-transfer-choice]").first().evaluate(button => {
+      if (!button.disabled) throw new Error("unguarded next answer");
+      button.click();
+    });
+    assert.deepEqual((await saved(page)).rightsTransferQuiz, partial, "rapid second tap must not answer the next item");
     assert.equal(partial.firstResult, null);
     assert.equal(await page.locator("[data-transfer-review]").count(), 0);
     await page.locator("#rightsTransferClose").click();

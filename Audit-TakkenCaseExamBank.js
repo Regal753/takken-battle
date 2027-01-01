@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
-const files = ["exam-blueprint.js", "exam-question-core.js", "exam-questions-rights.js", "exam-questions-restrictions.js", "exam-questions-tax-other.js", "exam-questions-business.js", "case-exam-rights.js", "case-exam-restrictions.js", "case-exam-tax-other.js", "case-exam-business.js", "case-exam-bank.js"];
+const files = ["exam-blueprint.js", "exam-question-core.js", "exam-questions-rights.js", "exam-questions-restrictions.js", "exam-questions-tax-other.js", "exam-questions-business.js", "case-exam-questions.js", "case-exam-bank.js"];
 function load() {
   const context = { window: {} }; vm.createContext(context);
   for (const file of files) vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context, { filename: file });

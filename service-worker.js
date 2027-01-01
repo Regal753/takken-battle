@@ -1,11 +1,11 @@
 "use strict";
 
-const VERSION = "20270102-quest-resume-debd0647cdd3";
+const VERSION = "20270102-quest-review-1d7bebf5d0df";
 const CACHE_NAME = `takken-battle-${VERSION}`;
 const IMMUTABLE = [
   "styles.css", "reiwa-exam.css", "quest-home.css", "rules/rules.css", "exam-blueprint.js", "exam-question-core.js", "exam-questions-rights.js",
   "exam-questions-restrictions.js", "exam-questions-tax-other.js", "exam-questions-business.js", "current-law-source-ledger.js", "reiwa-exam-bank.js", "reiwa-question-view.js",
-  "case-exam-rights.js", "case-exam-restrictions.js", "case-exam-tax-other.js", "case-exam-business.js", "case-exam-bank.js",
+  "case-exam-questions.js", "case-exam-bank.js",
   "restrictions-supplement-bank.js", "restrictions-cases-city-land.js", "restrictions-cases-building-readjustment.js", "restrictions-cases-agriculture-fill.js", "restrictions-authored-bank.js", "tax-cases-v59.js", "tax-authored-bank.js", "subject-sprint-bank.js", "business-fullscore-supplement.js", "business-fullscore-bank.js",
   "business-hard-front.js", "business-hard-contracts.js", "business-hard-practice.js",
   "business-fresh-front.js", "business-fresh-contracts.js", "business-fresh-practice.js", "business-hard-bank.js",
@@ -34,7 +34,7 @@ const RULE_PAGES = [
 const RULE_PAGE_BY_PATH = new Map(RULE_PAGES.map((url) => [url.pathname.replace(/index\.html$/, ""), url.href]));
 
 self.addEventListener("install", (event) => {
-  const urls = [SHELL, ...IMMUTABLE, ...RULE_PAGES.map((url) => url.href)];
+  const urls = [new Request(SHELL, { cache: "reload" }), ...IMMUTABLE, ...RULE_PAGES.map((url) => url.href)];
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(urls)));
 });
 

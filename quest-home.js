@@ -26,7 +26,8 @@
   }
 
   function areaProgress(regions, area) {
-    const units = regions.filter((region) => area.match.test(region.label)).flatMap((region) => region.units || []);
+    const units = regions.filter((region) => area.match.test(region.label)).flatMap((region) => region.units || [])
+      .filter((unit) => !unit.optional);
     return { done: units.filter(unitDone).length, total: units.length };
   }
 
@@ -67,6 +68,8 @@
     body.dataset.questView = name;
     if (play) body.dataset.questPlay = play; else delete body.dataset.questPlay;
     if (page) body.dataset.questPage = page; else delete body.dataset.questPage;
+    root.TAKKEN_FEEL?.study(page === "calculationDrillPanel" ||
+      (name === "play" && root.TAKKEN_QUEST_PROVIDER.canStart()));
   }
 
   function primaryAction() {
@@ -89,8 +92,8 @@
     const area = areaOf(region.label);
     $("#questHomeRegion").textContent = area.title;
     $("#questRoadMap").dataset.area = area.nav;
-    const units = region.units || [];
-    $("#questHomeRegionCount").textContent = regions.every((r) => r.units.every(unitDone))
+    const units = region.units.filter((unit) => !unit.optional);
+    $("#questHomeRegionCount").textContent = regions.every((r) => r.units.every((unit) => unit.optional || unitDone(unit)))
       ? "全単元クリア" : `${units.filter(unitDone).length} / ${units.length} 単元`;
     const canStart = root.TAKKEN_QUEST_PROVIDER.canStart();
     $("#questAreaToggle").disabled = !canStart;
@@ -198,7 +201,7 @@
     $("#questPlayClose").setAttribute("aria-label", complete ? "ホームへ戻る" : "中断してホームへ戻る。途中の問題は保存される");
     const stage = $("#questStage");
     stage.hidden = !progress || mock;
-    const retry = drill && /再出題/.test(text("#practicalDrillStage"));
+    const retry = drill && $("#practicalDrillStage").dataset.stage === "retry";
     const unit = !drill && $("#roundLabel").dataset.unit;
     $("#questStageLeft").textContent = complete ? "おつかれさま！" : unit || (answered
       ? "答えを確認しよう" : retry ? "もう一度、解いてみよう" : "答えを選んでね");
@@ -221,6 +224,10 @@
   function open() {
     const { questPlay, questPage } = document.body.dataset;
     if (!root.TAKKEN_QUEST_PROVIDER.pause(questPlay, questPage) && view()) return;
+    showHome();
+  }
+
+  function showHome() {
     if ($("#practicalDrillPanel")) $("#practicalDrillPanel").open = false;
     setView("home");
     showAreas(false);
@@ -264,6 +271,7 @@
   }
 
   function showAll() {
+    root.TAKKEN_FEEL?.study(true);
     clearCurrent();
     delete document.body.dataset.questView;
     delete document.body.dataset.questPlay;
@@ -310,7 +318,7 @@
     };
     $("#questAreaUnits").replaceChildren(...provider.regions().map(({ label, units }) => {
       const saved = units.filter((item) => item.resume).sort((a, b) => b.savedAt - a.savedAt)[0];
-      const unit = saved || units.find((item) => item.active) || units.find((item) => !unitDone(item)) || units[0];
+      const unit = saved || units.find((item) => item.active) || units.find((item) => !item.optional && !unitDone(item)) || units[0];
       const detail = unit.savedNumber ? `${unit.label}　${unit.savedNumber}問目から` : unit.label;
       return option(areaOf(label).title, detail, () => {
         if (provider.start(unit.chapterIndex)) openChapter();
@@ -381,6 +389,10 @@
     $("#questHomeReturn")?.addEventListener("click", open);
     $("#questPageBack").addEventListener("click", open);
     $("#questPlayClose").addEventListener("click", leavePlay);
+    $("#practicalDrillPanel > summary").addEventListener("click", (event) => {
+      if (view() === "page" && !$("#practicalDrillPanel").open &&
+          root.TAKKEN_QUEST_PROVIDER.resumeDrill()) event.preventDefault();
+    });
     $("#questPlaySound").addEventListener("click", () => $("#feelSoundToggle")?.click());
     $("#questShowAll").addEventListener("click", showAll);
     // タブの再読み込みでも「×」と同じ位置から再開する。
@@ -404,7 +416,7 @@
   else root.addEventListener("DOMContentLoaded", bind, { once: true });
 
   root.TAKKEN_QUEST_HOME = {
-    ...api, open, showAll, isOpen, view,
+    ...api, open, showHome, showAll, isOpen, view,
     showDrill() { if (view()) openDrill(); },
     showChapter() { if (view()) openChapter(); }
   };

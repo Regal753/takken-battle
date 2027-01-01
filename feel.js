@@ -84,6 +84,7 @@
     const store = { version: VERSION, muted: false, days: {}, streakDays: [], freezes: 0, frozen: [], freezeEarnedDay: "", streakShownDay: "" };
     if (!raw || typeof raw !== "object") return store;
     store.muted = raw.muted === true;
+    if (raw.combo > 0) store.combo = Math.min(10, Math.floor(raw.combo));
     Object.entries(raw.days && typeof raw.days === "object" ? raw.days : {})
       .filter(([day]) => isDay(day))
       .sort(([left], [right]) => left.localeCompare(right))
@@ -152,6 +153,7 @@
   let resultCard = null;
   let returnFocus = null;
   let lessonMark = Date.now();
+  let pausedAt = 0;
   const FIRST_QUESTION_CAP_MS = 180000;
 
   function freshLesson() {
@@ -524,12 +526,16 @@
   }
 
   function showResult({ questComplete, progression, settle }) {
+    store = readStore();
     closeResult();
     const card = el("dialog", "feel-result");
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", "true");
     card.setAttribute("aria-labelledby", "feelResultTitle");
-    card.addEventListener("click", (event) => { if (event.target === card) closeResult(); });
+    const opened = performance.now();
+    card.addEventListener("click", (event) => {
+      if (event.target === card && performance.now() - opened >= 400) closeResult();
+    });
     returnFocus = document.activeElement;
     document.body.append(card);
     resultCard = card;
@@ -541,7 +547,6 @@
     const perfect = completed.answers >= 3 && completed.correct === completed.answers;
     lesson = freshLesson();
     renderLessonBar();
-    if (perfect) root.TAKKEN_QUEST_MAP?.check({ perfect: true, combo: sessionCombo, streak: currentStreak().count, frozenDays: store.frozen.length, today: lastToday });
     // 表示後にカウントを開始。
     const showStats = () => {
       mountPanel(card, statsPanel({ questComplete, progression, perfect, lesson: completed, seconds }), closeResult);
@@ -558,6 +563,24 @@
     }
   }
 
+  function study(active) {
+    const now = Date.now();
+    if (active) {
+      if (pausedAt && lesson.startedAt) lesson.startedAt += Math.max(0, now - pausedAt);
+      if (pausedAt) lessonMark = now;
+      pausedAt = 0;
+      return;
+    }
+    if (!pausedAt) pausedAt = now;
+    root.clearTimeout(rewardTimer);
+    fade();
+    if (pendingResult) {
+      pendingResult = null;
+      lesson = freshLesson();
+      renderLessonBar();
+    }
+  }
+
   function finishResult(complete = false) {
     root.clearTimeout(rewardTimer);
     fade();
@@ -570,9 +593,19 @@
     showResult(result);
   }
 
+  function recordMock(day) {
+    store = readStore();
+    lastToday = day;
+    settleStreak(day);
+    store.streakDays = [...new Set([...store.streakDays, day])].sort().slice(-STREAK_DAY_LIMIT);
+    writeStore();
+    renderStreak();
+  }
+
   // 保存成功時のみ。模試は対象外。
   function onAnswer({ correct, xp = 0, levelUp = false, chestOpened = false, questComplete = false,
-    progression = null, adventureDays = null, today = "", anchor = null, combo = null } = {}) {
+    progression = null, adventureDays = null, today = "", anchor = null, combo = null, deferResult = false } = {}) {
+    store = readStore();
     const isCorrect = correct === true;
     const gained = Math.max(0, Number(xp) || 0);
     if (pendingResult) {
@@ -592,6 +625,7 @@
     let settle = { usedFreezes: 0, earned: false };
     if (isDay(today)) {
       if (!store.days[today]?.answers) settle = settleStreak(today);
+      store.combo = isCorrect ? (store.combo || 0) + 1 : 0;
       const entry = store.days[today] || { answers: 0, correct: 0, xp: 0 };
       entry.answers += 1;
       entry.correct += isCorrect ? 1 : 0;
@@ -624,11 +658,14 @@
       if (questComplete) root.TAKKEN_USAGE?.event("quest-complete", today);
       [3, 7, 30, 100].filter((day) => streakNow.count >= day).forEach((day) => root.TAKKEN_USAGE?.event(`streak-${day}`));
     }
-    root.TAKKEN_QUEST_MAP?.check({ combo: sessionCombo, streak: streakNow.count, frozenDays: store.frozen.length, today });
+    root.TAKKEN_QUEST_MAP?.check({
+      combo: store.combo, perfect: lesson.answers === RESULT_EVERY && lesson.correct === lesson.answers,
+      streak: streakNow.count, frozenDays: store.frozen.length, today
+    });
     if (resultDue) {
       pendingResult = { questComplete, progression, settle };
       // 解説を読み終えるまで待つ。
-      if (!inLesson) rewardTimer = root.setTimeout(finishResult, reducedMotion() ? 0 : 650);
+      if (!inLesson && !deferResult) rewardTimer = root.setTimeout(finishResult, reducedMotion() ? 0 : 650);
     }
   }
 
@@ -649,13 +686,14 @@
 
   function importData(incoming) {
     if (!incoming || typeof incoming !== "object") return false;
-    store = mergeStores(store, incoming);
+    store = mergeStores(readStore(), incoming);
     writeStore();
     renderStreak();
     return true;
   }
 
   function toggleSound() {
+    store = readStore();
     store.muted = !store.muted;
     writeStore();
     renderSoundToggle();
@@ -669,6 +707,13 @@
   }
 
   function bind() {
+    root.addEventListener("storage", (event) => {
+      if (event.key !== STORAGE_KEY) return;
+      store = readStore();
+      if (store.muted) fade();
+      renderSoundToggle();
+      renderStreak();
+    });
     document.querySelector("#feelSoundToggle")?.addEventListener("click", toggleSound);
     document.querySelector("#questSoundSetting")?.addEventListener("click", toggleSound);
     renderSoundToggle();
@@ -678,5 +723,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind, { once: true });
   else bind();
 
-  root.TAKKEN_FEEL = { ...api, onAnswer, onSelect: () => play("select"), finishResult, weekRow, syncStreak, toggleSound, clearHistory, exportData, importData, isMuted: () => store.muted };
+  root.TAKKEN_FEEL = { ...api, onAnswer, onSelect: () => play("select"), study, finishResult, weekRow, syncStreak, recordMock, toggleSound, clearHistory, exportData, importData, isMuted: () => store.muted };
 })(typeof window !== "undefined" ? window : null);

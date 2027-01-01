@@ -14,12 +14,16 @@ function fixture({ online = true, failRegistration = false } = {}) {
       handlers.push(fn); this.listeners.set(name, handlers);
     },
     fire(name) { for (const fn of this.listeners.get(name) || []) fn(); },
+    removeEventListener(name, fn) {
+      this.listeners.set(name, (this.listeners.get(name) || []).filter(handler => handler !== fn));
+    },
     dispatchEvent(event) { for (const fn of this.listeners.get(event.type) || []) fn(event); return !event.defaultPrevented; }
   });
   let now = 0;
   const calls = { register: 0, update: 0, reload: 0, activate: 0, writes: 0 };
   const nodes = new Map();
   const document = { ...events(), visibilityState: "visible",
+    querySelectorAll: () => [],
     getElementById: id => nodes.get(id) || null,
     createElement: () => ({ ...events(), children: [], style: { removeProperty() {} },
       querySelector(selector) { return this.children[selector === "p" ? 0 : 1]; },
@@ -95,6 +99,13 @@ function fixture({ online = true, failRegistration = false } = {}) {
   race.failUpdate(); await flush();
   assert.equal(race.calls.update, 2, "a reconnect during an in-flight failure must not be lost");
   race.finishUpdate(); await flush();
+  const later = fixture();
+  later.waiting(); later.window.fire("load"); await flush();
+  const notice = later.nodes.get("pwaUpdateNotice");
+  notice.children[2].fire("click");
+  assert.equal(notice.style.display, "none");
+  assert.equal(later.calls.activate + later.calls.reload + later.calls.writes, 0);
+  assert.equal(later.window.listeners.get("resize").length, 0);
   const blocked = fixture();
   blocked.waiting(); blocked.window.fire("load"); await flush();
   let unsaved = true;

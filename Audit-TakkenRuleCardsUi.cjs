@@ -60,6 +60,8 @@ async function runPhone(browser, width) {
     const cutCheckRows = page.locator(".cut-check-row");
     for (let index = 0, count = await cutCheckRows.count(); index < count; index += 1) {
       await cutCheckRows.nth(index).locator(".cut-check-button").nth(original.choiceTruths[index] ? 0 : 1).click();
+      const next = index + 1 < count ? cutCheckRows.nth(index + 1).locator("button").first() : page.locator("#choices button").first();
+      assert.ok(await next.evaluate(button => button === document.activeElement));
     }
     const selected = oldSave ? original.answer : (original.answer + 1) % original.choices.length;
     await page.locator(`#choices .choice-button[data-index="${selected}"]`).click();
@@ -74,6 +76,15 @@ async function runPhone(browser, width) {
       const reason = original.ruleChoiceReasons[selected] || original.choiceExplanations[selected].replace(/^\d+\s+[○×]\s+/, "");
       assert.ok((await panel.locator(".rule-chosen-trap").innerText()).includes(reason));
       assert.equal(await how.locator("li").count(), 3);
+      await panel.locator(".rule-mistake-notes summary").press("Enter");
+      for (const selector of [".mistake-target-button", ".mistake-cause-button"]) {
+        const option = panel.locator(selector).first();
+        await option.press("Enter");
+        assert.ok(await option.isVisible());
+        assert.ok(await option.evaluate(button => button === document.activeElement));
+        assert.equal(await option.getAttribute("aria-pressed"), "true");
+      }
+      await panel.locator(".rule-mistake-notes summary").press("Enter");
     }
     const comparison = panel.locator(".rule-card-view");
     await comparison.locator("summary").press("Enter");

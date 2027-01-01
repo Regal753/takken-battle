@@ -1,4 +1,5 @@
 "use strict";
+const noveltyNotes = require("./scripts/authoring-novelty-notes.json");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -59,10 +60,10 @@ for(const pack of ["TAKKEN_BUSINESS_HARD_FRONT","TAKKEN_BUSINESS_HARD_CONTRACTS"
 const knownSourceIds = new Set(Object.keys(sandbox.window.TAKKEN_EXAM_QUESTIONS));
 for (const q of raw) {
   assert.ok(q.sourceQuestionIds.every(id => knownSourceIds.has(id) || sandbox.window.TAKKEN_BUSINESS_FULLSCORE_SUPPLEMENT?.ANCHORS?.some(a => a.id === id)), `${q.id}: invalid remediation anchor`);
-  if (q.id.startsWith("hard55-")) assert.ok(q.noveltyNote?.length >= 20, `${q.id}: document the actual new boundary, not a name/number substitution`);
+  if (q.id.startsWith("hard55-")) assert.ok(noveltyNotes[q.id]?.length >= 20, `${q.id}: document the actual new boundary, not a name/number substitution`);
 }
 assert.equal(new Set(raw.map(q => q.premise)).size, 180, "every authored case needs its own scenario");
-assert.equal(new Set(raw.filter(q => q.id.startsWith("hard55-")).map(q => q.noveltyNote)).size, 120, "new scenarios need individually reviewed differences");
+assert.equal(new Set(raw.filter(q => q.id.startsWith("hard55-")).map(q => noveltyNotes[q.id])).size, 120, "new scenarios need individually reviewed differences");
 const normalizeCaseText = text => text.normalize("NFKC").replace(/[A-Z]/g, "者").replace(/[0-9]+(?:[.,][0-9]+)*/g, "#").replace(/[\s、。・「」『』（）()]/g, "");
 assert.equal(new Set(raw.map(q => normalizeCaseText(q.premise))).size,180,"changing only party letters or numbers must not count as a new scenario");
 const judgmentBundles = raw.map(q => (q.choices || q.statements).map(f => normalizeCaseText(f.text)).sort().join("|"));

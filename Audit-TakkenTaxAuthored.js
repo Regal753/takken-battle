@@ -1,4 +1,5 @@
 "use strict";
+const noveltyNotes = require("./scripts/authoring-novelty-notes.json");
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto"),vm=require("node:vm");
 const bank=require("./tax-authored-bank.js");
 global.window={};
@@ -38,7 +39,7 @@ for(const q of bank.QUESTIONS){
   assert.ok(Object.isFrozen(q)&&Object.isFrozen(q.sourceFacts));
   assert.equal(q.choices.length,4);assert.equal(new Set(q.choices).size,4);
   assert.equal(q.sourceFacts.length,4);assert.equal(q.authoredCase,true);
-  assert.ok(q.noveltyNote.length>=12&&q.explain.length>=15&&q.trap.length>=8,q.id);
+  assert.ok(noveltyNotes[q.id].length>=12&&q.explain.length>=15&&q.trap.length>=8,q.id);
   const text=q.text.normalize("NFKC").replace(/\s/g,"");
   assert.ok(!seen.has(text),`${q.id}: duplicate case`);seen.add(text);
   const wanted=q.ask==="correct";

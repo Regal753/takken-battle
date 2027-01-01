@@ -40,7 +40,7 @@
 
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const currentKind = () => kindFor(document.body.dataset);
-  const state = { pending: null, bypass: false, details: false, sheet: null, advancing: false, actionKey: "" };
+  const state = { pending: null, question: "", index: -1, bypass: false, details: false, sheet: null, advancing: false, actionKey: "" };
 
   function choicesOf(kind) {
     const spec = KINDS[kind];
@@ -99,6 +99,8 @@
     const kind = currentKind();
     const choices = choicesOf(kind);
     const done = kind && answered(kind);
+    // 次問の保存に失敗した場合は同じ解答のまま再試行できる。
+    if (state.advancing && done && !$(KINDS[kind].next).disabled) state.advancing = false;
     if (state.advancing && !done) {
       state.advancing = false;
       if (kind) root.TAKKEN_FEEL?.finishResult(Boolean(kind === "chapter"
@@ -118,6 +120,10 @@
       return;
     }
     const sheet = ensureSheet();
+    if (state.pending && !state.pending.isConnected && state.question === root.TAKKEN_QUEST_PROVIDER.choiceKey(kind)) {
+      const replacement = choices[state.index];
+      state.pending = replacement && choiceText(replacement) === choiceText(state.pending) ? replacement : null;
+    }
     if (done || !choices.includes(state.pending) || state.pending?.disabled) state.pending = null;
     choices.forEach((button) => setSelection(button, button === state.pending));
     if (!done) {
@@ -234,6 +240,9 @@
     event.stopImmediatePropagation();
     choicesOf(kind).forEach((choice) => choice.removeAttribute("data-previous-choice"));
     state.pending = state.pending === button ? null : button;
+    state.question = root.TAKKEN_QUEST_PROVIDER.choiceKey(kind);
+    state.edited = true;
+    state.index = choicesOf(kind).indexOf(button);
     if (state.pending && (kind !== "chapter" || root.TAKKEN_QUEST_PROVIDER.canStart())) root.TAKKEN_FEEL?.onSelect();
     render();
   }
@@ -241,7 +250,7 @@
   function onKey(event) {
     const kind = currentKind();
     if (!kind || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.isComposing ||
-        event.target.closest?.("input, textarea, select, a, dialog, [contenteditable], .rule-feedback") ||
+        event.target.closest?.("input, textarea, select, a, summary, dialog, [contenteditable], .rule-feedback") ||
         $(".feel-result, .quest-map, dialog[open]") || !state.sheet || state.sheet.hidden) return;
     if (/^[1-4]$/.test(event.key)) {
       const choice = choicesOf(kind)[Number(event.key) - 1];
@@ -287,10 +296,13 @@
 
   root.TAKKEN_ANSWER_CHECK = {
     ...api, render, isOn: () => Boolean(currentKind()),
+    edited: () => state.edited,
     pendingText: () => choiceText(state.pending || choicesOf(currentKind()).find((button) => button.hasAttribute("data-previous-choice"))),
     restoreChoice() {
       const kind = currentKind();
+      state.advancing = false;
       const text = kind && root.TAKKEN_QUEST_PROVIDER.choice(kind);
+      state.edited = false;
       // 中断前の候補は目印だけにする。再度選ぶまで Enter でも確定しない。
       state.pending = null;
       for (const button of choicesOf(kind)) {

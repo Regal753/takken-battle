@@ -1,4 +1,5 @@
 "use strict";
+const noveltyNotes = require("./scripts/authoring-novelty-notes.json");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -39,9 +40,9 @@ for (const q of bank.QUESTIONS) {
   assert.equal(q.sourceFacts.length,4,q.id);
   assert.ok(Object.isFrozen(q) && Object.isFrozen(q.sourceFacts),q.id);
   assert.ok(q.trap.length>=8 && q.explain.length>=15,q.id);
-  assert.ok(q.noveltyNote.length>=12,q.id);
-  assert.ok(!noveltyKeys.has(normalize(q.noveltyNote)),`${q.id}: repeated novelty note`);
-  noveltyKeys.add(normalize(q.noveltyNote));
+  assert.ok(noveltyNotes[q.id].length>=12,q.id);
+  assert.ok(!noveltyKeys.has(normalize(noveltyNotes[q.id])),`${q.id}: repeated novelty note`);
+  noveltyKeys.add(normalize(noveltyNotes[q.id]));
   const caseKey=normalize(q.text+q.sourceFacts.map(f=>f.statement).join(""));
   assert.ok(!caseKeys.has(caseKey),`${q.id}: duplicate complete question`);
   caseKeys.add(caseKey);

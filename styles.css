@@ -9530,7 +9530,11 @@ body.has-answer-dock .pwa-update-notice { bottom: calc(158px + env(safe-area-ins
     body.has-answer-dock:has(.answer-dock.is-mock-mode) .pwa-update-notice { bottom: calc(86px + env(safe-area-inset-bottom)); }
   }
 }
-@media (max-width: 420px) { .pwa-update-notice { align-items: stretch; flex-direction: column; } .pwa-update-notice button { width: 100%; } }
+.pwa-update-notice { overflow: auto; }
+@media (max-width: 520px) {
+  .pwa-update-notice { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  .pwa-update-notice p { grid-column: 1 / -1; }
+}
 
 /* Walking/mobile use: every visible semantic control keeps a 44px hit area. */
 @media (max-width: 520px) {

@@ -11,7 +11,7 @@ const { chromium } = require("playwright");
 const { execFileSync } = require("node:child_process");
 
 const ROOT = process.cwd();
-const CURRENT_VERSION = "20270102-quest-resume-debd0647cdd3";
+const CURRENT_VERSION = "20270102-quest-review-1d7bebf5d0df";
 const OLD_VERSION = "20260822-controlled-old-runtime";
 const SAVE_KEY = "takken-battle-study-clean-v2-hard";
 const SENTINEL_KEY = "takken-pwa-upgrade-sentinel";
@@ -67,12 +67,10 @@ function startVersionedServer(root) {
     if (!target.startsWith(`${safeRoot}${path.sep}`) && target !== path.join(safeRoot, "index.html")) {
       response.writeHead(403); response.end("forbidden"); return;
     }
-    fs.readFile(target, (error, body) => {
+    // Previous releases can reference files that have since moved or merged.
+    const respond = (error, body) => {
       if (error) { response.writeHead(404); response.end("not found"); return; }
-      if (release === "old" && legacyRef) {
-        assert.ok(legacyBodies.has(relative), `missing historical asset: ${relative}`);
-        body = legacyBodies.get(relative);
-      } else if (release === "old" && (relative === "pwa-runtime.js" || relative === "service-worker.js")) {
+      if (release === "old" && !legacyRef && (relative === "pwa-runtime.js" || relative === "service-worker.js")) {
         body = Buffer.from(body.toString("utf8").replaceAll(CURRENT_VERSION, OLD_VERSION), "utf8");
       }
       response.writeHead(200, {
@@ -80,7 +78,9 @@ function startVersionedServer(root) {
         "cache-control": "no-store"
       });
       response.end(body);
-    });
+    };
+    if (release === "old" && legacyRef) respond(!legacyBodies.has(relative), legacyBodies.get(relative));
+    else fs.readFile(target, respond);
   });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -206,8 +206,8 @@ async function cacheNames(page) {
     });
     await page.waitForFunction(() => navigator.serviceWorker.getRegistration()
       .then((registration) => Boolean(registration?.waiting)), null, { timeout: 15000 });
-    await page.waitForSelector("#pwaUpdateNotice button", { state: "visible", timeout: 15000 });
-    if (peer) await peer.waitForSelector("#pwaUpdateNotice button", { state: "visible" });
+    await page.waitForSelector("#pwaUpdateNotice button:first-of-type", { state: "visible", timeout: 15000 });
+    if (peer) await peer.waitForSelector("#pwaUpdateNotice button:first-of-type", { state: "visible" });
     if (saveFailure) {
       const beforeFailure = await page.evaluate(key => localStorage.getItem(key), SAVE_KEY);
       await page.evaluate(key => {
@@ -221,10 +221,10 @@ async function cacheNames(page) {
       }, SAVE_KEY);
       await page.locator("#markButton").click();
       assert.match(await page.locator("#saveProtectionStatus").textContent(), /自動保存に失敗/);
-      await page.locator("#pwaUpdateNotice button").click();
+      await page.locator("#pwaUpdateNotice button:first-of-type").click();
       await page.waitForFunction(() => document.querySelector("#pwaUpdateNotice p")?.textContent.includes("保存できていない"), null, { timeout: 3000 });
       assert.equal(await page.evaluate(key => localStorage.getItem(key), SAVE_KEY), beforeFailure);
-      assert.equal(await page.locator("#pwaUpdateNotice button").isEnabled(), true);
+      assert.equal(await page.locator("#pwaUpdateNotice button:first-of-type").isEnabled(), true);
       fs.mkdirSync("output/playwright", { recursive: true });
       await page.setViewportSize({ width: 320, height: 720 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
@@ -241,7 +241,7 @@ async function cacheNames(page) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.equal(overflow, 0, "mobile update notice must not overflow");
       await page.setViewportSize({ width: 320, height: 720 });
-      const mobile = await page.locator("#pwaUpdateNotice button").boundingBox();
+      const mobile = await page.locator("#pwaUpdateNotice button:first-of-type").boundingBox();
       assert.ok(mobile?.width >= 44 && mobile.height >= 44, "320px update action must keep a 44px touch target");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "320px update must not overflow");
       await page.screenshot({ path: "output/playwright/pwa-reconnect-320.png", fullPage: false });
@@ -249,7 +249,7 @@ async function cacheNames(page) {
 
     await Promise.all([
       page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 20000 }),
-      page.locator("#pwaUpdateNotice button").click()
+      page.locator("#pwaUpdateNotice button:first-of-type").click()
     ]);
     await page.waitForLoadState("networkidle", { timeout: 20000 });
     await waitForController(page);
@@ -296,13 +296,13 @@ async function cacheNames(page) {
       await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then(reg => Boolean(reg.waiting)), null, { timeout: 15000 });
       await Promise.all([
         page.waitForNavigation({ waitUntil: "networkidle" }),
-        page.locator("#pwaUpdateNotice button").click()
+        page.locator("#pwaUpdateNotice button:first-of-type").click()
       ]);
       await peer.waitForFunction(() => navigator.serviceWorker.getRegistration().then(reg => !reg.waiting && !reg.installing));
       try {
         await Promise.all([
           peer.waitForNavigation({ waitUntil: "networkidle", timeout: 10000 }),
-          peer.locator("#pwaUpdateNotice button").click()
+          peer.locator("#pwaUpdateNotice button:first-of-type").click()
         ]);
       } catch (error) {
         error.message += `; sibling page errors: ${JSON.stringify(peerErrors)}`;

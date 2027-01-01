@@ -7,6 +7,9 @@
   // normalizes unknown IDs and the initial autosave can replace a saved queue.
   const sprintBankAtBoot = window.TAKKEN_SUBJECT_SPRINT_BANK;
   const missingQuestionBanks = [
+    ["事例実戦", window.TAKKEN_CASE_EXAM_BANK?.forms?.[0]?.questions?.length === 50],
+    ["令和実戦", window.TAKKEN_REIWA_EXAM_BANK?.forms?.length === 3 &&
+      window.TAKKEN_REIWA_EXAM_BANK.forms.every(form => form.questions?.length === 50)],
     ["間隔復習", typeof window.TAKKEN_SPACED_REVIEW?.fromHistory === "function"],
     ["試験カテゴリ", Boolean(window.TAKKEN_EXAM_DAILY_COVERAGE?.PRICE_IDS?.length === 4)],
     ["権利の条件判断", window.TAKKEN_RIGHTS_TRANSFER_BANK?.QUESTIONS?.length === 6],
@@ -615,11 +618,11 @@
   const RUN_MODE_FIRST_PASS = "first-pass";
   const RUN_MODE_MOCK = "mock";
   const RUN_MODE_CHAPTER = "chapter";
-  const REVIEW_LABELS = { daily: "今日の復習", pass: "範囲内の一周", weak: "弱点狩り" };
-  const MOCK_DURATION_MINUTES = 120;
-  const MOCK_DURATION_MS = MOCK_DURATION_MINUTES * 60 * 1000;
+  const REVIEW_LABELS = {
+    daily: "今日の復習", pass: "範囲内の一周", weak: "弱点狩り",
+    spaced: "期限の復習", focused: "集中復習", lawGate: "2026改正2問"
+  };
   const MIN_INTERNAL_MOCK_ELAPSED_MINUTES = 30;
-  const OFFICIAL_PAST_EXAMS_URL = "https://www.retio.or.jp/exam/past_ques_ans/other/";
   const EXAM_PLAN = window.TAKKEN_EXAM_PLAN;
   const { firstPassDeadlineKey: FIRST_PASS_DEADLINE, examDayKey: EXAM_DATE } = EXAM_PLAN;
   const FIRST_PASS_DEADLINE_LABEL = monthDayLabel(FIRST_PASS_DEADLINE);
@@ -968,6 +971,7 @@
     { label: "旧・業法 / 保証金・監督処分", ids: ["q17", "q18", "q19", "q20", "q71", "q72", "q73", "q74", "q75", "q112", "q113", "q114", "q115"] }
   ];
 
+  for (const chapter of LEGACY_CHAPTERS) chapter.id = `archive-${chapter.ids[0]}`;
   const CURRICULUM_ORDER = EXAM_BLUEPRINT?.curriculumOrder || [];
   const SUPPLEMENTAL_ORDER = EXAM_BLUEPRINT?.supplementalOrder || [];
   const TEXTBOOK_RANGES = EXAM_BLUEPRINT?.textbookRanges || {};
@@ -1036,16 +1040,18 @@
   function nextPathUnit(chapter) {
     const i = Math.max(0, CURRICULUM_CHAPTERS.indexOf(chapter));
     return [...CURRICULUM_CHAPTERS.slice(i), ...CURRICULUM_CHAPTERS.slice(0, i)]
-      .find((unit) => unit.ids.some((id) => !isContacted(id)));
+      .find((unit) => unit.ids.some((id) => !isContacted(id) && DAILY_COVERAGE.eligible(QUESTIONS[id], state.examProfile)));
+  }
+
+  function pathChapter() {
+    return chapterModeChapter() || CURRICULUM_CHAPTERS.find((chapter) => chapter.id === state.pathChapterId);
   }
 
   function adventureRegions() {
     const current = chapterModeChapter();
-    const slot = !current && drillSlot(state.practicalDrill);
+    const slot = !current && state.questFocus === drillSlot(state.practicalDrill) && state.questFocus.split("/")[0];
     const area = CURRICULUM_CHAPTERS.filter((item) => item.textbookRangeId === (slot === "other" ? "taxOther" : slot));
-    const unit = current?.textbookPart && state.finished ? nextPathUnit(current)
-      : area.find((item) => item.ids.some((id) => !isContacted(id))) || area[0] ||
-        CURRICULUM_CHAPTERS.find((item) => item.ids.includes(currentId())) || nextPathUnit();
+    const unit = current?.textbookPart && !state.finished ? current : nextPathUnit(area[0] || pathChapter());
     return STUDY_GROUPS.map((group) => ({
       id: group.id,
       label: group.label,
@@ -1054,6 +1060,7 @@
         return {
           chapterIndex,
           label: chapter.topicLabel || chapter.label,
+          optional: !chapter.ids.some((id) => DAILY_COVERAGE.eligible(QUESTIONS[id], state.examProfile)),
           total: snapshot.baseIds.length,
           contacted: snapshot.baseContacted,
           retained: snapshot.baseRetained,
@@ -1080,7 +1087,9 @@
     pause: pauseQuest,
     timer: () => isMockMode() && !state.mock.finalized ? mockTimeText() : "",
     choice: (play) => state.questChoices?.[choiceKey(play)],
+    choiceKey,
     resume: resumeQuest,
+    resumeDrill: () => Boolean(drillSlot(state.practicalDrill) && resumeActiveLearningSession()),
     start: (chapterIndex) => {
       if (state.officialExamSession || !CHAPTERS[chapterIndex] || (isMockMode() && !state.mock.finalized)) return false;
       return selectChapter(chapterIndex, { fromPath: true }) !== false;
@@ -1305,6 +1314,7 @@
     finished: false
   });
 
+  let initializing = PUBLIC_STATIC_MODE;
   let state = loadState();
   if (FIRST_PASS_PARAM && !isMockMode()) state.runMode = RUN_MODE_FIRST_PASS;
   syncWriterId = createOpaqueId("writer");
@@ -1315,6 +1325,7 @@
     setSaveTransferStatus(saveStoreSession.notice, saveStoreSession.isError);
   }
   let isAdvancing = false;
+  let advanceTimer;
   let isFlushingEvents = false;
   let practicalGroundingDraft = { questionId: "", axes: new Set() };
   let activeDayKey = todayKey();
@@ -1507,10 +1518,6 @@
 
   function mockFormEvidenceClass(form) {
     return String(form?.evidenceClass || "independent-current-law");
-  }
-
-  function isStabilityMockForm(form) {
-    return mockFormEvidenceClass(form) === "independent-current-law";
   }
 
   function normalizeExamProfile(value) {
@@ -2821,11 +2828,14 @@
     if (previousExamContentVersion === EXAM_CONTENT_VERSION && input?.questBookmarks) {
       for (const key of Object.keys(REVIEW_LABELS)) {
         const mark = input.questBookmarks[key];
-        if (mark?.scope === input.studyScope && (key === "pass" || mark.day === todayKey()) && ORDER.includes(mark.id)) {
-          next.questBookmarks[key] = mark;
+        if (STUDY_SCOPE_IDS.has(mark?.scope) && (key === "pass" || mark.day === todayKey()) && ORDER.includes(mark.id)) {
+          next.questBookmarks[key] = {
+            ...mark, answered: mark.answered?.id === mark.id ? mark.answered : null,
+            cut: mark.cut?.id === mark.id ? mark.cut : null
+          };
         }
       }
-      for (const chapter of CURRICULUM_CHAPTERS) {
+      for (const chapter of CHAPTERS) {
         const mark = input.questBookmarks[chapter.id];
         if (!mark || !chapter.ids.includes(mark.id)) continue;
         next.questBookmarks[chapter.id] = {
@@ -2881,10 +2891,14 @@
     const paused = input?.practicalDrill?.paused;
     if (paused && typeof paused === "object") {
       const drill = next.practicalDrill;
-      for (const key of Object.keys(paused).slice(0, 10)) {
+      for (const key of Object.keys(paused).slice(0, 24)) {
         if (!key || key === drillSlot(drill)) continue;
         const saved = normalizePracticalDrillState(paused[key]);
-        if (key === drillSlot(saved)) (drill.paused ??= {})[key] = drillSession(saved);
+        const slot = drillSlot(saved);
+        if (slot && slot !== drillSlot(drill) && (key === slot || key === saved.scope)) {
+          (drill.paused ??= {})[slot] = drillSession(saved);
+          if (next.questFocus === key) next.questFocus = slot;
+        }
       }
     }
     next.guaranteeAssociationRecovery = createGuaranteeAssociationRecovery(next.practicalDrill);
@@ -3259,7 +3273,7 @@
       } else {
         SAVE_STORE.save(localStorage, STORAGE_ID, candidate, {
           skipPreviousRotation:
-            Boolean(options.skipPreviousRotation) || saveStoreSession.skipPreviousRotation
+            (initializing && !options.replace) || Boolean(options.skipPreviousRotation) || saveStoreSession.skipPreviousRotation
         });
       }
       state = candidate;
@@ -3414,6 +3428,7 @@
       render();
       return false;
     }
+    if (PUBLIC_STATIC_MODE) Object.assign(todayQuest, savedDailyQuest());
     FEEL?.importData?.(input?.feel);
     setSaveTransferStatus(`引継ぎ完了: ${summary}`);
     render();
@@ -3432,10 +3447,13 @@
     // The streak/freeze record lives outside the study save; it rides along beside the
     // integrity-checked package, and older versions simply ignore the extra field.
     const feel = FEEL?.exportData?.();
-    const json = JSON.stringify(feel ? { ...savePackage, feel } : savePackage, null, 2);
+    const data = feel ? { ...savePackage, feel } : savePackage;
+    SAVE_TRANSFER.validatePackage(data, ORDER);
+    const json = JSON.stringify(data);
     const fileName = `takken-battle-save-${todayKey().replace(/-/g, "")}.json`;
     const mimeType = "application/json";
     const blob = new Blob([json], { type: `${mimeType};charset=utf-8` });
+    if (blob.size > SAVE_TRANSFER.MAX_FILE_BYTES) throw new Error("セーブファイルが大きすぎます。");
     const file = typeof File === "function"
       ? new File([json], fileName, { type: mimeType, lastModified: Date.now() })
       : null;
@@ -3475,7 +3493,7 @@
   async function exportSaveBackup() {
     try {
       if (pendingSaveBackupDownload) {
-        const pending = pendingSaveBackupDownload;
+        const pending = createSaveBackupAsset();
         pendingSaveBackupDownload = null;
         setSaveBackupDownloadPending(false);
         downloadSaveBackupAsset(pending);
@@ -3509,7 +3527,7 @@
             setSaveTransferStatus("JSONバックアップの共有をキャンセルしました。");
             return;
           }
-          pendingSaveBackupDownload = asset;
+          pendingSaveBackupDownload = true;
           setSaveBackupDownloadPending(true);
           setSaveTransferStatus(
             "JSON共有を開始できませんでした。もう一度「JSONをダウンロード」を押して保存してください。",
@@ -3584,7 +3602,7 @@
     input.value = "";
     if (!file) return;
     try {
-      if (file.size > 1_000_000) throw new Error("セーブファイルが大きすぎます。");
+      if (file.size > SAVE_TRANSFER.MAX_FILE_BYTES) throw new Error("セーブファイルが大きすぎます。");
       importSavePackage(JSON.parse(await file.text()), "選択したファイル");
     } catch (error) {
       setSaveTransferStatus(error?.message || "セーブを読み込めませんでした。", true);
@@ -3614,11 +3632,11 @@
       .filter(([, stats]) => Number(stats?.attempts) > 0)
       .map(([id]) => id);
     const result = window.TAKKEN_BALANCE.rebalanceQuestions({
-      questions: QUESTIONS,
+      questions: window.TAKKEN_QUESTIONS || {},
       order: LEGACY_ORDER,
       choiceOrders: state.questionChoiceOrders,
       lockedIds,
-      currentAnsweredId: state.answered?.id || null
+      currentAnsweredId: state.questionBalanceVersion === QUESTION_BALANCE_VERSION ? null : state.answered?.id || null
     });
     Object.assign(QUESTIONS, result.questions);
     state.questionChoiceOrders = result.choiceOrders;
@@ -3905,12 +3923,17 @@
     if (!unitPlan) state.daily.planUnitId = "";
     state.daily.target = target;
     saveState();
-    const unit = TEXTBOOK_CHAPTERS.find((chapter) => chapter.id === state.daily.planUnitId);
+    return savedDailyQuest();
+  }
+
+  function savedDailyQuest() {
+    const date = todayKey();
+    const unit = foundationUnitPlanChapter();
     return normalizeTodayQuestPayload({
       date,
       questId: `public-${date}`,
       ids: state.daily.planIds,
-      target,
+      target: state.daily.target,
       mode: state.daily.planMode,
       scope: state.studyScope,
       unitLabel: unit?.topicLabel || ""
@@ -3945,8 +3968,13 @@
     renderQuestPanel();
   }
 
-  async function loadTodayQuest() {
+  async function loadTodayQuest(keepScreen = false) {
     if (PUBLIC_STATIC_MODE) {
+      // 別タブを開くだけで、解き始めたセットを再抽選しない。
+      if (Object.hasOwn(REVIEW_LABELS, state.questFocus) && !state.finished && state.daily.planIds.length) {
+        Object.assign(todayQuest, savedDailyQuest());
+        return;
+      }
       const hasActiveDailyProgress = (state.daily.planIds || []).some(answeredToday) ||
         (state.daily.planMode === "spaced" && state.daily.planIds.length > 0) ||
         Number(state.daily.answers) > 0;
@@ -3982,7 +4010,7 @@
 
     const firstQuestId = nextDailyQuestId();
     if (
-      firstQuestId &&
+      firstQuestId && !keepScreen && !state.officialExamSession &&
       !isFirstPassMode() &&
       !isChapterMode() &&
       !isMockMode() &&
@@ -4063,10 +4091,23 @@
     const currentDay = todayKey();
     if (currentDay === activeDayKey) return;
     activeDayKey = currentDay;
+    if (state.daily.date === currentDay && state.daily.planIds.length) {
+      Object.assign(todayQuest, savedDailyQuest());
+      return;
+    }
+    if (document.body.dataset.questPlay === "chapter" && !isChapterMode() &&
+        !isMockMode() && !isFirstPassMode() && state.daily.planIds.length) {
+      state.daily = { ...createDailyState(), ...reviewPlan(), target: state.daily.planIds.length };
+      state.dailyFinishedDate = "";
+      Object.assign(todayQuest, savedDailyQuest());
+      saveState();
+      renderQuestPanel();
+      return;
+    }
     state.daily = createDailyState();
     state.dailyFinishedDate = "";
     state.questCompletion = null;
-    if (!isChapterMode()) {
+    if (!isChapterMode() && !isMockMode() && !isFirstPassMode()) {
       state.finished = false;
       state.answered = null;
       state.activeCutCheck = null;
@@ -4081,7 +4122,7 @@
     });
     saveState();
     renderCurrentView();
-    void loadTodayQuest().then(() => renderCurrentView());
+    void loadTodayQuest(true).then(() => renderCurrentView());
   }
 
   function backupAgeMs(value) {
@@ -4211,6 +4252,10 @@
     if (elements.saveRestorePreviousButton) {
       elements.saveRestorePreviousButton.disabled = saveStoreSession.writeBlocked || !canRestore;
     }
+    for (const button of document.querySelectorAll("[data-restore-backup]")) {
+      button.hidden = !SAVE_STORE?.latestBackupKey(localStorage, STORAGE_ID, SAVE_STORE[button.dataset.restoreBackup]);
+      button.disabled = saveStoreSession.writeBlocked;
+    }
     const quotaText = storageEstimate
       ? `・保存領域${Math.round(storageEstimate.ratio * 100)}%`
       : "";
@@ -4240,17 +4285,21 @@
     });
   }
 
-  function restorePreviousSave() {
+  function restorePreviousSave(event) {
     try {
       if (!SAVE_STORE) throw new Error("直前セーブの復元機能を読み込めませんでした。");
-      const previous = SAVE_STORE.getPrevious(localStorage, STORAGE_ID);
-      if (!previous) throw new Error("戻せる直前セーブがありません。");
+      const suffix = SAVE_STORE[event.currentTarget.dataset.restoreBackup];
+      const label = !suffix ? "直前セーブ" : suffix === SAVE_STORE.BEFORE_IMPORT_SUFFIX ? "読み込み前のセーブ" : "復元前のセーブ";
+      const key = suffix && SAVE_STORE.latestBackupKey(localStorage, STORAGE_ID, suffix);
+      const previous = suffix ? key && JSON.parse(localStorage.getItem(key)) : SAVE_STORE.getPrevious(localStorage, STORAGE_ID);
+      if (!previous) throw new Error("戻せるセーブがありません。");
+      if (schemaVersionOfState(previous) > STATE_SCHEMA_VERSION) throw new Error("新しい保存形式です。先にアプリを更新してください。");
       const summary = savePackageSummary({
         format: SAVE_TRANSFER.SAVE_FORMAT,
         state: previous
       });
       const confirmed = window.confirm(
-        `直前セーブ（${summary}）へ戻します。\n` +
+        `${label}（${summary}）へ戻します。\n` +
         "現在の状態も復元前バックアップへ残します。"
       );
       if (!confirmed) {
@@ -4280,8 +4329,9 @@
         applyQuestionBalance();
         throw new Error("復元後のセーブ確認に失敗しました。現在の状態は維持しています。");
       }
+      if (PUBLIC_STATIC_MODE) Object.assign(todayQuest, savedDailyQuest());
       render();
-      setSaveTransferStatus(`直前セーブへ復元しました: ${summary}`);
+      setSaveTransferStatus(`${label}へ復元しました: ${summary}`);
     } catch (error) {
       setSaveTransferStatus(error?.message || "直前セーブの復元に失敗しました。", true);
     }
@@ -4919,7 +4969,8 @@
     const list = [state.practicalDrill, ...Object.values(state.practicalDrill.paused || {})]
       .filter(drillSlot).map((drill) => ({
         slot: drillSlot(drill),
-        title: ({ taxOther: "税", reform2026: "2026法改正", vocabulary: "用語4択" })[drillSlot(drill)] ||
+        title: (drillSlot(drill).includes("/") && subjectSprintSessionTopic(drill)?.label) ||
+          ({ taxOther: "税", reform2026: "2026法改正", vocabulary: "用語4択" })[drillSlot(drill)] ||
           activeLearningSession(drillSlot(drill)).label.replace(/^進行中の/, ""),
         count: `${drill.position + 1} / ${drill.queue.length}問`
       }));
@@ -4940,7 +4991,7 @@
   function recentQuest() {
     if (state.officialExamSession) return null;
     const mark = state.questBookmarks[state.questFocus];
-    const chapter = mark && CURRICULUM_CHAPTERS.find((item) => item.id === state.questFocus);
+    const chapter = mark && CHAPTERS.find((item) => item.id === state.questFocus);
     if (chapter) {
       return { slot: chapter.id, title: chapter.topicLabel || chapter.label, unit: true };
     }
@@ -4950,7 +5001,7 @@
   // 単元は問題と解答だけを覚え、経験値・正答数などの集計は巻き戻さない。
   function rememberChapter() {
     const chapter = chapterModeChapter();
-    if (!chapter?.textbookPart) return;
+    if (!chapter) return;
     if (state.finished) {
       delete state.questBookmarks[chapter.id];
       return;
@@ -4966,18 +5017,40 @@
     return [isMockMode() ? state.mock.startedAt : state.chapterModeId || state.questFocus, currentId()].join("/");
   }
 
+  // 追加の復習から離れるときは元の日課に戻す。解答数や正解数は巻き戻さない。
+  function reviewPlan() {
+    const { planIds, planMode, planUnitId, planScope, round } = state.daily;
+    return { planIds, planMode, planUnitId, planScope, round };
+  }
+
+  function originalPlan() {
+    return state.daily.origin || { ...reviewPlan(), scope: state.studyScope, finished: state.dailyFinishedDate };
+  }
+
+  function restoreDaily() {
+    const original = state.daily.origin;
+    if (!original) return;
+    const { scope, finished, ...plan } = original;
+    state.daily = normalizeDailyState({ ...state.daily, ...plan, origin: null, round: null, target: plan.planIds.length });
+    state.studyScope = scope;
+    state.dailyFinishedDate = finished;
+    state.questCompletion = null;
+    Object.assign(todayQuest, savedDailyQuest());
+  }
+
   function pauseQuest(play, page) {
     const drill = state.practicalDrill;
     const inMock = isMockMode();
     const inCalc = page === "calculationDrillPanel";
     const timed = isRestrictionExamDrill(drill) && drillSlot(drill) && !drill.pausedAt;
-    if (!inMock && !play && !inCalc && !timed) return true;
+    // 別タブで開いただけなら、進行中の計時を止めない。
+    if (!play && !inCalc && !(inMock && state.mock.finalized)) return true;
     const previous = cloneStateForSync(state);
     if (play) {
       const draft = window.TAKKEN_ANSWER_CHECK?.pendingText();
       const key = choiceKey(play);
       if (draft) state.questChoices[key] = draft;
-      else delete state.questChoices[key];
+      else if (window.TAKKEN_ANSWER_CHECK?.edited()) delete state.questChoices[key];
     }
     if (timed) pauseTimer(drill);
     if (inMock) {
@@ -4991,14 +5064,17 @@
       state.activeCutCheck = null;
     } else if (play === "chapter") {
       rememberChapter();
-      const slot = state.chapterModeId || (isFirstPassMode() ? "pass" : state.questFocus === "weak" ? "weak" : "daily");
+      const slot = state.chapterModeId || (isFirstPassMode() ? "pass" :
+        Object.hasOwn(REVIEW_LABELS, state.questFocus) ? state.questFocus : "daily");
       if (!state.chapterModeId) {
         if (state.finished) delete state.questBookmarks[slot];
         else state.questBookmarks[slot] = {
-          id: currentId(), answered: state.answered, cut: state.activeCutCheck, scope: state.studyScope, day: todayKey()
+          id: currentId(), answered: state.answered, cut: state.activeCutCheck, scope: state.studyScope, day: todayKey(),
+          plan: slot === "pass" ? null : reviewPlan()
         };
       }
       state.questFocus = state.finished ? "" : slot;
+      restoreDaily();
     } else if (play === "drill") {
       state.questFocus = drillSlot(drill);
     } else if (inCalc && ["active", "retry"].includes(state.calculationDrill.stage)) {
@@ -5006,7 +5082,14 @@
     }
     if (!saveState()) {
       state = previous;
+      if (previous.daily.origin) Object.assign(todayQuest, savedDailyQuest());
       return false;
+    }
+    if (previous.daily.origin && play === "chapter") render();
+    if (play === "chapter" && isAdvancing) {
+      window.clearTimeout(advanceTimer);
+      elements.battleField.classList.remove("is-marching");
+      setAdvanceBusy(false);
     }
     if (inMock) {
       setFirstPassUrl(false);
@@ -5016,6 +5099,7 @@
   }
 
   function resumeQuest(slot) {
+    if (state.officialExamSession) return resumeActiveLearningSession();
     if (Object.hasOwn(REVIEW_LABELS, slot)) return resumeReview(slot);
     if (slot === "mock" && pendingMock()) return startMock(state.mock.formId);
     if (slot === "calculation") return openCalculationDrill();
@@ -5034,6 +5118,16 @@
     rememberChapter();
     state.questFocus = slot;
     state.runMode = slot === "pass" ? RUN_MODE_FIRST_PASS : "quest";
+    const origin = slot === "daily" ? null : originalPlan();
+    state.studyScope = mark.scope;
+    if (mark.plan?.planIds?.length) {
+      const { planIds, planMode, planUnitId, round } = mark.plan;
+      state.daily = normalizeDailyState({
+        ...state.daily, planIds, planMode, planUnitId, planScope: mark.scope, round, origin,
+        target: planIds.length, planVersion: STUDY_PLAN_VERSION
+      });
+      state.dailyFinishedDate = "";
+    }
     state.chapterModeId = "";
     state.index = ORDER.indexOf(mark.id);
     state.answered = mark.answered;
@@ -5045,20 +5139,27 @@
       state = previous;
       return true;
     }
+    if (mark.plan?.planIds?.length) Object.assign(todayQuest, savedDailyQuest());
     setFirstPassUrl(slot === "pass");
     render();
     window.TAKKEN_QUEST_HOME.showChapter();
     return true;
   }
 
+  function sprintSlot(scope, topic) {
+    return scope === "restrictions" && topic && !["exam", "precision", "authored"].includes(topic.id)
+      ? `${scope}/${topic.id}` : scope;
+  }
+
   function drillSlot(drill) {
     if (!["active", "retry"].includes(drill?.stage)) return "";
-    if (drill.bankId === SUBJECT_SPRINT_BANK_ID) return drill.scope;
+    if (drill.bankId === SUBJECT_SPRINT_BANK_ID) return sprintSlot(drill.scope, subjectSprintSessionTopic(drill));
     return [BUSINESS_FULLSCORE_BANK_ID, GUARANTEE_SPECIAL_BANK_ID].includes(drill.bankId) ? "business" : drill.bankId;
   }
 
   // 出題順・採点・再戦位置だけ分ける。履歴と累計は全分野で共有する。
-  function drillSession({ paused, history, attempts, correctAttempts, sessionsCompleted, restrictionExamResult, ...session }) {
+  function drillSession({ paused, history, attempts, correctAttempts, sessionsCompleted, restrictionExamResult,
+    knockPreset, vocabularyPreset, reformPreset, ...session }) {
     return session;
   }
 
@@ -6919,7 +7020,7 @@
     }
     if (action === "review") {
       startFocusedReviewQuest();
-      elements.questCard?.scrollIntoView({ block: "start", behavior: "smooth" });
+      elements.quizCard?.scrollIntoView({ block: "start", behavior: "smooth" });
       return;
     }
     if (action === "practical") {
@@ -7189,6 +7290,7 @@
     return [
       ...Object.values(state.questionStats || {}).map((item) => item?.lastAnsweredAt),
       ...Object.values(state.practicalDrill?.history || {}).map((item) => item?.lastAnsweredAt),
+      ...Object.values(state.calculationDrill?.history || {}).map((item) => item?.lastAnsweredAt),
       ...(state.mockHistory || []).map((item) => item?.completedAt),
       ...(state.officialExamHistory || []).map((item) => item?.completedAt)
     ];
@@ -7201,7 +7303,8 @@
 
   function nextPassThemeChapter(themeKey) {
     const lane = themeKey === "tax-other" ? nextTaxPriceLane() : null;
-    return TEXTBOOK_CHAPTERS.find(chapter => chapter.ids.some(id =>
+    const path = nextPathUnit(pathChapter());
+    return [path, ...TEXTBOOK_CHAPTERS].find(chapter => chapter?.ids.some(id =>
       DAILY_COVERAGE.eligible(QUESTIONS[id], state.examProfile) &&
       (lane ? DAILY_COVERAGE.category(QUESTIONS[id]) === lane.category : chapter.sectionId === themeKey) && !isContacted(id)
     )) || null;
@@ -7267,17 +7370,6 @@
     return key === "tax" ? "taxOther" : key;
   }
 
-  function sprintAnswersToday(scope) {
-    return SUBJECT_SPRINT_QUESTIONS.filter((question) =>
-      question.scopeId === scope &&
-      localDateKey(state.practicalDrill?.history?.[question.id]?.lastAnsweredAt) === todayKey()
-    ).length;
-  }
-
-  function nextThemeSprintScope(themeKey) {
-    return themeKey === "tax-other" ? nextTaxPriceLane()?.scope || "taxOther" : passThemeScope(themeKey);
-  }
-
   function nextThemeSprintPlan(themeKey) {
     const lane = themeKey === "tax-other" ? nextTaxPriceLane() : null;
     return lane ? { scope: lane.scope, topic: lane.topic, size: Math.max(1, lane.target - answeredTodaySourceIds(lane.category).size), categoryLabel: lane.label }
@@ -7308,36 +7400,55 @@
   }
 
   function startPassFoundationChapter(unitId) {
-    if (resumeActiveLearningSession()) return;
+    if (!window.TAKKEN_QUEST_PROVIDER.canStart()) return;
     const chapter = TEXTBOOK_CHAPTERS.find((item) => item.id === unitId);
     if (!chapter) return;
-    prepareFoundationUnitPlan(chapter);
+    if (!document.body.dataset.questView) prepareFoundationUnitPlan(chapter);
     const index = CURRICULUM_CHAPTERS.findIndex((item) => item.id === chapter.id);
-    if (index >= 0) selectChapter(index);
+    if (index >= 0) selectChapter(index, { fromPath: Boolean(document.body.dataset.questView) });
     elements.quizCard?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   function startCurrentLawGate() {
-    if (resumeActiveLearningSession()) return;
+    if (!window.TAKKEN_QUEST_PROVIDER.canStart()) return;
+    if (resumeReview("lawGate")) return;
     const ids = CURRENT_LAW_GATE_IDS.filter((id) => QUESTIONS[id] && ORDER.includes(id));
     if (ids.length !== CURRENT_LAW_GATE_IDS.length) {
       setTodayCommandStatus("2026改正チェックを読み込めませんでした。", true);
       return;
     }
+    startReviewRound("lawGate", ids);
+  }
+
+  function startReviewRound(slot, ids) {
+    const previous = cloneStateForSync(state);
+    rememberChapter();
+    const origin = originalPlan();
+    state.questFocus = slot;
     state.runMode = "quest";
     state.chapterModeId = "";
+    if (slot === "lawGate") state.studyScope = "business";
     state.daily = {
-      ...createDailyState(),
+      ...normalizeDailyState(state.daily),
+      origin, round: {},
       target: ids.length,
       planIds: ids,
       planMode: "mastery",
-      planScope: "business"
+      planUnitId: "",
+      planScope: state.studyScope
     };
+    state.dailyFinishedDate = "";
+    state.questCompletion = null;
     state.index = ORDER.indexOf(ids[0]);
     state.answered = null;
     state.activeCutCheck = null;
     state.finished = false;
-    saveState();
+    if (!saveState()) {
+      state = previous;
+      return;
+    }
+    Object.assign(todayQuest, savedDailyQuest());
+    setFirstPassUrl(false);
     render();
     elements.quizCard?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
@@ -7403,15 +7514,26 @@
 
   function changeExamProfile() {
     const requested = normalizeExamProfile(elements.examProfileSelect?.value);
-    if (activeLearningSession() || pendingMock()) {
-      if (elements.examProfileSelect) elements.examProfileSelect.value = state.examProfile;
-      setTodayCommandStatus("進行中のセットを終えてから受験区分を変更してください。", true);
-      return;
-    }
     if (requested === state.examProfile) return;
+    const notice = (message) => {
+      elements.examProfileSelect.value = state.examProfile;
+      elements.examProfileNotice.textContent = message;
+      setTodayCommandStatus(message, true);
+    };
+    const active = activeLearningSession();
+    if (active && active.kind !== "practical") return notice(`${active.label}を終えてから受験区分を変更してください。`);
+    if (pendingMock() && !window.confirm("中断した模試の解答を破棄して受験区分を変更しますか？")) {
+      return notice("受験区分は変更せず、模試の続きを残しました。");
+    }
+    const previous = cloneStateForSync(state);
     state.examProfile = requested;
-    state.mock = createMockState("", requested);
-    saveState();
+    if (!state.mock.finalized) state.mock = createMockState("", requested);
+    if (state.questFocus === "mock") state.questFocus = "";
+    if (!saveState()) {
+      state = previous;
+      return notice("保存できなかったため、変更を取り消しました。");
+    }
+    elements.examProfileNotice.textContent = "";
     renderPassPlan();
     renderBusinessKnock();
     setTodayCommandStatus(
@@ -7681,6 +7803,7 @@
       : "合計学習時間の記録");
     elements.todayCommandPanel.classList.toggle("is-complete", step === 5);
     elements.todayCommandStartButton.hidden = step !== 1;
+    elements.todayCommandStartButton.dataset.commandAction = "";
     elements.todayCommandStartButton.dataset.routeAction = "";
     elements.todayCommandStartButton.dataset.unitId = "";
     elements.todayCommandStartButton.dataset.scopeId = "";
@@ -7821,7 +7944,8 @@
       : `内部演習 ${formEvidenceLabel}${excludedMockNote}・公式初見 ${officialEvidenceLabel}・改正確認 ${lawEvidenceLabel}・当年資料 ${snapshot.currentYearFreshness.passed ? "確認済" : "要再確認"}・学習時間 ${snapshot.capacity.verified ? "確認済" : `${snapshot.capacity.observedDays}/4日`}`;
     elements.passReadinessStatus.classList.toggle("is-urgent", snapshot.urgent || remainingUnits > 0);
 
-    const active = activeLearningSession();
+    const active = activeLearningSession("business");
+    const locked = !window.TAKKEN_QUEST_PROVIDER.canStart();
     const theme = snapshot.dailyPlan.theme;
     const nextChapter = snapshot.finalStretch?.active ? null : nextPassThemeChapter(theme.key);
     setPassCommandAction(
@@ -7841,7 +7965,7 @@
           unitId: nextChapter?.id || "",
           ...(theme.key === "mock" ? { size: 0 } : {})
         });
-      elements.passThemeAction.disabled = Boolean(active);
+      elements.passThemeAction.disabled = locked;
     }
     const officialActionNeeded = (snapshot.finalStretch?.active || remainingUnits === 0) && !officialEvidence.passed;
     setPassCommandAction(
@@ -7851,10 +7975,11 @@
         ? `公式未見${snapshot.examProfile.questions}問を本試験時間で測る`
         : `令和実戦${snapshot.examProfile.questions}問で現在地を測る`
     );
-    if (elements.passMockAction) elements.passMockAction.disabled = Boolean(active);
+    if (elements.passMockAction) elements.passMockAction.disabled = locked;
     setPassCommandAction(elements.questExamStart, state.officialExamSession ? "resume" : "mock",
       state.officialExamSession ? activeResumeLabel(active) : pendingMock()
         ? `模試の続きから再開（${state.mock.position + 1}問目）` : `令和実戦${snapshot.examProfile.questions}問を始める`);
+    elements.questExamResult.hidden = !state.mock.finalized || Boolean(state.officialExamSession);
     setPassCommandAction(
       elements.passLawGateAction,
       "law-gate",
@@ -7863,7 +7988,7 @@
         : `2026改正2問 ${snapshot.currentLawGate.validAttemptCount}/2日`
     );
     if (elements.passLawGateAction) {
-      elements.passLawGateAction.disabled = Boolean(active) || snapshot.currentLawGate.passed;
+      elements.passLawGateAction.disabled = locked || snapshot.currentLawGate.passed;
     }
   }
 
@@ -8013,8 +8138,9 @@
         (!foundationComplete && !businessUnlocked) ||
         Boolean(activeLearningSession()) ||
         selectedDisabled;
+      const active = activeLearningSession();
       elements.officialExamStartButton.title = foundationComplete || businessUnlocked
-        ? ""
+        ? active ? `${active.label}が終了すると計測できます。` : selectedDisabled ? "別の試験回を選んでください。" : ""
         : `全${foundation.totalUnits}単元の読後問題を終えると計測できます（現在${completedTextbookUnits}単元）。業法の基礎44問を定着させ、変形${BUSINESS_FULLSCORE_EXPECTED_QUESTIONS}問をひと通り解いた場合も利用できます。`;
     }
     const gate = $("#questExamGate");
@@ -8266,10 +8392,6 @@
     return scopeNewIds().filter(isContacted).length;
   }
 
-  function remainingExamCoverageCount() {
-    return Math.max(0, CURRICULUM_ORDER.length - contactedCount());
-  }
-
   function remainingFirstPassCount() {
     return Math.max(0, scopeNewIds().length - scopeContactedCount());
   }
@@ -8392,9 +8514,6 @@
     if (isChapterMode()) {
       return nextChapterModeId();
     }
-    if (state.index >= ORDER.length - 1) {
-      return null;
-    }
     if (isDailyQuestQuestion(currentId())) {
       const questId = nextDailyQuestId();
       if (questId && questId !== currentId()) {
@@ -8404,7 +8523,7 @@
         return null;
       }
     }
-    if (isChapterEnd()) {
+    if (state.index >= ORDER.length - 1 || isChapterEnd()) {
       return null;
     }
     const chapter = idToChapter.get(currentId());
@@ -8443,7 +8562,7 @@
     if (!elements.answerDock) return;
     const answered = state.answered;
     const mockMode = isMockMode();
-    const auxiliaryDrillOwnsNextAction = [
+    const auxiliaryDrillOwnsNextAction = document.body.dataset.questPlay !== "chapter" && [
       state.practicalDrill?.stage,
       state.calculationDrill?.stage
     ].some((stage) => stage && stage !== "idle");
@@ -8531,28 +8650,6 @@
       "is-near-reward",
       Boolean(answered.correct && !answered.chestOpened && state.chestProgress === 4)
     );
-  }
-
-  function weakestTopic() {
-    const topics = new Map();
-    weakIds().forEach((id) => {
-      const question = QUESTIONS[id];
-      if (!question) return;
-      const chapter = idToChapter.get(id);
-      const key = question.tag || chapter?.label || "宅建業法";
-      const current = topics.get(key) || {
-        label: key,
-        chapter: chapter?.label || "宅建業法",
-        score: 0,
-        wrong: 0,
-        count: 0
-      };
-      current.score += weaknessScore(id);
-      current.wrong += statsFor(id).wrong || 0;
-      current.count += 1;
-      topics.set(key, current);
-    });
-    return [...topics.values()].sort((a, b) => b.score - a.score)[0] || null;
   }
 
   function focusCurrentQuestionWithMinimalScroll() {
@@ -8769,6 +8866,7 @@
     FEEL?.onAnswer({
       correct,
       today: todayKey(),
+      deferResult: true,
       anchor: elements.calculationDrillChoices?.querySelectorAll(".calculation-drill-choice")[selected]
     });
     const keepSelectedChoiceInPlace = () => {
@@ -8840,6 +8938,7 @@
     }
     if (!commitCalculation(before)) return;
     renderPassPlan();
+    FEEL?.finishResult();
     window.requestAnimationFrame(() => {
       if (["active", "retry"].includes(drill.stage)) {
         elements.calculationDrillChoices?.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
@@ -9197,15 +9296,6 @@
     );
   }
 
-  function buildBusinessFullScoreQueue(requestedSize) {
-    return buildPracticalQueueFrom(
-      BUSINESS_FULLSCORE_QUESTIONS,
-      requestedSize,
-      BUSINESS_FULLSCORE_UNITS,
-      { ...state.practicalDrill, bankId: BUSINESS_FULLSCORE_BANK_ID }
-    );
-  }
-
   function subjectSprintTopicDefinition(scope, topicId) {
     if (scope === "rights") return SUBJECT_SPRINT_RIGHTS_TOPICS[String(topicId || "")] || null;
     if (scope === "other") return topicId === "price" ? { id: "price", label: "価格", sourceQuestionIds: DAILY_COVERAGE.PRICE_IDS } : topicId === "exempt" ? { id: "exempt", label: "問46〜50", sourceQuestionIds: DAILY_COVERAGE.EXEMPT_IDS } : null;
@@ -9397,6 +9487,7 @@
       renderRightsTransferStatus();
       const dialog = document.querySelector("#rightsTransferDialog");
       if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
     } catch { state = previous; setTodayCommandStatus("保存された条件判断を確認できませんでした。保存管理をご確認ください。", true); }
   }
 
@@ -9408,6 +9499,12 @@
       if (!saveState()) { state = previous; document.querySelector("#rightsTransferMessage").textContent = "回答を保存できませんでした。加算していません。もう一度選んでください。"; return; }
       window.TAKKEN_USAGE_COUNTS?.firstAnswer();
       renderRightsTransferQuiz();
+      const dialog = document.querySelector("#rightsTransferDialog");
+      dialog.scrollTop = 0;
+      dialog.querySelector("#rightsTransferProgress").focus({ preventScroll: true });
+      const buttons = dialog.querySelectorAll("[data-transfer-choice]");
+      buttons.forEach(button => { button.disabled = true; });
+      setTimeout(() => buttons.forEach(button => { button.disabled = false; }), 400);
       renderRightsTransferStatus();
     } catch { state = previous; document.querySelector("#rightsTransferMessage").textContent = "回答を保存できませんでした。もう一度選んでください。"; }
   }
@@ -9614,19 +9711,6 @@
         left.id.localeCompare(right.id)
       )
       .map((question) => question.id);
-  }
-
-  function buildBusinessFullScoreUnitQueue(unitId) {
-    const questions = fullScoreQuestionsForUnit(unitId);
-    const unit = BUSINESS_FULLSCORE_UNITS.find((item) => item.id === unitId);
-    return unit
-      ? buildPracticalQueueFrom(
-          questions,
-          questions.length,
-          [unit],
-          { ...state.practicalDrill, bankId: BUSINESS_FULLSCORE_BANK_ID }
-        )
-      : [];
   }
 
   function currentPracticalQuestion() {
@@ -10127,7 +10211,9 @@
     elements.practicalDrillFeedback?.querySelector(".chatgpt-help")?.remove();
     renderStudyModeNavigation();
     if (!elements.practicalDrillPanel || !PRACTICAL_QUESTION_IDS.length) return;
-    const drill = state.practicalDrill;
+    const idle = state.practicalDrill.stage === "idle";
+    const drill = idle ? { ...state.practicalDrill, bankId: LEGACY_PRACTICAL_BANK_ID } : state.practicalDrill;
+    elements.practicalDrillStage.dataset.stage = drill.stage;
     renderAnswerDock(currentQuestion());
     const activeQuestions = activePracticalQuestions(drill);
     const activeIds = activeQuestions.map((question) => question.id);
@@ -10177,7 +10263,6 @@
     }
     renderPracticalDrillLauncher();
 
-    const idle = drill.stage === "idle";
     const complete = drill.stage === "complete";
     const unitSession = drill.unitId
       ? activePracticalUnits(drill).find((unit) => unit.id === drill.unitId)
@@ -10231,9 +10316,9 @@
         : unitSession
           ? `同じ単元を${drill.sessionIds.length}問続ける`
           : `${scopeLabel}を${drill.sessionIds.length}問続ける`;
-      elements.practicalDrillRestartButton.disabled = knockSession
-        ? !(nextKnockPlan?.size > 0)
-        : false;
+      const exhausted = subjectSprintTopic?.id === "untouched" && !subjectSprintTopicUntouched;
+      elements.practicalDrillRestartButton.disabled = exhausted || (knockSession && !(nextKnockPlan?.size > 0));
+      if (exhausted) elements.practicalDrillRestartButton.textContent = "未接触の問題はすべて完了";
       if (elements.practicalDrillChangeButton) {
         elements.practicalDrillChangeButton.textContent = guaranteeSpecialSession
           ? "宅建業法ノックへ戻る"
@@ -10810,7 +10895,7 @@
       }));
     }
     const preset = archiveBusinessKnockPreset();
-    const active = activeLearningSession();
+    const active = activeLearningSession("business");
     const ready = businessKnockReady(preset);
     const plan = businessKnockPlan(preset, "archive-preview");
     if (elements.businessArchiveUnitField) elements.businessArchiveUnitField.hidden = preset.mode !== "unit";
@@ -10820,7 +10905,7 @@
     elements.businessArchiveKnockStart.textContent = active ? activeResumeLabel(active)
       : plan?.size ? `旧変形134問から${plan.size}問を取り出す` : ready ? "この条件の旧問はありません" : "旧問を読み込めません";
     if (elements.businessArchiveStatus) elements.businessArchiveStatus.textContent = active
-      ? `${isLegacyBusinessSession() ? "旧問タンスの" : ""}${active.label}を先に再開します。途中の問題順・解答は上書きしません。`
+      ? `${isLegacyBusinessSession(drillFor("business")) ? "旧問タンスの" : ""}${active.label}を先に再開します。途中の問題順・解答は上書きしません。`
       : !ready ? "旧変形134問または選問エンジンを読み込めません。旧問ノックの開始を停止しています。"
         : `旧変形134問・${businessKnockModeLabel(preset.mode)}の対象${plan?.available || 0}問。通常の新作180問には混ぜません。これまでの履歴は下に保存しています。`;
   }
@@ -10844,12 +10929,6 @@
       unit: "単元指定",
       "all-random": "全範囲混合"
     })[mode] || "業法";
-  }
-
-  function businessFullScoreHistory() {
-    return Object.fromEntries(BUSINESS_FULLSCORE_QUESTION_IDS
-      .filter((id) => state.practicalDrill?.history?.[id])
-      .map((id) => [id, state.practicalDrill.history[id]]));
   }
 
   function guaranteeSpecialHistory() {
@@ -11224,7 +11303,7 @@
     const chapter = chapters.find((item) => item.id === unitId) ||
       chapters.find((item) => item.ids.some((id) => !isRetained(id))) || chapters[0];
     if (!chapter) return;
-    prepareFoundationUnitPlan(chapter);
+    if (!document.body.dataset.questView) prepareFoundationUnitPlan(chapter);
     const index = CHAPTERS.findIndex((item) => item.id === chapter.id);
     if (index >= 0) selectChapter(index);
     saveState();
@@ -11390,7 +11469,7 @@
 
   function startGuaranteeSpecialSession(strategy = "smart") {
     if (state.practicalDrill.paused?.business) return resumeActiveLearningSession("business");
-    const active = activeLearningSession();
+    const active = activeLearningSession("business");
     if (active) {
       if (active.kind === "practical" && state.practicalDrill?.bankId === GUARANTEE_SPECIAL_BANK_ID) {
         resumeActiveLearningSession();
@@ -11410,7 +11489,7 @@
     }
     const presentation = nextGuaranteeSpecialPresentation(cycleId);
     state.practicalDrill = {
-      ...state.practicalDrill,
+      ...switchDrill("business"),
       version: PRACTICAL_VARIATIONS?.VERSION || 1,
       bankId: GUARANTEE_SPECIAL_BANK_ID,
       bankVersion: GUARANTEE_ASSOCIATION_DRILL.VERSION,
@@ -11726,9 +11805,10 @@
     const normalizedScope = ["rights", "restrictions", "taxOther", "other"].includes(scope)
       ? scope
       : "rights";
-    if (resumeActiveLearningSession(normalizedScope) || !SUBJECT_SPRINT_READY) return;
-    const previousState = cloneStateForSync(state);
     const topic = subjectSprintTopicDefinition(normalizedScope, topicId);
+    const slot = sprintSlot(normalizedScope, topic);
+    if (resumeActiveLearningSession(slot) || !SUBJECT_SPRINT_READY) return;
+    const previousState = cloneStateForSync(state);
     const eligibleCount = SUBJECT_SPRINT_QUESTIONS.filter((question) =>
       question.scopeId === normalizedScope &&
       (!topic || topic.sourceQuestionIds.includes(question.sourceQuestionId))
@@ -11746,7 +11826,7 @@
       return;
     }
     state.practicalDrill = {
-      ...switchDrill(normalizedScope),
+      ...switchDrill(slot),
       version: PRACTICAL_VARIATIONS?.VERSION || 1,
       bankId: SUBJECT_SPRINT_BANK_ID,
       bankVersion: SUBJECT_SPRINT_BANK.VERSION,
@@ -11854,6 +11934,7 @@
   }
 
   function startStudyScopePracticalReview() {
+    if (resumeActiveLearningSession()) return;
     if (state.practicalDrill?.stage !== "idle") {
       if (elements.practicalDrillPanel) elements.practicalDrillPanel.open = true;
       renderPracticalDrill();
@@ -12145,6 +12226,18 @@
     renderPassPlan();
   }
 
+  function recordPracticalMastery() {
+    const drill = state.practicalDrill;
+    const attempt = drill.currentAttempt;
+    if (!attempt?.confidence || attempt.masteryRecorded) return;
+    const history = drill.history[currentPracticalQuestion()?.id];
+    if (!history) return;
+    Object.assign(history, BUSINESS_MASTERY.recordOutcome(history, {
+      correct: attempt.correct, confidence: attempt.confidence, answeredAt: history.lastAnsweredAt
+    }));
+    attempt.masteryRecorded = true;
+  }
+
   function advancePracticalDrill() {
     const drill = state.practicalDrill;
     if (!drill.currentAttempt || (drill.currentAttempt.correct && !drill.currentAttempt.confidence)) return;
@@ -12153,12 +12246,7 @@
       drill.presentationKey = vocabularyMeaningKey(drill.presentationKey);
       Object.keys(drill.presentationOverrides || {}).forEach(id => { drill.presentationOverrides[id] = vocabularyMeaningKey(drill.presentationOverrides[id]); });
     }
-    const answeredQuestion = currentPracticalQuestion();
-    const history = answeredQuestion && drill.history[answeredQuestion.id];
-    if (answeredQuestion && history && !drill.currentAttempt.masteryRecorded) {
-      Object.assign(history, BUSINESS_MASTERY.recordOutcome(history, { correct: drill.currentAttempt.correct, confidence: drill.currentAttempt.confidence, answeredAt: history.lastAnsweredAt }));
-      drill.currentAttempt.masteryRecorded = true;
-    }
+    recordPracticalMastery();
     if (drill.position + 1 < drill.queue.length) {
       drill.position += 1;
       drill.preAnswerConfidence = "";
@@ -12269,6 +12357,7 @@
     const active = ["active", "retry"].includes(state.practicalDrill?.stage);
     if (active && !window.confirm("このセットを破棄します。問題順・途中解答・再出題の位置は消えます。解答履歴は残ります。")) return false;
     const previousState = cloneStateForSync(state);
+    if (active) recordPracticalMastery();
     const keepMap = state.practicalDrill?.bankId === GUARANTEE_SPECIAL_BANK_ID &&
       state.practicalDrill?.stage === "complete";
     state.practicalDrill = {
@@ -12331,13 +12420,7 @@
       window.requestAnimationFrame(() => {
         if (!activeLearningSession()) elements.businessArchiveKnockStart?.scrollIntoView({ block: "center", behavior: "smooth" });
       });
-    } else if (wasBusinessKnock) {
-      window.requestAnimationFrame(() => {
-        if (!activeLearningSession()) {
-          elements.businessKnockPanel?.scrollIntoView({ block: "center", behavior: "smooth" });
-        }
-      });
-    } else if (wasGuaranteeSpecial) {
+    } else if (wasBusinessKnock || wasGuaranteeSpecial) {
       window.requestAnimationFrame(() => {
         if (!activeLearningSession()) {
           elements.businessKnockPanel?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -12350,6 +12433,8 @@
           document.querySelector(".subject-sprint-card")?.scrollIntoView({ block: "center", behavior: "smooth" });
         }
       });
+    } else {
+      focusStudyNavigationTarget(elements.practicalDrillPanel, { focusSelector: "#practicalDrillScope" });
     }
   }
 
@@ -12832,6 +12917,9 @@
     };
     saveState();
     render();
+    const next = elements.quizCard.querySelector(".cut-check-row:not(:has(.is-selected)) button")
+      || elements.choices.querySelector("button:enabled");
+    next?.focus();
   }
 
   function renderChoices(question) {
@@ -13610,6 +13698,21 @@
     return true;
   }
 
+  function saveMistakeSelection() {
+    const notes = ".rule-mistake-notes";
+    const open = elements.feedbackBox.querySelector(notes)?.open;
+    const buttons = ".mistake-capture button";
+    const index = [...elements.feedbackBox.querySelectorAll(buttons)].indexOf(document.activeElement);
+    const id = state.answered.id;
+    syncMistakeStats();
+    saveState();
+    render();
+    if (state.answered?.id !== id) return;
+    const details = elements.feedbackBox.querySelector(notes);
+    if (open && details) details.open = true;
+    elements.feedbackBox.querySelectorAll(buttons)[index]?.focus({ preventScroll: true });
+  }
+
   function toggleMistakeItem(index) {
     if (!state.answered || state.answered.correct !== false) return;
     const selected = new Set(state.answered.mistakeItems || []);
@@ -13617,26 +13720,20 @@
     else selected.add(index);
     state.answered.mistakeItems = [...selected].sort((left, right) => left - right);
     state.answered.mistakeUnknown = false;
-    syncMistakeStats();
-    saveState();
-    render();
+    saveMistakeSelection();
   }
 
   function toggleMistakeUnknown() {
     if (!state.answered || state.answered.correct !== false) return;
     state.answered.mistakeUnknown = !state.answered.mistakeUnknown;
     if (state.answered.mistakeUnknown) state.answered.mistakeItems = [];
-    syncMistakeStats();
-    saveState();
-    render();
+    saveMistakeSelection();
   }
 
   function setMistakeCause(causeId) {
     if (!state.answered || state.answered.correct !== false || !MISTAKE_CAUSE_IDS.has(causeId)) return;
     state.answered.mistakeCause = causeId;
-    syncMistakeStats();
-    saveState();
-    render();
+    saveMistakeSelection();
   }
 
   function updateMistakeNote(value) {
@@ -13897,8 +13994,10 @@
     if (isFirstPassMode()) elements.dailyQuestButton.disabled = false;
     const reviewDue = spacedReviewIds().length;
     elements.weakQuestButton.textContent = reviewDue ? `期限の復習 ${reviewDue}問` : "弱点狩り";
-    elements.weakQuestButton.disabled = !reviewDue && !readySpacedRetry() && weakIds().length === 0;
-    for (const [key, button] of [["daily", elements.dailyQuestButton], ["weak", elements.weakQuestButton], ["pass", elements.passQuestButton]]) {
+    elements.weakQuestButton.disabled = !reviewDue && !weakTargets().length;
+    if (elements.weakQuestButton.disabled && weakIds().length) elements.weakQuestButton.textContent = "別の問題を解いてから再挑戦";
+    const weakSlot = state.questBookmarks.weak ? "weak" : "spaced";
+    for (const [key, button] of [["daily", elements.dailyQuestButton], [weakSlot, elements.weakQuestButton], ["pass", elements.passQuestButton]]) {
       if (button && state.questBookmarks[key]) {
         button.textContent = REVIEW_LABELS[key] + "を再開";
         button.disabled = false;
@@ -13908,7 +14007,7 @@
 
   function dailyQuestIsComplete() {
     const ids = dailyQuestIds();
-    return Boolean(ids.length && dailyQuestDoneCount() >= ids.length && !readySpacedRetry(ids));
+    return Boolean(ids.length && dailyQuestDoneCount() >= ids.length && (state.daily.round || !readySpacedRetry(ids)));
   }
 
   function isDailyQuestPaused() {
@@ -14103,7 +14202,7 @@
 
     const targets = weakIds();
     elements.weakButton.textContent = `弱点 ${targets.length}`;
-    elements.weakButton.disabled = isMockMode() || (!spacedReviewIds().length && !targets.length && !readySpacedRetry());
+    elements.weakButton.disabled = isMockMode() || (!spacedReviewIds().length && !weakTargets().length);
     elements.chapterSelect.disabled = isMockMode();
     if (elements.studyScopeSelect) {
       elements.studyScopeSelect.value = state.studyScope;
@@ -14325,17 +14424,23 @@
   }
 
   function selectChapter(chapterIndex, { fromPath = false } = {}) {
+    if (state.officialExamSession && resumeActiveLearningSession()) return false;
     const chapter = CHAPTERS[chapterIndex];
     if (!chapter) return false;
-    if (fromPath && !state.finished && chapterModeChapter() === chapter) return;
+    const resume = fromPath || document.body.dataset.questView;
+    if (resume && !state.finished && chapterModeChapter() === chapter) {
+      window.TAKKEN_QUEST_HOME?.showChapter();
+      return true;
+    }
     const previous = cloneStateForSync(state);
     rememberChapter();
     selectedTextbookChapterId = chapter.textbookPart ? chapter.id : "";
     state.runMode = RUN_MODE_CHAPTER;
     state.chapterModeId = chapter.id;
+    if (chapter.textbookPart) state.pathChapterId = chapter.id;
     state.questFocus = chapter.id;
     setFirstPassUrl(false);
-    const mark = fromPath && state.questBookmarks[chapter.id];
+    const mark = resume && state.questBookmarks[chapter.id];
     if (mark && chapter.ids.includes(mark.id)) {
       state.index = ORDER.indexOf(mark.id);
       state.answered = mark.answered;
@@ -14347,6 +14452,7 @@
         return false;
       }
       render();
+      if (document.body.dataset.questView === "page") window.TAKKEN_QUEST_HOME?.showChapter();
       return true;
     }
     const isLegacyChapter = chapter.ids.every((id) => LEGACY_ID_SET.has(id));
@@ -14400,22 +14506,22 @@
     }
   }
 
+  function weakTargets() {
+    const retry = readySpacedRetry();
+    const ids = weakIds().filter((id) => !pendingSpacedRetry(id));
+    if (retry) ids.unshift(retry);
+    return ids.slice(0, DAILY_TARGET);
+  }
+
   function jumpToWeakPoint() {
     if (resumeReview("weak")) return;
-    if (spacedReviewIds().length || (state.daily.planMode === "spaced" && nextDailyQuestId())) {
+    if (state.questBookmarks.spaced || spacedReviewIds().length || (state.daily.planMode === "spaced" && nextDailyQuestId())) {
       startSpacedReviewQuest();
       return;
     }
     if (state.officialExamSession && resumeActiveLearningSession()) return;
-    const targets = weakIds().filter((id) => !pendingSpacedRetry(id));
-    const nextId = readySpacedRetry() || targets.find((id) => id !== currentId()) || targets[0];
-    if (!nextId) return;
-    rememberChapter();
-    state.questFocus = "weak";
-    state.runMode = "quest";
-    state.chapterModeId = "";
-    setFirstPassUrl(false);
-    goToQuestion(nextId);
+    const targets = weakTargets();
+    if (targets.length) startReviewRound("weak", targets);
   }
 
   function nextUnsolvedId() {
@@ -14450,21 +14556,25 @@
   function nextDailyQuestId() {
     const ids = dailyQuestIds();
     if (ids.length === 0) return null;
+    if (state.daily.round) return ids.find((id) => !Object.hasOwn(state.daily.round, id)) || null;
     return readySpacedRetry(ids) || ids.find((id) => !answeredToday(id)) || null;
   }
 
   function dailyQuestDoneCount() {
+    if (state.daily.round) return dailyQuestIds().filter((id) => Object.hasOwn(state.daily.round, id)).length;
     return dailyQuestIds().filter((id) => answeredToday(id)).length;
   }
 
   function dailyQuestClearCount() {
+    if (state.daily.round) return dailyQuestIds().filter((id) => state.daily.round[id]).length;
     return dailyQuestIds().filter((id) => correctToday(id)).length;
   }
 
-  function startDailyQuest() {
-    if (resumeReview("daily")) return;
+  function startDailyQuest(slot = "daily") {
+    if (state.officialExamSession && resumeActiveLearningSession()) return;
+    if (resumeReview(slot)) return;
     rememberChapter();
-    state.questFocus = "daily";
+    state.questFocus = slot;
     state.runMode = "quest";
     state.chapterModeId = "";
     setFirstPassUrl(false);
@@ -14487,20 +14597,24 @@
   }
 
   function startFocusedReviewQuest() {
-    state.daily = createDailyState();
+    if (state.officialExamSession && resumeActiveLearningSession()) return;
+    if (resumeReview("focused")) return;
+    state.daily = { ...createDailyState(), origin: originalPlan() };
     state.daily.planScope = state.studyScope;
     state.dailyFinishedDate = "";
     applyTodayQuest(publicTodayQuest());
-    startDailyQuest();
+    startDailyQuest("focused");
   }
 
   function startSpacedReviewQuest() {
+    if (resumeReview("spaced")) return;
     if (state.officialExamSession && resumeActiveLearningSession()) return;
     if (state.daily.planMode !== "spaced" || !nextDailyQuestId()) {
       const plan = focusedQuestPlan(state.studyScope, true);
       if (!plan.ids.length) return;
       state.daily = {
         ...normalizeDailyState(state.daily),
+        origin: originalPlan(), round: null,
         planIds: plan.ids,
         planVersion: STUDY_PLAN_VERSION,
         planMode: plan.mode,
@@ -14512,11 +14626,12 @@
       state.questCompletion = null;
       applyTodayQuest(publicTodayQuest());
     }
-    startDailyQuest();
+    startDailyQuest("spaced");
     elements.quizCard?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   function startFirstPass() {
+    if (state.officialExamSession && resumeActiveLearningSession()) return;
     if (resumeReview("pass")) return;
     rememberChapter();
     state.questFocus = "pass";
@@ -14560,7 +14675,8 @@
     }
     const form = mockFormById(formId);
     if (!form) return;
-    const resume = pendingMock() && state.mock.formId === formId && !isMockMode();
+    const resume = pendingMock() && state.mock.formId === formId &&
+      (!isMockMode() || (document.body.dataset.questView && !document.body.dataset.questPlay));
     const examProfile = normalizeExamProfile(resume ? state.mock.examProfile : state.examProfile);
     const formIds = mockIdsForForm(form, examProfile);
     if (formIds.length !== examProfileQuestionCount(examProfile)) return;
@@ -14951,6 +15067,7 @@
     if (isCorrect) state.adventureDays[todayKey()] = true;
     state.daily = normalizeDailyState(state.daily);
     state.daily.answers += 1;
+    if (state.daily.round && isQuestQuestion) state.daily.round[question.id] = isCorrect;
     state.daily.correct += isCorrect ? 1 : 0;
     state.daily.wrong += isCorrect ? 0 : 1;
     if (!isCorrect || cutCheckMissed) {
@@ -15220,7 +15337,7 @@
     if (!state.answered || isAdvancing) return;
     if (isMockMode()) {
       setAdvanceBusy(true);
-      window.setTimeout(() => {
+      advanceTimer = window.setTimeout(() => {
         setAdvanceBusy(false);
         advanceQuestion();
       }, 120);
@@ -15256,9 +15373,9 @@
     const battleVisible = battleRect.bottom > 0 && battleRect.top < window.innerHeight;
     const leadIn = reducedMotion || !battleVisible ? 0 : 180;
     const delay = reducedMotion || !battleVisible ? 120 : 760;
-    window.setTimeout(() => {
+    advanceTimer = window.setTimeout(() => {
       elements.battleField.classList.add("is-marching");
-      window.setTimeout(() => {
+      advanceTimer = window.setTimeout(() => {
         elements.battleField.classList.remove("is-marching");
         setAdvanceBusy(false);
         advanceQuestion();
@@ -15338,10 +15455,6 @@
       finishDailyQuest();
       return;
     }
-    if (state.index >= ORDER.length - 1) {
-      showFinished();
-      return;
-    }
     if (isDailyQuestQuestion(currentId())) {
       const questId = nextDailyQuestId();
       if (questId && questId !== currentId()) {
@@ -15352,6 +15465,10 @@
         finishDailyQuest();
         return;
       }
+    }
+    if (state.index >= ORDER.length - 1) {
+      showFinished();
+      return;
     }
     if (isChapterEnd()) {
       const nextId = nextFirstPassId();
@@ -15471,6 +15588,7 @@
       render();
       return;
     }
+    if (score > 0) FEEL?.recordMock(todayKey());
     logStudyEvent("mock-complete", {
       formId: form.id,
       score,
@@ -15480,15 +15598,6 @@
       wrongIds: results.filter((result) => !result.correct).map((result) => result.id)
     });
     showMockFinished();
-  }
-
-  function escapeHtml(value) {
-    return String(value ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#039;");
   }
 
   function resetQuizCardView() {
@@ -15733,22 +15842,8 @@
       resultsView.append(hero, meta, resultElement("h3", { text: "分野別得点と目標" }), sectionGrid, priorityPanel, history, calibration, wrongReview, actions);
       view.append(resultsView);
     });
-    const reloadIntoMock = (targetFormId) => {
-      const targetForm = mockFormById(targetFormId);
-      state.runMode = RUN_MODE_MOCK;
-      state.chapterModeId = "";
-      state.mock = {
-        ...createMockState(targetForm.id, state.examProfile),
-        startedAt: new Date().toISOString()
-      };
-      state.index = ORDER.indexOf(mockIdsForForm(targetForm, state.examProfile)[0]);
-      state.answered = null;
-      state.finished = false;
-      saveState();
-      window.location.reload();
-    };
-    $("#mockRetryButton")?.addEventListener("click", () => reloadIntoMock(form.id));
-    $("#mockOtherButton")?.addEventListener("click", () => reloadIntoMock(otherFormId));
+    $("#mockRetryButton")?.addEventListener("click", () => startMock(form.id));
+    $("#mockOtherButton")?.addEventListener("click", () => startMock(otherFormId));
     $("#mockOfficialExamButton")?.addEventListener("click", () => {
       state.runMode = "quest";
       state.chapterModeId = "";
@@ -15769,6 +15864,7 @@
       });
     });
     $("#mockDailyButton")?.addEventListener("click", () => {
+      if (document.body.dataset.questView) return window.TAKKEN_QUEST_HOME.open();
       if (!pauseQuest("chapter")) return;
       window.location.reload();
     });
@@ -15897,7 +15993,7 @@
       selectChapter(CHAPTERS.indexOf(chapter), { fromPath: onPath });
     });
     $("#chapterDailyButton")?.addEventListener("click", () => {
-      if (onPath) return window.TAKKEN_QUEST_HOME.open();
+      if (onPath || (isUnitPlanResult && document.body.dataset.questView)) return window.TAKKEN_QUEST_HOME.open();
       state.runMode = "quest";
       state.chapterModeId = "";
       state.finished = false;
@@ -15937,7 +16033,8 @@
     const correctCount = dailyQuestClearCount();
     const reviewIds = ids.filter((id) => weaknessScore(id) > 0);
     showQuizResult((view) => {
-      appendQuizMeta(view, `${answeredCount} / ${ids.length}`, "今日のクエスト完了");
+      appendQuizMeta(view, `${answeredCount} / ${ids.length}`, state.daily.origin
+        ? REVIEW_LABELS[state.questFocus] + "完了" : "今日のクエスト完了");
       const feedback = resultElement("section", { className: "feedback" });
       feedback.dataset.dailyQuestResult = todayKey();
       const grid = resultElement("dl", { className: "answer-grid" });
@@ -15948,11 +16045,11 @@
         resultDefinition("要復習", `${reviewIds.length}問`)
       );
       const actions = resultElement("div", { className: "finish-actions daily-finish-actions" });
-      if (reviewIds.length) {
+      if (reviewIds.length && !elements.weakQuestButton.disabled) {
         const reviewButton = resultElement("button", {
           id: "dailyResultReviewButton",
           className: "next-button",
-          text: "弱点を1問復習"
+          text: elements.weakQuestButton.textContent
         });
         reviewButton.type = "button";
         actions.append(reviewButton);
@@ -15987,14 +16084,17 @@
       view.append(feedback);
     });
     $("#dailyResultReviewButton")?.addEventListener("click", () => {
+      restoreDaily();
       state.questCompletion = null;
       jumpToWeakPoint();
     });
     $("#dailyResultPassButton")?.addEventListener("click", () => {
+      restoreDaily();
       state.questCompletion = null;
       startFirstPass();
     });
     $("#dailyResultHomeButton")?.addEventListener("click", () => {
+      if (document.body.dataset.questView) return window.TAKKEN_QUEST_HOME.open();
       state.finished = false;
       state.answered = null;
       state.activeCutCheck = null;
@@ -16045,6 +16145,7 @@
       view.append(resultElement("p", { className: "question-text", text: finishText }), feedback);
     });
     $("#finishDailyButton")?.addEventListener("click", () => {
+      if (document.body.dataset.questView) return startDailyQuest();
       state.runMode = "quest";
       state.chapterModeId = "";
       state.finished = false;
@@ -16069,9 +16170,14 @@
       weakCount: weakIds().length
     });
     const preservedExposure = normalizeOfficialExamExposure(state.officialExamExposure);
+    const previous = state;
     state = createState();
     state.officialExamExposure = preservedExposure;
-    if (!saveState({ replace: true, preserveExposure: true })) return;
+    if (!saveState({ replace: true, preserveExposure: true })) {
+      state = previous;
+      return;
+    }
+    if (document.body.dataset.questView) window.TAKKEN_QUEST_HOME.showHome();
     FEEL?.clearHistory();
     window.TAKKEN_QUEST_MAP?.clearAchievements();
     window.location.reload();
@@ -16119,11 +16225,23 @@
         renderSaveProtectionStatus();
         return;
       }
+      const play = document.body.dataset.questPlay;
+      const before = play && choiceKey(play);
       state = normalizeState(reconciliation.state);
       syncBaseState = cloneStateForSync(remote);
       lastSaveError = "";
+      if (PUBLIC_STATIC_MODE) Object.assign(todayQuest, savedDailyQuest());
       applyQuestionBalance();
       setSaveTransferStatus("別タブの最新進捗を統合しました。");
+      if (play && before !== choiceKey(play)) {
+        window.TAKKEN_QUEST_HOME.showHome();
+        const warning = $("#questSaveWarning");
+        warning.querySelector("span").textContent = "別タブで学習が進みました。続きはホームから再開できます。";
+        warning.hidden = false;
+      } else if (play === "drill" && state.practicalDrill.pausedAt) {
+        resumeTimer(state.practicalDrill);
+        saveState();
+      }
       renderCurrentView();
     } catch (error) {
       lastSaveError = `別タブのセーブを統合できませんでした：${error?.message || "形式エラー"}`;
@@ -16232,6 +16350,15 @@
     elements.passLawGateAction?.addEventListener("click", (event) => runPassCommandAction(event.currentTarget));
     elements.passMockAction?.addEventListener("click", (event) => runPassCommandAction(event.currentTarget));
     elements.questExamStart?.addEventListener("click", (event) => runPassCommandAction(event.currentTarget));
+    elements.questExamResult?.addEventListener("click", () => {
+      if (!state.mock.finalized || state.officialExamSession) return;
+      rememberChapter();
+      state.runMode = RUN_MODE_MOCK;
+      state.chapterModeId = "";
+      state.answered = null;
+      showMockFinished();
+      window.TAKKEN_QUEST_HOME.showChapter();
+    });
     elements.examProfileSelect?.addEventListener("change", changeExamProfile);
     elements.restrictionExamStart?.addEventListener("click", () =>
       startSubjectSprint("restrictions", RESTRICTION_EXAM_SESSION_SIZE, "exam")
@@ -16283,6 +16410,7 @@
     elements.saveExportButton?.addEventListener("click", exportSaveBackup);
     elements.saveShareButton?.addEventListener("click", shareSaveTransfer);
     elements.saveRestorePreviousButton?.addEventListener("click", restorePreviousSave);
+    document.querySelectorAll("[data-restore-backup]").forEach(button => button.addEventListener("click", restorePreviousSave));
     elements.saveImportButton?.addEventListener("click", () => elements.saveImportInput?.click());
     elements.saveImportInput?.addEventListener("change", importSaveFile);
     elements.calculationDrillResetButton?.addEventListener("click", () => {
@@ -16477,6 +16605,7 @@
     await checkStudyServer();
     await syncCentralProgress();
     await loadTodayQuest();
+    initializing = false;
     grantQuestCompletionIfEarned();
     renderCurrentView();
     focusCurrentPracticalContext();

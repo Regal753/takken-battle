@@ -24,7 +24,7 @@
 
   // マップと実績に使う数字を、アプリ本体が渡す単元の状態から作る。
   function summarize(regions = [], totals = {}, feel = {}) {
-    const units = regions.flatMap((region) => region.units || []);
+    const units = regions.flatMap((region) => region.units || []).filter((unit) => !unit.optional);
     return {
       answers: Math.max(0, Number(totals.answers) || 0),
       chestsOpened: Math.max(0, Number(totals.chestsOpened) || 0),
@@ -37,7 +37,7 @@
       unitsRetained: units.filter((unit) => unit.total > 0 && unit.retained >= unit.total).length,
       regionsTouched: regions.filter((region) => (region.units || []).some((unit) => unit.contacted > 0)).length,
       regionsCleared: regions.filter((region) => (region.units || []).length > 0 &&
-        region.units.every((unit) => unit.total > 0 && unit.contacted >= unit.total)).length
+        region.units.every((unit) => unit.optional || (unit.total > 0 && unit.contacted >= unit.total))).length
     };
   }
 
@@ -107,6 +107,7 @@
     } catch {
       return [];
     }
+    unlocked = readUnlocked();
     const fresh = newlyUnlocked(context, unlocked);
     if (!fresh.length) return [];
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(feel.today || "")) ? feel.today : new Date().toISOString().slice(0, 10);
@@ -168,15 +169,16 @@
 
   function renderRegion(region, canStart) {
     const units = region.units || [];
-    const read = units.filter((u) => u.total && u.contacted >= u.total).length;
+    const required = units.filter((u) => !u.optional);
+    const read = required.filter((u) => u.total && u.contacted >= u.total).length;
     const section = el("section", "quest-region");
     section.dataset.area = window.TAKKEN_QUEST_HOME?.areaOf(region.label).nav || "";
     const head = el("div", "quest-region-head");
-    head.append(el("h3", "", regionTitle(region.label)), el("span", "", `完了 ${read}/${units.length}`));
+    head.append(el("h3", "", regionTitle(region.label)), el("span", "", `完了 ${read}/${required.length}`));
     const bar = el("div", "quest-region-bar");
     bar.setAttribute("aria-hidden", "true");
     const fill = el("div");
-    fill.style.width = `${units.length ? Math.round((read / units.length) * 100) : 0}%`;
+    fill.style.width = `${required.length ? Math.round((read / required.length) * 100) : 0}%`;
     bar.append(fill);
     const path = el("ol", "quest-path");
     units.forEach((unit, index) => {
@@ -195,7 +197,7 @@
       });
       const label = el("span", "quest-node-label", unit.label);
       const status = { new: "未挑戦", started: "途中", read: "完了", retained: "定着" }[state];
-      label.append(el("small", "", `${status}　${unit.contacted} / ${unit.total}問`));
+      label.append(el("small", "", `${unit.optional ? "免除・任意　" : ""}${status}　${unit.contacted} / ${unit.total}問`));
       node.append(label);
       if (unit.active) node.append(el("span", "quest-node-here", unit.resume ? "つづき" : "いまここ"));
       item.append(node);
@@ -271,6 +273,9 @@
   }
 
   function bind() {
+    root.addEventListener("storage", (event) => {
+      if (event.key === STORAGE_KEY) unlocked = readUnlocked();
+    });
     document.querySelector("#questMapButton")?.addEventListener("click", openMap);
   }
 

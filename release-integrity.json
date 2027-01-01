@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "version": "20270102-quest-resume-debd0647cdd3",
-  "digest": "sha256:debd0647cdd37752f10fac3a4c82abd4c9c3586b14c062688493ef98c4c90a68",
-  "assetCount": 102,
+  "version": "20270102-quest-review-1d7bebf5d0df",
+  "digest": "sha256:1d7bebf5d0df3048eb24308ec0234578a735053a31de83eebe6d14e39ae071a7",
+  "assetCount": 99,
   "assets": [
     {
       "path": "answer-check.js",
-      "sha256": "d9cf57838dcbb4d413f52ccc87ebd54af34c2b9666997e3800cdbc381cd790fe"
+      "sha256": "d2927a048f86e766ce5348ffe8f91f886b58517ff0d03be11bc1f39db36cf0a7"
     },
     {
       "path": "app.js",
-      "sha256": "24cea58ad70a7a957cb1c7bde7e72b8fbddd453407024de7168dc33ada8925b7"
+      "sha256": "f63e0d7d442108ed253c5f34883cc4ec506723cb285c12a01d30d112912c8b34"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -102,15 +102,15 @@
     },
     {
       "path": "business-fresh-contracts.js",
-      "sha256": "d7905b304823e359c5991840e349df7dfb10e197703cdfe9189befe8704bc953"
+      "sha256": "cb50e0d888b0edb80273cf5d8bf5897515a43db5b64270d02c85a464518b0657"
     },
     {
       "path": "business-fresh-front.js",
-      "sha256": "fc899c9759fc9b79b5ea4f3495db91798c601cf45b4157018328ac9c2ffbc728"
+      "sha256": "aa718cd4b577293777452a14016a3d03e5cf30319c6cbed1a3622a297fbdecf1"
     },
     {
       "path": "business-fresh-practice.js",
-      "sha256": "5c479c6cd882972efb81513d396677d412e34fdd6d364a670c0a4ad3d95eea8f"
+      "sha256": "806c193659f12ceaa98a064a1d8f890b23014d64d335b3f160f118fd0958b8a1"
     },
     {
       "path": "business-fullscore-bank.js",
@@ -157,20 +157,8 @@
       "sha256": "f46b87a1fd50d897f7429bc760cc0ad9546fbae4dfd8974d214a6cd2cc93ade7"
     },
     {
-      "path": "case-exam-business.js",
-      "sha256": "78461315038e38885d0811cf9a0cc1c6acd3311831d561d935225cb1d1fa447a"
-    },
-    {
-      "path": "case-exam-restrictions.js",
-      "sha256": "916097164f4c495f853be1617050c123ef7c2ca67a4811655d27ad080facddcc"
-    },
-    {
-      "path": "case-exam-rights.js",
-      "sha256": "c516cab2a1ff2d7da1a4cbf1f2ce1da7f8b29f273de20d03c6efbd834bf8f7ec"
-    },
-    {
-      "path": "case-exam-tax-other.js",
-      "sha256": "c3e8b627d2839cd444d543001e40df25b641a435882ec8c4525560554aec9f1d"
+      "path": "case-exam-questions.js",
+      "sha256": "30d79eff29999af78f338b2e97990948c41c815224365179707485c821a8aef3"
     },
     {
       "path": "current-law-source-ledger.js",
@@ -214,7 +202,7 @@
     },
     {
       "path": "feel.js",
-      "sha256": "ad17b7f22b449fb24d0e744d1d4e8fbcbe89a459f9993b899edc56cec81b0f42"
+      "sha256": "251de2f36148c1d00c1a033145bf8eaaf25d7723dcaf7f308fb3dc105bc610a0"
     },
     {
       "path": "guarantee-association-drill.js",
@@ -222,7 +210,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "bab39e5cbf2bd5f7ec5f3f790142708bcc789f84bf449a6d3537ba4948b140a7"
+      "sha256": "416bdba3c3b230f0943f3cdc24b03c14b326b6f33ba303adc982ca234b57575b"
     },
     {
       "path": "manifest.webmanifest",
@@ -250,19 +238,19 @@
     },
     {
       "path": "pwa-runtime.js",
-      "sha256": "e7f218c23918cb5b848cfe6919364843c54477ac860abcbbeef99757ab6d788d"
+      "sha256": "1e2cabb199bbee4f7e5eeb99249835a22ea9bba90296c2019506857abe851ad1"
     },
     {
       "path": "quest-home.css",
-      "sha256": "8dc3d5cd3004df45afda635d1e5195327b104f3371e052e33dc08c836e7db1bc"
+      "sha256": "d59abd65a2ee8b45c1e3ffbf0d1ca443eddc7c9fdaa6e3aca31a004f20d6d6a3"
     },
     {
       "path": "quest-home.js",
-      "sha256": "0ee3991902ada6cbcf5f4ceab2679dc594d2624066da839044a8ead5252cc37c"
+      "sha256": "d75e5ac44140a19830fd08bec385b5c83f4ea07f624c511a8eb1c4f097a72cec"
     },
     {
       "path": "quest-map.js",
-      "sha256": "193385e9aea3a217206133eb78a2698e329690e8a5990b436afe213730450d68"
+      "sha256": "c23ba6f6a571ce26df1a90089d66d4beb8a50952c684ce23aac2e14644fb879a"
     },
     {
       "path": "question-balance.js",
@@ -294,19 +282,19 @@
     },
     {
       "path": "restrictions-authored-bank.js",
-      "sha256": "e56002f81d527676a0ac58e5b94a66e94b6c8bda3dcecc211191a4e1e67a95e3"
+      "sha256": "bccd1339a1b9e7c4d1f0a2171b1d0a41b2dfbee83094c82b03fc0b8b48fe4a79"
     },
     {
       "path": "restrictions-cases-agriculture-fill.js",
-      "sha256": "e43921497d6ed45889192e48feb8e1e6a2d92cb30965c8fae2b715c67d16126e"
+      "sha256": "f02f5fca8afc88d6ff99a38a6b8ca4a06017bf6e8886ec340ce3d0fcd293a34f"
     },
     {
       "path": "restrictions-cases-building-readjustment.js",
-      "sha256": "0e79a98d8efafdb729c826edbe32cdb159d4bd07b65de21ffbcbaa160a4d335e"
+      "sha256": "21ba532e1c7e03823ba35e923e7fa0b83609b6cd8d2a779d77cc386fee86a8ce"
     },
     {
       "path": "restrictions-cases-city-land.js",
-      "sha256": "88efc170371d704632b042def5cf830d1a5aac85ec040733ffee8fb26921b661"
+      "sha256": "56c389dedb13ccf93bf7bdd5ccec52c898f9bb456d89cefb4f96af7475f76cc4"
     },
     {
       "path": "restrictions-supplement-bank.js",
@@ -358,15 +346,15 @@
     },
     {
       "path": "save-store.js",
-      "sha256": "aaa1bf133f898fcd5e498060aafaa6d9ff0f6fca744eb62fb752547fdb9f692c"
+      "sha256": "3b3213cd2735fd2855f72daaaf1793183b258ef8992eb62b2ecab2d0e7bd6951"
     },
     {
       "path": "save-transfer.js",
-      "sha256": "57499edcb41477a2f808b75a29960d77b72a5b182366431576ab4e62bdcb6456"
+      "sha256": "60371240d48c76db0c71722ceb778bf12c3025516a61ad3d58b88da7201951bc"
     },
     {
       "path": "service-worker.js",
-      "sha256": "9827237c1d1187081619a7ec44789aef3b95198061a95791dd335fcc792ed941"
+      "sha256": "3bd325799c0b8720595956310ae289fbe613a798543c0bad14bbf31be8589a19"
     },
     {
       "path": "sitemap.xml",
@@ -382,19 +370,19 @@
     },
     {
       "path": "styles.css",
-      "sha256": "00472a191cd1fbf2952e6200e7944b682f78065ede6dcbdb557165f0d43a4b8e"
+      "sha256": "c41cb3ed5752105281836e1e69a6280c01be0355979d31f9f8fbeb661a870704"
     },
     {
       "path": "subject-sprint-bank.js",
-      "sha256": "2ec13d5cd06a1e8087b58a60ad038a4bc271be783d6153680a65601acca34d54"
+      "sha256": "b4a43fa8467e80e95052554eba6ab9a551572e58ffb548ed58ed2686694b6f37"
     },
     {
       "path": "tax-authored-bank.js",
-      "sha256": "733ac92ef4193107c0a3c1a8f5c9e6fa727ccdc3676a2151c2adccb1a13ca946"
+      "sha256": "9e7e2457d5be9d05df99d461b1c16aefbe96776b5d870a9225605beab97e584b"
     },
     {
       "path": "tax-cases-v59.js",
-      "sha256": "33b37830c97717aee15dbd535f31702afd32ea4e3c4f4da7fca010e6fa2f4c62"
+      "sha256": "feb500a689b61fe6eead3ecb3ab9f891bcff64f1282382dd4df6ca68804ea13d"
     },
     {
       "path": "usage-counter.js",

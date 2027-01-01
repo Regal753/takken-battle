@@ -24,8 +24,7 @@
       ],
       sourceQuestionIds: ["b030", "b034"], sources: [law("第39条第1項、第78条第2項")],
       explanation: "金額を計算する前に、誰が売主かを読む。本件は非業者Bが売主なので、媒介者Aの関与だけでは自ら売主の20％規制は適用されない。",
-      trap: "宅建業者が取引にいることと、宅建業者が売主であることを区別する。", diagnosticTags: ["eight-restrictions", "subject", "transaction-type"],
-      noveltyNote: "hard54-045の業者自ら売主から、非業者売主・業者媒介へ変更し、上限規制の入口を問う。"
+      trap: "宅建業者が取引にいることと、宅建業者が売主であることを区別する。", diagnosticTags: ["eight-restrictions", "subject", "transaction-type"]
     },
     {
       id: "hard55-082", unitId: "business-book-08", topic: "宅建士が役員の法人買主・特約の制限", ask: "correct", format: "count",
@@ -39,8 +38,7 @@
       ],
       sourceQuestionIds: ["b030", "b031", "b033", "b034"], sources: [law("第2条第3号・第4号、第38条〜第40条、第78条第2項")],
       explanation: "4つとも正しい。資格ある担当者がいる企業でも、買主法人に宅建業免許がなければ業者間除外は使えない。そのうえで受領上限・超過部分無効・不利特約無効を分ける。",
-      trap: "プロの担当者が理解しているという事情を、買主法人の宅建業免許と読み替えない。", diagnosticTags: ["eight-restrictions", "counterparty", "number"],
-      noveltyNote: "既存の個人買主事例とは異なり、宅建士役員と非業者法人の資格を分け、三種の制限の効果を横断する。"
+      trap: "プロの担当者が理解しているという事情を、買主法人の宅建業免許と読み替えない。", diagnosticTags: ["eight-restrictions", "counterparty", "number"]
     },
     {
       id: "hard55-083", unitId: "business-book-08", topic: "自ら交換・手付規制と契約書面", ask: "incorrect", format: "single",
@@ -54,8 +52,7 @@
       ],
       sourceQuestionIds: ["b030", "b033", "b034", "b028"], sources: [law("第35条第1項、第37条第1項、第38条、第39条")],
       explanation: "取引類型を条文ごとに確認する。交換も35条・37条は対象だが、自ら売主の売買を前提とする38条・39条まで同じ範囲にはならない。",
-      trap: "非業者を保護する規定だから交換も当然対象、と適用範囲を広げない。", diagnosticTags: ["eight-restrictions", "transaction-type", "article-37"],
-      noveltyNote: "既存の交換の許可前規制や報酬計算から離れ、交換に及ばない8種制限と及ぶ書面義務を比較する。"
+      trap: "非業者を保護する規定だから交換も当然対象、と適用範囲を広げない。", diagnosticTags: ["eight-restrictions", "transaction-type", "article-37"]
     },
     {
       id: "hard55-084", unitId: "business-book-08", topic: "他人物の未完成売買・少額手付と例外", ask: "correct", format: "single",
@@ -69,8 +66,7 @@
       ],
       sourceQuestionIds: ["b032", "b035"], sources: [law("第33条の2第1号・第2号、第41条第1項")],
       explanation: "保全をしなくても手付を受領できる少額の扱いと、他人物を転売できる例外は別。今回は取得契約もなく、実際の保全もないため転売契約を先行できない。",
-      trap: "保全義務の免除を、保全措置を講じたという法的事実へ置き換えない。", diagnosticTags: ["eight-restrictions", "principle-exception", "number"],
-      noveltyNote: "hard54-048の有効な取得予約とは逆に取得根拠がなく、少額保全免除と他人物売買例外を分離する。"
+      trap: "保全義務の免除を、保全措置を講じたという法的事実へ置き換えない。", diagnosticTags: ["eight-restrictions", "principle-exception", "number"]
     },
     {
       id: "hard55-085", unitId: "business-book-08", topic: "販売受託業者の事務所での申込み", ask: "correct", format: "single",
@@ -84,8 +80,7 @@
       ],
       sourceQuestionIds: ["b029"], sources: [law("第37条の2第1項"), rule("第16条の5第1号ハ"), guide("第37条の2第1項関係1(2)③・他の業者の事務所")],
       explanation: "売主自身の事務所だけが除外場所ではない。売主から販売を依頼された業者の事務所で先に申込んだことが決め手で、買主からの依頼や売主の同席は不要。",
-      trap: "買主にとっては知らない業者の事務所、という感覚で除外場所を判断しない。", diagnosticTags: ["eight-restrictions", "subject", "timing"],
-      noveltyNote: "hard54-041の売主勧誘による買主自宅とは異なり、売主の販売受託業者の事務所という第三者拠点を判定する。"
+      trap: "買主にとっては知らない業者の事務所、という感覚で除外場所を判断しない。", diagnosticTags: ["eight-restrictions", "subject", "timing"]
     },
     {
       id: "hard55-086", unitId: "business-book-08", topic: "テントの案内所・専任宅建士と場所", ask: "incorrect", format: "single",
@@ -99,8 +94,7 @@
       ],
       sourceQuestionIds: ["b029", "b013"], sources: [law("第37条の2"), rule("第16条の5第1号ロ"), guide("第37条の2第1項関係1(2)②・テント張り等")],
       explanation: "案内所の専任配置・標識の規制と、クーリングオフの適用除外は完全に同じ範囲ではない。移動容易なテントは適法に運営されても除外されない。",
-      trap: "専任宅建士がいる場所なら全部クーリングオフ不可、とまとめない。", diagnosticTags: ["eight-restrictions", "principle-exception", "subject"],
-      noveltyNote: "既存の案内所配置問題を、配置適法でもクーリングオフは可能という規制の範囲差へ展開する。"
+      trap: "専任宅建士がいる場所なら全部クーリングオフ不可、とまとめない。", diagnosticTags: ["eight-restrictions", "principle-exception", "subject"]
     },
     {
       id: "hard55-087", unitId: "business-book-08", topic: "買主が指定した喫茶店と勤務先", ask: "correct", format: "combination",
@@ -114,8 +108,7 @@
       ],
       sourceQuestionIds: ["b029"], sources: [law("第37条の2第1項"), rule("第16条の5第2号"), guide("第37条の2第1項関係1(2)④")],
       explanation: "正しいのはア・ウ。同じ買主の希望でも、対象が自宅・勤務先かどうかで分かれる。喫茶店は本人指定でも除外されず、勤務先は本人指定なら除外される。",
-      trap: "本人が希望したという一条件だけで、全ての場所を適用除外にしない。", diagnosticTags: ["eight-restrictions", "subject", "principle-exception"],
-      noveltyNote: "hard54-041の誰が自宅訪問を提案したかに加え、本人指定でも喫茶店と勤務先で結論が異なる点を問う。"
+      trap: "本人が希望したという一条件だけで、全ての場所を適用除外にしない。", diagnosticTags: ["eight-restrictions", "subject", "principle-exception"]
     },
     {
       id: "hard55-088", unitId: "business-book-08", topic: "非対面申込み・買主の所在場所", ask: "correct", format: "single",
@@ -129,8 +122,7 @@
       ],
       sourceQuestionIds: ["b029"], sources: [rule("第16条の5第2号"), guide("第37条の2第1項関係1・非対面の顧客所在場所、1(2)④")],
       explanation: "オンラインだから場所の判断がなくなるのではない。売主の接続場所でもなく、買主がどこにいて、その場所を自ら取引場所として希望したかを判定する。",
-      trap: "電子契約のシステム所在地や売主の配信拠点を、買主の申込場所と混同しない。", diagnosticTags: ["eight-restrictions", "subject", "amendment"],
-      noveltyNote: "対面の申込場所だけだった既存ケースに、非対面で買主側の所在を判定する分岐を追加する。"
+      trap: "電子契約のシステム所在地や売主の配信拠点を、買主の申込場所と混同しない。", diagnosticTags: ["eight-restrictions", "subject", "amendment"]
     },
     {
       id: "hard55-089", unitId: "business-book-08", topic: "電子化承諾とクーリングオフ告知書", ask: "correct", format: "single",
@@ -144,8 +136,7 @@
       ],
       sourceQuestionIds: ["b029", "b020"], sources: [law("第37条の2"), rule("第16条の6"), source("国土交通省・書面電子化及びIT重説FAQ", "https://www.mlit.go.jp/totikensangyo/const/content/001853618.pdf", "Q30・クーリングオフ告知書及び解除書面の電子化不可")],
       explanation: "電子化された35条・37条と、クーリングオフの告知・行使は別。紙の告知をしていない本件では、PDF受信から8日を過ぎても期間満了にはならない。",
-      trap: "不動産書面の電子化が全ての法定書面に及ぶと考えない。", diagnosticTags: ["eight-restrictions", "timing", "amendment"],
-      noveltyNote: "hard54-042の口頭告知に対し、他書面の適法な電子化承諾があっても告知書には及ばない改正境界を問う。"
+      trap: "不動産書面の電子化が全ての法定書面に及ぶと考えない。", diagnosticTags: ["eight-restrictions", "timing", "amendment"]
     },
     {
       id: "hard55-090", unitId: "business-book-08", topic: "クーリングオフ期限後の手付解除", ask: "incorrect", format: "single",
@@ -159,8 +150,7 @@
       ],
       sourceQuestionIds: ["b029", "b030", "b034"], sources: [law("第37条の2第1項第1号、第39条第2項"), guide("第37条の2第1項関係3・8日経過後と他の解除")],
       explanation: "8日後に終わるのはクーリングオフであり、契約から離脱する手段全部ではない。Aの履行着手前なので手付解除はできるが、200万円を放棄するという費用の差がある。",
-      trap: "クーリングオフ不可を、手付解除も不可・一切解除不可へ広げない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"],
-      noveltyNote: "既存の期間内クーリングオフや手付特約問題と異なり、期間終了後に残る別の解除経路と費用を比較する。"
+      trap: "クーリングオフ不可を、手付解除も不可・一切解除不可へ広げない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"]
     }
     ,{
       id: "hard55-091", unitId: "business-book-08", topic: "買主の抵当権と法定の手付金保全", ask: "correct", format: "single",
@@ -174,8 +164,7 @@
       ],
       sourceQuestionIds: ["b035"], sources: [law("第41条第1項・第4項")],
       explanation: "回収できそうな担保を付けることと、宅建業法が指定した保全措置を講じることは別。未完成物件の本件では、別物件の抵当権や買主の同意で銀行等の保証・保証保険に代えることはできない。",
-      trap: "登記がある・十分な担保があるという事情から、法定の保全方法に読み替えない。", diagnosticTags: ["eight-restrictions", "subject", "principle-exception"],
-      noveltyNote: "既存の割合・所有権登記による免除から、当事者が別途用意した実質的担保で法定方法を代替できるかへ判断を変える。"
+      trap: "登記がある・十分な担保があるという事情から、法定の保全方法に読み替えない。", diagnosticTags: ["eight-restrictions", "subject", "principle-exception"]
     },
     {
       id: "hard55-092", unitId: "business-book-08", topic: "保証委託契約と保証書の交付順序", ask: "incorrect", format: "single",
@@ -189,8 +178,7 @@
       ],
       sourceQuestionIds: ["b035", "b020"], sources: [law("第41条第1項第1号・第4項・第5項")],
       explanation: "保全を申し込んだ、銀行と契約した、という段階と、買主に必要書面を交付して受領条件を整えた段階を分ける。保証書が翌日届く見込みだけでは先に受け取れない。",
-      trap: "保全契約の成立だけで、買主への書面交付まで完了したと判断しない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"],
-      noveltyNote: "既存の保全要否計算ではなく、保証委託契約が成立済みでも書面交付前には受領できない手続順を問う。"
+      trap: "保全契約の成立だけで、買主への書面交付まで完了したと判断しない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"]
     },
     {
       id: "hard55-093", unitId: "business-book-08", topic: "完成物件の保管措置・既受領金の移管", ask: "correct", format: "combination",
@@ -204,8 +192,7 @@
       ],
       sourceQuestionIds: ["b035"], sources: [law("第41条の2第1項・第4項・第5項")],
       explanation: "正しいのはイ・エ。完成物件でも累計500万円は10％を超える。保管方式では全額を対象に、書面交付だけでなく既受領金の先行移管まで確認してから買主が追加で支払う。",
-      trap: "今回増えた分だけ保全する、又は書類さえあれば既受領金は後で移せばよい、と処理しない。", diagnosticTags: ["eight-restrictions", "timing", "number"],
-      noveltyNote: "hard54-044の累計判定を前提に、保管機関方式の先行移管と支払拒絶という別の判断工程を追加する。"
+      trap: "今回増えた分だけ保全する、又は書類さえあれば既受領金は後で移せばよい、と処理しない。", diagnosticTags: ["eight-restrictions", "timing", "number"]
     },
     {
       id: "hard55-094", unitId: "business-book-08", topic: "引渡し後に受ける残代金と手付金等", ask: "correct", format: "single",
@@ -219,8 +206,7 @@
       ],
       sourceQuestionIds: ["b030", "b035"], sources: [law("第41条第1項の手付金等の定義、第41条の2第1項、第39条第1項")],
       explanation: "まず受領する金員が法定の手付金等かを判定する。引渡し後の残代金は対象外なので、未登記や80％という金額から保全義務・手付上限違反を導かない。",
-      trap: "登記免除と割合の暗記から先に考え、引渡し前の金員という定義を飛ばさない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"],
-      noveltyNote: "既存が引渡し前の保全例外を扱うのに対し、現実の引渡し後なら金員の定義自体から外れる時点差を問う。"
+      trap: "登記免除と割合の暗記から先に考え、引渡し前の金員という定義を飛ばさない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"]
     },
     {
       id: "hard55-095", unitId: "business-book-08", topic: "損害賠償額の予定と現実の損害", ask: "incorrect", format: "single",
@@ -234,8 +220,7 @@
       ],
       sourceQuestionIds: ["b033", "b034"], sources: [law("第38条第1項・第2項")],
       explanation: "20％は、予定賠償額と違約金を合計した定めの限度。現実の損害を立証して民法上請求する場合まで一律20％にする規定ではない。本件は損害額の認定を争う問題でもない。",
-      trap: "業者売主・非業者買主・20％という数字だけで、実損害と予定額を同一視しない。", diagnosticTags: ["eight-restrictions", "principle-exception", "number"],
-      noveltyNote: "hard54-046の賠償予定の合算・控除に対し、予定自体がない実損害請求は20％制限の対象かを問う。"
+      trap: "業者売主・非業者買主・20％という数字だけで、実損害と予定額を同一視しない。", diagnosticTags: ["eight-restrictions", "principle-exception", "number"]
     },
     {
       id: "hard55-096", unitId: "business-book-08", topic: "手付の合意と現実の受領", ask: "correct", format: "single",
@@ -249,8 +234,7 @@
       ],
       sourceQuestionIds: ["b030", "b034"], sources: [law("第39条第2項・手付を受領したとき")],
       explanation: "売買契約の成立と、手付を現実に受領したことを区別する。第39条第2項だけを根拠にする本問では、未授受の100万円を放棄したと通知するだけで法定の手付解除が成立するとはいえない。",
-      trap: "契約書に手付と書かれたことを、手付を現実に渡した事実に置き換えない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"],
-      noveltyNote: "既存は受領済み手付の額や履行着手を問うが、本問はそもそも手付受領前という制度の入口を切り替える。"
+      trap: "契約書に手付と書かれたことを、手付を現実に渡した事実に置き換えない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"]
     },
     {
       id: "hard55-097", unitId: "business-book-08", topic: "有効な2年通知特約と発見時期", ask: "correct", format: "single",
@@ -264,8 +248,7 @@
       ],
       sourceQuestionIds: ["b031", "b034"], sources: [law("第40条第1項・第2項"), source("民法", "https://laws.e-gov.go.jp/law/129AC0000000089?occasion_date=20260401", "第566条・種類又は品質に関する契約不適合の通知")],
       explanation: "引渡しから2年以内の通知特約は有効。発見が23か月でも通知が25か月なら期限を過ぎる。無効な短期特約を排除する問題とは違い、有効な特約に実際の通知日を当てはめる。",
-      trap: "2年以内に発見した、又は発見から1年以内という別の時点で救済しない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"],
-      noveltyNote: "hard54-047の無効な短期特約と対象範囲に対し、適法な2年特約の下で発見日と通知日が期限をまたぐ事例を加える。"
+      trap: "2年以内に発見した、又は発見から1年以内という別の時点で救済しない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"]
     },
     {
       id: "hard55-098", unitId: "business-book-08", topic: "割賦販売・30％支払後の担保確保例外", ask: "incorrect", format: "single",
@@ -279,8 +262,7 @@
       ],
       sourceQuestionIds: ["b036"], sources: [law("第43条第1項本文括弧内・同項ただし書")],
       explanation: "30％超なら原則として留保できないが、それだけで結論は確定しない。本件は残代金の担保登記も保証人も見込めないため、第43条第1項ただし書の例外に当たり、35％支払後でも留保が認められる。",
-      trap: "30％以下という例外だけを覚え、担保確保の見込みがない別ルートを落とさない。", diagnosticTags: ["eight-restrictions", "number", "principle-exception"],
-      noveltyNote: "hard54-050の売主関与借入控除と30％境界から、支払額は明確に超えるが担保確保不能で結論が反転する条件へ移す。"
+      trap: "30％以下という例外だけを覚え、担保確保の見込みがない別ルートを落とさない。", diagnosticTags: ["eight-restrictions", "number", "principle-exception"]
     }
     ,{
       id: "hard55-099", unitId: "business-book-09", topic: "税込総額と低廉物件800万円の境界", ask: "correct", format: "single",
@@ -294,8 +276,7 @@
       ],
       sourceQuestionIds: ["b018", "b037"], sources: [fee("第二・第七"), guide("第46条第1項関係1(6)②〜④・税抜価格、媒介費用の勘案、事前説明合意")],
       explanation: "税込825万円という見た目で800万円超と切らない。税抜750万円で判定し、通常額31万3,500円ではなく適法に合意した特例33万円を使える。ただし両額の加算はできない。",
-      trap: "売買価額に含まれる消費税を除く前に、800万円の特例判定をしない。", diagnosticTags: ["number", "amendment", "principle-exception"],
-      noveltyNote: "hard54-051の明白な500万円物件から、税込表示では800万円を超えて見える対象判定に変える。"
+      trap: "売買価額に含まれる消費税を除く前に、800万円の特例判定をしない。", diagnosticTags: ["number", "amendment", "principle-exception"]
     },
     {
       id: "hard55-100", unitId: "business-book-09", topic: "200万円以下の通常報酬と特例未合意", ask: "correct", format: "single",
@@ -309,8 +290,7 @@
       ],
       sourceQuestionIds: ["b018", "b037"], sources: [fee("第二・第七"), guide("第46条第1項関係1(6)④・媒介契約締結時の説明合意")],
       explanation: "特例は物件価格だけで自動発動しない。本件の通常合意では、400万円超用の速算式も使わず、180万円×5.5％＝9万9,000円と計算する。",
-      trap: "800万円以下なら全部33万円、又は全価格帯で3％＋6万円、と処理しない。", diagnosticTags: ["number", "timing", "amendment"],
-      noveltyNote: "既存の特例合意済み事例と逆に特例未合意とし、通常報酬の最初の価格帯へ戻って計算する。"
+      trap: "800万円以下なら全部33万円、又は全価格帯で3％＋6万円、と処理しない。", diagnosticTags: ["number", "timing", "amendment"]
     },
     {
       id: "hard55-101", unitId: "business-book-09", topic: "抵当債務の精算と報酬計算の売買価額", ask: "incorrect", format: "single",
@@ -324,8 +304,7 @@
       ],
       sourceQuestionIds: ["b018"], sources: [fee("第二・売買代金の額に対する区分計算")],
       explanation: "報酬は売主の利益や手取金ではなく、売買価額を基礎にする。抵当債務2,000万円の返済は売買代金の使途にすぎず、3,000万円から差し引かない。",
-      trap: "決済の精算表にある差引手取額を、報酬告示の売買価額と混同しない。", diagnosticTags: ["number", "principle-exception"],
-      noveltyNote: "既存の消費税控除に加え、控除できそうに見える抵当債務返済は代金の使途にすぎないという基礎額の選別を問う。"
+      trap: "決済の精算表にある差引手取額を、報酬告示の売買価額と混同しない。", diagnosticTags: ["number", "principle-exception"]
     },
     {
       id: "hard55-102", unitId: "business-book-09", topic: "同じ売主を共同媒介する二業者", ask: "correct", format: "single",
@@ -339,8 +318,7 @@
       ],
       sourceQuestionIds: ["b018", "b037"], sources: [fee("第二"), guide("第46条第1項関係2(1)・複数業者の媒介報酬合計")],
       explanation: "同じ売主から受ける媒介報酬は二業者の合計で判定する。税込上限145万2,000円のうちAが98万円なので、Bに残るのは47万2,000円。業者数で枠は増えない。",
-      trap: "双方から各上限を受けるケースと、同じ側に二業者がいるケースを混ぜない。", diagnosticTags: ["number", "subject", "counterparty"],
-      noveltyNote: "hard54-052の売主代理と買主媒介の合計から、同一売主を二業者が共同媒介する一方枠の配分へ切り替える。"
+      trap: "双方から各上限を受けるケースと、同じ側に二業者がいるケースを混ぜない。", diagnosticTags: ["number", "subject", "counterparty"]
     },
     {
       id: "hard55-103", unitId: "business-book-09", topic: "低廉物件の媒介費用勘案と実費上限", ask: "incorrect", format: "single",
@@ -354,8 +332,7 @@
       ],
       sourceQuestionIds: ["b018", "b037"], sources: [fee("第七"), guide("第46条第1項関係1(6)③④・媒介費用の勘案、事前説明合意")],
       explanation: "費用を勘案するが、報酬を実費だけに限定する制度ではない。他方、上限33万円が自動請求額になるわけでもない。本件は事前に合意した16万5,000円を判定する。",
-      trap: "費用勘案＝実費精算、上限33万円＝必ず33万円、という二つの読み替えを避ける。", diagnosticTags: ["number", "amendment", "principle-exception"],
-      noveltyNote: "既存の33万円の上限暗記から、実費・合意報酬・法定上限の三つを区別する費用勘案の意味へ進める。"
+      trap: "費用勘案＝実費精算、上限33万円＝必ず33万円、という二つの読み替えを避ける。", diagnosticTags: ["number", "amendment", "principle-exception"]
     },
     {
       id: "hard55-104", unitId: "business-book-09", topic: "長期の空家等・今後の不使用と賃貸募集", ask: "correct", format: "combination",
@@ -369,8 +346,7 @@
       ],
       sourceQuestionIds: ["b037"], sources: [fee("第九・第十"), guide("第46条第1項関係1(8)②・将来の不使用見込み、賃貸募集中の空室の除外")],
       explanation: "正しいのはア・エ。甲は将来の長期不使用見込みで対象となり得る一方、乙は事業として募集中の空室で対象外。空室期間の長短だけなら、かえって結論を取り違える。",
-      trap: "長く空いているほど必ず対象、最近空いた物件は必ず対象外、と期間だけで選ばない。", diagnosticTags: ["amendment", "timing", "transaction-type"],
-      noveltyNote: "hard54-055の明らかな長期未使用住宅から、相続直後の将来不使用と賃貸事業の募集中空室という定義の逆転事例を加える。"
+      trap: "長く空いているほど必ず対象、最近空いた物件は必ず対象外、と期間だけで選ばない。", diagnosticTags: ["amendment", "timing", "transaction-type"]
     },
     {
       id: "hard55-105", unitId: "business-book-09", topic: "長期空家・貸主代理と借主媒介の承諾", ask: "correct", format: "single",
@@ -384,8 +360,7 @@
       ],
       sourceQuestionIds: ["b037"], sources: [fee("第四・第十"), guide("第46条第1項関係1(9)①後段・貸主代理における借主からの居住用媒介報酬")],
       explanation: "Aの貸主側の立場が代理でも、相手方Cから受けるのは居住用の媒介報酬。依頼時承諾なしのCは0.55か月までで、さらにB・C合計2.2か月を守る。",
-      trap: "長期空家の代理だから借主は常に1.1か月まで、と居住用媒介の承諾条件を落とさない。", diagnosticTags: ["number", "counterparty", "timing", "amendment"],
-      noveltyNote: "既存の長期空家媒介から貸主代理＋借主媒介へ変え、代理特例でも借主側に残る依頼時承諾の条件を識別させる。"
+      trap: "長期空家の代理だから借主は常に1.1か月まで、と居住用媒介の承諾条件を落とさない。", diagnosticTags: ["number", "counterparty", "timing", "amendment"]
     },
     {
       id: "hard55-106", unitId: "business-book-09", topic: "長期空家でも借主側だけの代理", ask: "correct", format: "count",
@@ -399,8 +374,7 @@
       ],
       sourceQuestionIds: ["b037"], sources: [fee("第五・第十"), guide("第46条第1項関係1(9)①②・借主からのみ受ける代理報酬と双方受領の限度")],
       explanation: "正しいのはア・イ・ウの3つ。借主代理は居住用媒介の0.55か月枠とは違うが、借主から1.1か月を超えてよいことにもならない。2.2か月特例を誰に請求できるかまで読む。",
-      trap: "媒介の0.55か月と、貸主側にも関わる特例2.2か月の間で、借主代理の1.1か月を見失わない。", diagnosticTags: ["number", "counterparty", "transaction-type", "amendment"],
-      noveltyNote: "貸主側関与がある既存ケースを、借主のみの代理へ切り替え、特例総枠と居住用媒介の両方から区別する。"
+      trap: "媒介の0.55か月と、貸主側にも関わる特例2.2か月の間で、借主代理の1.1か月を見失わない。", diagnosticTags: ["number", "counterparty", "transaction-type", "amendment"]
     },
     {
       id: "hard55-107", unitId: "business-book-09", topic: "店舗兼住宅の一体賃貸と居住用の限定", ask: "correct", format: "single",
@@ -414,8 +388,7 @@
       ],
       sourceQuestionIds: ["b018", "b037"], sources: [fee("第四・居住用建物"), guide("第46条第1項関係1(3)④・専ら居住の用に供する建物の限定")],
       explanation: "対象は建物の一部に居住部分があるかではなく、専ら居住用の貸借か。本件の店舗兼住宅一体契約には一方0.55か月制限は及ばず、総額1.1か月内で借主に全額を配分できる。",
-      trap: "住宅部分があることを、専ら居住用であることと同じに扱わない。", diagnosticTags: ["transaction-type", "number", "principle-exception"],
-      noveltyNote: "既存の住宅か店舗かの二分法から、同じ一棟を店舗兼住宅として一体で貸す用途の境界へ変える。"
+      trap: "住宅部分があることを、専ら居住用であることと同じに扱わない。", diagnosticTags: ["transaction-type", "number", "principle-exception"]
     },
     {
       id: "hard55-108", unitId: "business-book-09", topic: "居住用礼金と権利金みなし売買の除外", ask: "incorrect", format: "single",
@@ -429,8 +402,7 @@
       ],
       sourceQuestionIds: ["b018", "b037"], sources: [fee("第四・第六")],
       explanation: "権利金みなし売買は非返還額だけを使うという前に、居住用建物貸借が除外される。本件は借主の依頼時承諾がある通常の1.1か月、税込13万2,000円を用いる。",
-      trap: "礼金が高額で返還されないという情報だけで、居住用の除外を飛ばして売買式に入れない。", diagnosticTags: ["transaction-type", "number", "principle-exception"],
-      noveltyNote: "hard54-054の店舗の非返還権利金計算に対し、居住用なので同じ計算手順自体が使えない逆方向の判断を問う。"
+      trap: "礼金が高額で返還されないという情報だけで、居住用の除外を飛ばして売買式に入れない。", diagnosticTags: ["transaction-type", "number", "principle-exception"]
     },
     {
       id: "hard55-109", unitId: "business-book-09", topic: "特別広告の実費と通常営業費の別請求", ask: "correct", format: "single",
@@ -444,8 +416,7 @@
       ],
       sourceQuestionIds: ["b018", "b037"], sources: [fee("第二・第十一")],
       explanation: "別請求できるかは広告費という名前ではなく、依頼者の特別依頼による実費かで区切る。本件では99万円＋新聞広告6万円＝105万円。通常の掲載費3万円まで混ぜて請求しない。",
-      trap: "営業費は全て報酬内とも、広告費名目なら全て別枠とも考えない。", diagnosticTags: ["number", "subject", "principle-exception"],
-      noveltyNote: "基礎の特別広告費一般論を、特別新聞広告と通常自社掲載が同時に発生する精算例で選別させる。"
+      trap: "営業費は全て報酬内とも、広告費名目なら全て別枠とも考えない。", diagnosticTags: ["number", "subject", "principle-exception"]
     },
     {
       id: "hard55-110", unitId: "business-book-09", topic: "無償の使用貸借と通常の借賃", ask: "correct", format: "single",
@@ -459,8 +430,7 @@
       ],
       sourceQuestionIds: ["b018", "b037"], sources: [fee("第四・使用貸借の場合は通常の借賃")],
       explanation: "物件を無償で貸すことと、媒介報酬の計算基礎がゼロになることは別。使用貸借では通常の借賃を使うので、20万円×1.1＝22万円が双方合計の上限となる。",
-      trap: "無料の貸借だから報酬ゼロ又は規制外、という両極端な結論を選ばない。", diagnosticTags: ["transaction-type", "number", "principle-exception"],
-      noveltyNote: "既存にない使用貸借を導入し、約定賃料ゼロでも通常の借賃へ置換して計算する告示の分岐を追加する。"
+      trap: "無料の貸借だから報酬ゼロ又は規制外、という両極端な結論を選ばない。", diagnosticTags: ["transaction-type", "number", "principle-exception"]
     }
     ,{
       id: "hard55-111", unitId: "business-book-10", topic: "指示処分の聴聞と公告の範囲", ask: "correct", format: "single",
@@ -474,8 +444,7 @@
       ],
       sourceQuestionIds: ["b038"], sources: [law("第65条第1項、第69条第1項、第70条第1項")],
       explanation: "処分前の聴聞と処分後の公告は対象が別。指示でも聴聞は必要だが、指示のみについて第70条第1項の公告は要求されない。独自の情報公開制度は本問の対象外。",
-      trap: "聴聞が必要なら必ず公告、軽い指示なら弁明だけ、と連動させない。", diagnosticTags: ["principle-exception", "timing", "subject"],
-      noveltyNote: "既存の処分権者・必要的取消から、指示処分について聴聞と法定公告の対象範囲がずれる手続比較へ変える。"
+      trap: "聴聞が必要なら必ず公告、軽い指示なら弁明だけ、と連動させない。", diagnosticTags: ["principle-exception", "timing", "subject"]
     },
     {
       id: "hard55-112", unitId: "business-book-10", topic: "無免許営業の行為者と法人の両罰", ask: "incorrect", format: "single",
@@ -489,8 +458,7 @@
       ],
       sourceQuestionIds: ["b039"], sources: [law("第12条第1項、第79条第2号、第84条第1号")],
       explanation: "無免許営業の行為者は3年以下の拘禁刑・300万円以下の罰金又は併科。法人に両罰規定を適用する場合の罰金上限は別に1億円であり、行為者の300万円と同じではない。",
-      trap: "違反者の法定刑を覚えていても、それを法人両罰の罰金額へそのまま移さない。", diagnosticTags: ["subject", "number", "amendment"],
-      noveltyNote: "既存の無免許営業の刑罰暗記に対し、行為者と法人が同時に処罰される具体例で異なる罰金上限を比較する。"
+      trap: "違反者の法定刑を覚えていても、それを法人両罰の罰金額へそのまま移さない。", diagnosticTags: ["subject", "number", "amendment"]
     },
     {
       id: "hard55-113", unitId: "business-book-10", topic: "免許条件違反と任意的取消", ask: "correct", format: "count",
@@ -504,8 +472,7 @@
       ],
       sourceQuestionIds: ["b038"], sources: [law("第3条の2、第66条第2項、第69条第2項"), source("行政手続法", "https://laws.e-gov.go.jp/law/405AC0000000088?occasion_date=20260401", "第13条第1項第1号イ・許認可等を取り消す不利益処分")],
       explanation: "正しいのはイの1つ。条件違反は免許権者の任意的取消しで、1年継続も業務停止違反も必須ではない。ただし任意的だからといって処分権者や聴聞手続まで自由になるわけではない。",
-      trap: "必要的・任意的という分類を、処分できる地域や手続の要否にまで広げない。", diagnosticTags: ["subject", "principle-exception", "timing"],
-      noveltyNote: "hard54-058の長期休止による必要的取消しに対し、免許条件違反のみの任意的取消しを処分権者・聴聞と併せて判定する。"
+      trap: "必要的・任意的という分類を、処分できる地域や手続の要否にまで広げない。", diagnosticTags: ["subject", "principle-exception", "timing"]
     },
     {
       id: "hard55-114", unitId: "business-book-10", topic: "他県免許業者への立入検査と権限の性質", ask: "incorrect", format: "single",
@@ -519,8 +486,7 @@
       ],
       sourceQuestionIds: ["b038", "b039"], sources: [law("第72条第1項・第4項・第5項")],
       explanation: "他県免許でも業務地の知事による検査対象になる。証明書は携帯し、請求時に提示する。一方、行政上の立入検査権限を犯罪捜査権限と解釈することはできない。",
-      trap: "処分権者の知識だけで検査権限を狭めたり、逆に違反調査から刑事捜査へ権限を広げたりしない。", diagnosticTags: ["subject", "principle-exception"],
-      noveltyNote: "既存の指示・停止・免許取消しとは別に、他県業者への検査権限、証明書提示、刑事捜査との区別を追加する。"
+      trap: "処分権者の知識だけで検査権限を狭めたり、逆に違反調査から刑事捜査へ権限を広げたりしない。", diagnosticTags: ["subject", "principle-exception"]
     },
     {
       id: "hard55-115", unitId: "business-book-11", topic: "住宅供託戸数・55㎡境界と保険除外", ask: "correct", format: "single",
@@ -534,8 +500,7 @@
       ],
       sourceQuestionIds: ["b103"], sources: [house("第11条第2項・第3項"), source("住宅瑕疵担保履行法施行令", "https://laws.e-gov.go.jp/law/419CO0000000395?occasion_date=20260401", "第6条・55平方メートル")],
       explanation: "まず丙を保険住宅として除外し、残る甲50㎡・乙55㎡は2戸で1戸、丁80㎡は1戸。55㎡ちょうども小規模調整に入るため、供託算定上は2戸となる。",
-      trap: "保険住宅を除外したところで止めず、55㎡以下の二戸一戸扱いをもう一段適用する。", diagnosticTags: ["number", "principle-exception", "counterparty"],
-      noveltyNote: "既存の資力確保の対象・保険条件から、保険除外と55㎡の境界を連続して処理する具体的な供託戸数計算へ広げる。"
+      trap: "保険住宅を除外したところで止めず、55㎡以下の二戸一戸扱いをもう一段適用する。", diagnosticTags: ["number", "principle-exception", "counterparty"]
     },
     {
       id: "hard55-116", unitId: "business-book-11", topic: "基準日をまたぐ契約日と引渡日", ask: "incorrect", format: "single",
@@ -549,8 +514,7 @@
       ],
       sourceQuestionIds: ["b103"], sources: [house("第11条第1項・第2項")],
       explanation: "今年は乙1戸、翌年は甲乙2戸。契約成立ではなく引渡しで期間を区切り、翌年には前年引渡しの乙も10年間の累積対象として残る。年度ごとに残高をゼロに戻す計算ではない。",
-      trap: "契約日で基準日前後を判定したり、1年間の新規引渡しだけで供託の基準額を計算したりしない。", diagnosticTags: ["timing", "number"],
-      noveltyNote: "既存の基準日届出一般論から、年度境界に契約と引渡しが分かれる二物件を用いて10年間算定まで追わせる。"
+      trap: "契約日で基準日前後を判定したり、1年間の新規引渡しだけで供託の基準額を計算したりしない。", diagnosticTags: ["timing", "number"]
     },
     {
       id: "hard55-117", unitId: "business-book-11", topic: "供託所説明と35条説明の担当者", ask: "correct", format: "single",
@@ -564,8 +528,7 @@
       ],
       sourceQuestionIds: ["b103", "b104", "b020"], sources: [house("第15条第1項"), law("第35条第1項・第4項")],
       explanation: "契約前の説明でも、根拠法によって担当資格は違う。供託所説明は宅建士に限らずXができるが、35条重要事項説明は宅建士Yが担当する。本件は各書面と時期も適法。",
-      trap: "重要な契約前説明という共通点だけで、宅建士独占業務の範囲を広げない。", diagnosticTags: ["subject", "article-35", "timing"],
-      noveltyNote: "既存の供託所説明の期限に対し、二種類の契約前説明を別担当者が行う資格要件の切分けを問う。"
+      trap: "重要な契約前説明という共通点だけで、宅建士独占業務の範囲を広げない。", diagnosticTags: ["subject", "article-35", "timing"]
     },
     {
       id: "hard55-118", unitId: "business-book-11", topic: "全戸保険でも必要な基準日届出", ask: "correct", format: "count",
@@ -579,8 +542,7 @@
       ],
       sourceQuestionIds: ["b103", "b104"], sources: [house("第11条第2項、第12条第1項、第13条"), source("国土交通省・基準日届出の手続", "https://www.mlit.go.jp/jutakukentiku/jutaku-kentiku.files/kashitanpocorner/jigyousya/obligation_howto.html", "基準日から3週間以内・4月21日までの届出")],
       explanation: "正しいのはア・ウの2つ。全戸保険でも甲県知事への状況届出が必要で、4月22日には届出期限に遅れている。ただし届出期限と新規契約制限の開始日を同日にしない。",
-      trap: "保険に入ったから届出不要、又は3週間が過ぎたから直ちに新規契約禁止、と二つの義務を省略・混同しない。", diagnosticTags: ["timing", "subject", "principle-exception"],
-      noveltyNote: "既存の引渡しゼロ年の届出から、全戸保険で供託対象ゼロの業者へ変え、届出期限と契約制限開始日の差も確認する。"
+      trap: "保険に入ったから届出不要、又は3週間が過ぎたから直ちに新規契約禁止、と二つの義務を省略・混同しない。", diagnosticTags: ["timing", "subject", "principle-exception"]
     },
     {
       id: "hard55-119", unitId: "business-book-11", topic: "新築の構造耐力部分と2年責任特約", ask: "incorrect", format: "single",
@@ -594,8 +556,7 @@
       ],
       sourceQuestionIds: ["b031", "b103"], sources: [law("第40条"), quality("第94条第1項、第95条第1項・第2項")],
       explanation: "宅建業法40条の2年と品確法の新築住宅10年責任は同じ制度ではない。本件は対象部分の瑕疵で、2年特約による短縮は無効。反対に、全ての設備を一律10年保証する制度ともいえない。",
-      trap: "40条で2年が許されることを、新築住宅の構造・雨水部分の10年責任まで短縮する許可にしない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"],
-      noveltyNote: "既存の一般的な契約不適合の通知特約に、新築住宅の構造耐力部分の別法による10年責任を重ねて優先関係を問う。"
+      trap: "40条で2年が許されることを、新築住宅の構造・雨水部分の10年責任まで短縮する許可にしない。", diagnosticTags: ["eight-restrictions", "timing", "principle-exception"]
     },
     {
       id: "hard55-120", unitId: "business-book-11", topic: "保険金額の最低額と売主の責任額", ask: "correct", format: "combination",
@@ -609,8 +570,7 @@
       ],
       sourceQuestionIds: ["b103"], sources: [house("第2条第5項・第7項第3号"), quality("第95条第1項・第2項")],
       explanation: "正しいのはイ・ウ。保険金額の法定最低額、実際の保険支払限度、売主が負う責任額は別。本件の2,000万円保険は適法だが、責任総額2,300万円が2,000万円に縮むわけではない。",
-      trap: "最低保険金額を売買価格に連動させたり、保険支払限度を売主の法的責任の上限にしたりしない。", diagnosticTags: ["number", "subject", "principle-exception"],
-      noveltyNote: "hard54-060の保険料負担・直接請求から、売買代金・最低保険額・実際の責任額の三つが異なる場合へ判断を広げる。"
+      trap: "最低保険金額を売買価格に連動させたり、保険支払限度を売主の法的責任の上限にしたりしない。", diagnosticTags: ["number", "subject", "principle-exception"]
     }
   ];
 })();
