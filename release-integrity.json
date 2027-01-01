@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "version": "20261231-goatcounter-2ccf71bff955",
-  "digest": "sha256:2ccf71bff955f37aa7ea72feb845c9492ecd983994d6cc2d9da9d61627ff73a6",
+  "version": "20270101-quest-ux-8062f219d0f3",
+  "digest": "sha256:8062f219d0f3ff38ba12b7b762b550d3331c6bdeca3d538150eafbb021b7b1a5",
   "assetCount": 102,
   "assets": [
     {
       "path": "answer-check.js",
-      "sha256": "2c20eccb8af08798e5e1a555f3082d8ff102cf037d5ba96216b982f83e4b5b8d"
+      "sha256": "2b01866c514608e528b70162f83f6a9f803f25ae4fd924195a079a5279bcae7a"
     },
     {
       "path": "app.js",
-      "sha256": "2048a552161b3ca7e968ed77a659d295389f13b5ad1f67c9dd81ccb8dff5f3ee"
+      "sha256": "61209c5bfd68d4bee519922906b9d677460b8c705044b7fc02bb1da67682d9e1"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -66,15 +66,15 @@
     },
     {
       "path": "assets/quest-icon-180.png",
-      "sha256": "f13a4830725ea40e942fc5d082f6ee02192e48bc34a97e90e24b80a7c1dfc972"
+      "sha256": "c127b81aaaef06e3498b8746372ebc11fd06c0ce49b5bbb0eb21828fe422ab5c"
     },
     {
       "path": "assets/quest-icon-192.png",
-      "sha256": "b6f4bc4d8e6d95c2b4955cbfc49c738ae539349728e0a9cda1fe296bf7e12904"
+      "sha256": "222dc1422b1db3ccd8e0bceadebe5b489f7886706c36e3594901d78137133710"
     },
     {
       "path": "assets/quest-icon-512.png",
-      "sha256": "527df94ffc6f4d68ed3a4f7dfc2d063c8e28c224ff6d83220c20b57b81997997"
+      "sha256": "8e633935dc29c89248baeae86de690afa73cb985ee49f7a4520ffdee3bb8f653"
     },
     {
       "path": "assets/quest/hero-wide.webp",
@@ -214,7 +214,7 @@
     },
     {
       "path": "feel.js",
-      "sha256": "e1683fbbe85f9ac79ee55a04ce862fe486c978bfea4cd0e76c1b69afc0e0bdbe"
+      "sha256": "fddca2c72beb0fa11dd46bc4a7c3053c8e3d1f4e14a8f2a3085bb1e3328779ee"
     },
     {
       "path": "guarantee-association-drill.js",
@@ -222,11 +222,11 @@
     },
     {
       "path": "index.html",
-      "sha256": "1bcc721569ea05362d12671f49a8d98436018146bc854b17d5eb8546289e6486"
+      "sha256": "3977a89eb7211372fdf05fe1d468b2443f5700692a657d14dff468e25c175718"
     },
     {
       "path": "manifest.webmanifest",
-      "sha256": "4dbc758aa54668437b029fa5c2191524c6d415469fe79ecd86d182b0ed0e3e3d"
+      "sha256": "ee1566cb3f109ee5a404d95a610ba0ff3e7a01df4703c76c33be948f16beace5"
     },
     {
       "path": "official-exam-data.js",
@@ -254,11 +254,11 @@
     },
     {
       "path": "quest-home.css",
-      "sha256": "abb3934d1f4003d865ac6716cd4c0fa1e841d192be107312c270266a69c3c54a"
+      "sha256": "57ed8cc69354216c686fc8329c840b4bc5d4c1430589e653c3f1a9bff167a8cb"
     },
     {
       "path": "quest-home.js",
-      "sha256": "70ed58e47bab122b58913a89f88e9742dac34266da0607d08abcdefcb2c582aa"
+      "sha256": "0d2cba20f115b9563c5c88e07b2fcf370bc720059f9a2c17854a8ab37b0ff258"
     },
     {
       "path": "quest-map.js",

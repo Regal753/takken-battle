@@ -1,8 +1,6 @@
 "use strict";
 
-// 問題だけの画面での答え方：選択肢を押すと「選んだ」だけになり、下の「チェック」で答える。
-// 答えると下から緑か赤の帯が出て、「続ける」で次へ。くわしい解説は帯の「くわしく見る」で開く。
-// 正誤・記録・再出題はアプリ本体のボタンをそのまま押して任せる。問題と解説の文面は変えない。
+// 選択だけでは記録しない。チェック時に本体の選択肢を押す。
 (function exposeAnswerCheck(root) {
   const KINDS = {
     drill: {
@@ -21,7 +19,6 @@
     }
   };
 
-  // 帯に出すボタン。正解で「言えた／迷った」を選べるときは2つ、それ以外は「続ける」だけ。
   function sheetButtons({ correct = false, canAskConfidence = false } = {}) {
     if (correct && canAskConfidence) {
       return [
@@ -32,7 +29,6 @@
     return [{ id: "next", label: "続ける", primary: true }];
   }
 
-  // 問題だけの画面で、どちらの問題が出ているか。
   function kindFor(dataset = {}) {
     if (dataset.questView !== "play") return "";
     return dataset.questPlay === "drill" ? "drill" : dataset.questPlay === "chapter" ? "chapter" : "";
@@ -43,32 +39,19 @@
   if (typeof document === "undefined") return;
 
   const $ = (selector, scope = document) => scope.querySelector(selector);
-  const state = { pending: -1, pendingKind: "", bypass: false, details: false, sheet: null, answeredKey: "", forced: false };
-
-  function make(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
-
-  function enabled() {
-    // 自動テスト中は従来の答え方のまま（専用の監査だけが force で入れる）。
-    return (state.forced || !root.navigator?.webdriver) && Boolean(kindFor(document.body.dataset));
-  }
-
-  function currentKind() { return enabled() ? kindFor(document.body.dataset) : ""; }
+  const currentKind = () => kindFor(document.body.dataset);
+  const state = { pending: null, bypass: false, details: false, sheet: null, advancing: false, actionKey: "" };
 
   function choicesOf(kind) {
     const spec = KINDS[kind];
     const box = spec && $(spec.choices);
-    return box ? [...box.querySelectorAll(spec.choice)] : [];
+    if (!box || box.hidden || (kind === "drill" && $("#practicalDrillSession").hidden)) return [];
+    return [...box.querySelectorAll(spec.choice)];
   }
 
   function answered(kind) {
-    const spec = KINDS[kind];
-    const feedback = spec && $(spec.feedback);
-    return Boolean(feedback && !feedback.hidden && choicesOf(kind).some((button) => button.classList.contains("is-correct")));
+    return !$(KINDS[kind].feedback).hidden && choicesOf(kind).some((button) =>
+      button.matches(".is-correct, .is-mock-selected"));
   }
 
   function choiceText(button) {
@@ -78,136 +61,157 @@
 
   function ensureSheet() {
     if (state.sheet) return state.sheet;
-    const sheet = make("div", "qcheck");
-    sheet.hidden = true;
-    sheet.setAttribute("role", "region");
-    sheet.setAttribute("aria-label", "答え合わせ");
-    sheet.innerHTML = `
-      <div class="qcheck-inner">
-        <div class="qcheck-result" aria-live="polite">
-          <div class="qcheck-head"><span class="qcheck-mark" aria-hidden="true"></span><strong class="qcheck-verdict"></strong></div>
-          <p class="qcheck-answer"></p>
-          <button type="button" class="qcheck-more" data-qcheck="more">くわしく見る</button>
-        </div>
-        <div class="qcheck-actions"></div>
-      </div>`;
+    const sheet = $(".qcheck");
     sheet.addEventListener("click", onSheetClick);
-    document.body.append(sheet);
+    const resize = () => document.documentElement.style.setProperty("--sheet-h", sheet.offsetHeight + "px");
+    if (root.ResizeObserver) new ResizeObserver(resize).observe(sheet);
+    else root.addEventListener("resize", resize);
     state.sheet = sheet;
     return sheet;
   }
 
-  function setBody(on) {
-    document.body.classList.toggle("qcheck-on", on);
-    document.body.classList.toggle("qcheck-details", on && state.details);
+  function actions(items, disabled = false) {
+    const box = $(".qcheck-actions", state.sheet);
+    // 監視による再描画で、フォーカス中のボタンを作り直さない。
+    const key = items.map((item) => item.id + item.label).join();
+    if (key !== state.actionKey) {
+      state.actionKey = key;
+      box.replaceChildren(...items.map((item) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `qcheck-btn ${item.primary ? "qcheck-primary" : "qcheck-ghost"}`;
+        button.dataset.qcheck = item.id;
+        button.textContent = item.label;
+        return button;
+      }));
+    }
+    for (const button of box.children) button.disabled = disabled;
+  }
+
+  function setSelection(button, selected) {
+    button.classList.toggle("is-qcheck-pending", selected);
+    if (!button.disabled && button.getAttribute("aria-pressed") !== String(selected)) {
+      button.setAttribute("aria-pressed", String(selected));
+    }
   }
 
   function render() {
     const kind = currentKind();
-    if (!kind) {
-      if (state.sheet) state.sheet.hidden = true;
-      setBody(false);
+    const choices = choicesOf(kind);
+    const done = kind && answered(kind);
+    if (state.advancing && !done) {
+      state.advancing = false;
+      if (kind) root.TAKKEN_FEEL?.finishResult(Boolean(kind === "chapter"
+        ? $("[data-chapter-result]") : !$("#practicalDrillComplete").hidden));
+    }
+    const active = Boolean(kind && choices.length);
+    document.body.classList.toggle("qcheck-on", active);
+    if (!done) state.details = false;
+    document.body.classList.toggle("qcheck-details", state.details);
+    if (!active) {
+      if (state.pending) setSelection(state.pending, false);
+      state.pending = null;
+      if (state.sheet) {
+        state.sheet.hidden = true;
+        state.sheet.dataset.reward = "";
+      }
       return;
     }
-    setBody(true);
     const sheet = ensureSheet();
-    const choices = choicesOf(kind);
-    const done = answered(kind);
-    const key = done ? `${kind}:${($(KINDS[kind].choices)?.textContent || "").slice(0, 240)}` : "";
-    if (key !== state.answeredKey) {
-      state.answeredKey = key;
-      state.details = false;
-      setBody(true);
-    }
-    if (done) state.pending = -1;
-    if (state.pendingKind !== kind) { state.pending = -1; state.pendingKind = kind; }
-    choices.forEach((button, index) => button.classList.toggle("is-qcheck-pending", !done && index === state.pending));
-    const actions = $(".qcheck-actions", sheet);
+    if (done || !choices.includes(state.pending) || state.pending?.disabled) state.pending = null;
+    choices.forEach((button) => setSelection(button, button === state.pending));
     if (!done) {
-      sheet.dataset.state = state.pending >= 0 ? "ready" : "idle";
-      const check = make("button", "qcheck-btn qcheck-primary", "チェック");
-      check.type = "button";
-      check.dataset.qcheck = "check";
-      check.disabled = state.pending < 0;
-      actions.replaceChildren(check);
-      // 選択肢が押せない（解く前の手応えや全肢チェックが先）ときは、帯を出さずに本体の案内を見せる。
+      sheet.dataset.state = state.pending ? "ready" : "idle";
+      sheet.dataset.reward = "";
+      actions([{ id: "check", label: "チェック", primary: true }], !state.pending);
+      // 手応えや全肢チェックが先のときは、本体の案内を優先。
       sheet.hidden = !choices.some((button) => !button.disabled);
       return;
     }
-    const selected = choices.find((button) => button.getAttribute("aria-pressed") === "true") || choices.find((button) => button.classList.contains("is-wrong"));
-    const correctButton = choices.find((button) => button.classList.contains("is-correct"));
-    const correct = Boolean(selected && selected === correctButton);
+
     sheet.hidden = false;
-    sheet.dataset.state = correct ? "correct" : "wrong";
-    $(".qcheck-mark", sheet).textContent = correct ? "✓" : "✕";
-    $(".qcheck-verdict", sheet).textContent = correct ? "正解！" : "おしい！";
+    const exam = choices.some((button) => button.classList.contains("is-mock-selected"));
+    const correctButton = choices.find((button) => button.classList.contains("is-correct"));
+    const correct = !exam && correctButton?.getAttribute("aria-pressed") === "true";
+    sheet.dataset.state = exam ? "recorded" : correct ? "correct" : "wrong";
+    $(".qcheck-mark", sheet).textContent = exam ? "∙∙∙" : correct ? "✓" : "×";
+    $(".qcheck-verdict", sheet).textContent = exam ? "解答を記録しました" : correct ? "正解！" : "おしい！";
+    $(".qcheck-reward", sheet).textContent = correct ? sheet.dataset.reward || "" : "";
     const answer = $(".qcheck-answer", sheet);
-    answer.hidden = correct;
-    answer.textContent = correct ? "" : `正解：${choiceText(correctButton)}`;
+    answer.hidden = exam || correct || state.details;
+    const copy = answer.hidden ? "" : `正解：${choices.indexOf(correctButton) + 1}. ${choiceText(correctButton).replace(/^\d+\.\s+/, "")}`;
+    if (answer.textContent !== copy) {
+      answer.textContent = copy;
+      answer.scrollTop = 0;
+    }
     const more = $(".qcheck-more", sheet);
+    more.hidden = exam;
     more.textContent = state.details ? "解説を閉じる" : "くわしく見る";
     more.setAttribute("aria-expanded", String(state.details));
-    actions.replaceChildren(...sheetButtons({ correct, canAskConfidence: canAskConfidence(kind) }).map((item) => {
-      const button = make("button", `qcheck-btn ${item.primary ? "qcheck-primary" : "qcheck-ghost"}`, item.label);
-      button.type = "button";
-      button.dataset.qcheck = item.id;
-      return button;
-    }));
+    more.setAttribute("aria-controls", KINDS[kind].feedback.slice(1));
+    const items = sheetButtons({ correct, canAskConfidence: !exam && canAskConfidence(kind) });
+    if (exam) items[0].label = $("#dockNextLabel").textContent;
+    actions(items, state.advancing);
+    const primary = $(".qcheck-primary", sheet);
+    if (answer.hidden) primary.removeAttribute("aria-describedby");
+    else primary.setAttribute("aria-describedby", answer.id);
   }
 
   function canAskConfidence(kind) {
-    // 解説の欄は帯の裏で隠しているので、見た目ではなく hidden で判断する。
-    if (kind === "drill") {
-      const group = $(KINDS.drill.confidence);
-      return Boolean(group && !group.hidden);
-    }
+    if (kind === "drill") return !$(KINDS.drill.confidence).hidden;
     const unsure = $(KINDS.chapter.unsure);
     return Boolean(unsure && !unsure.hidden && !unsure.disabled);
-  }
-
-  function clickNext(kind) {
-    const next = $(KINDS[kind].next);
-    if (next && !next.disabled) next.click();
   }
 
   function onSheetClick(event) {
     const action = event.target.closest("[data-qcheck]")?.dataset.qcheck;
     const kind = currentKind();
-    if (!action || !kind) return;
+    if (!action || !kind || state.advancing) return;
     if (action === "check") {
-      const button = choicesOf(kind)[state.pending];
-      if (!button || button.disabled) return;
-      state.pending = -1;
+      const button = state.pending;
+      if (!button || button.disabled || !choicesOf(kind).includes(button)) return;
+      state.pending = null;
       state.bypass = true;
       try { button.click(); } finally { state.bypass = false; }
       root.requestAnimationFrame(() => {
         render();
-        $(".qcheck-actions button", state.sheet)?.focus({ preventScroll: true });
+        if (!answered(kind)) return;
+        $(".qcheck-primary", state.sheet)?.focus({ preventScroll: true });
+        const selected = choicesOf(kind).find((choice) => choice.matches('[aria-pressed="true"], .is-mock-selected'));
+        // 判定欄の高さと余白を更新した後、選んだ答えが隠れた分だけスクロールする。
+        root.requestAnimationFrame(() => {
+          if (currentKind() === kind && !state.details && selected?.isConnected && !state.sheet.hidden) {
+            selected.scrollIntoView({ block: "nearest", behavior: "instant" });
+          }
+        });
       });
       return;
     }
+    if (!answered(kind)) return;
     if (action === "more") {
       state.details = !state.details;
-      setBody(true);
       render();
-      if (state.details) $(KINDS[kind].feedback)?.scrollIntoView({ block: "start", behavior: "smooth" });
+      const target = state.details ? $(KINDS[kind].feedback) : choicesOf(kind).find((b) => b.matches('[aria-pressed="true"]'));
+      target?.scrollIntoView({ block: state.details ? "start" : "center", behavior: root.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      if (state.details) target?.focus({ preventScroll: true });
       return;
     }
-    if (action === "confident" && kind === "drill") {
-      $('[data-practical-confidence="confident"]', $(KINDS.drill.confidence))?.click();
+    if (kind === "drill" && action !== "next") {
+      $(`[data-practical-confidence="${action}"]`, $(KINDS.drill.confidence))?.click();
+    } else if (action === "uncertain") {
+      $(KINDS.chapter.unsure)?.click();
     }
-    if (action === "uncertain") {
-      if (kind === "drill") $('[data-practical-confidence="uncertain"]', $(KINDS.drill.confidence))?.click();
-      else $(KINDS.chapter.unsure)?.click();
-    }
+    const next = $(KINDS[kind].next);
+    if (!next || next.disabled) return;
+    state.advancing = true;
+    next.click();
     root.requestAnimationFrame(() => {
-      clickNext(kind);
-      root.scrollTo(0, 0);
-      root.requestAnimationFrame(render);
+      if (answered(kind) && !next.disabled) state.advancing = false;
+      else root.scrollTo(0, 0);
+      render();
     });
   }
 
-  // 選択肢を押しても、すぐには答えない。選んだ印だけ付けて「チェック」を待つ。
   function onChoiceClick(event) {
     if (state.bypass) return;
     const kind = currentKind();
@@ -217,16 +221,32 @@
     if (!button || !button.closest(spec.choices) || button.disabled || answered(kind)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const index = choicesOf(kind).indexOf(button);
-    state.pending = state.pending === index ? -1 : index;
+    state.pending = state.pending === button ? null : button;
+    if (state.pending && (kind !== "chapter" || root.TAKKEN_QUEST_PROVIDER.canStart())) root.TAKKEN_FEEL?.onSelect();
     render();
   }
 
   function onKey(event) {
     const kind = currentKind();
-    if (!kind || event.defaultPrevented || event.target.closest?.("input, textarea, select, a")) return;
-    if (event.key === "Enter" && state.sheet && !state.sheet.hidden && !event.target.closest?.(".qcheck, button")) {
-      const primary = $(".qcheck-primary:not(:disabled)", state.sheet);
+    if (!kind || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.isComposing ||
+        event.target.closest?.("input, textarea, select, a, dialog, [contenteditable], .rule-feedback") ||
+        $(".feel-result, .quest-map, dialog[open]") || !state.sheet || state.sheet.hidden) return;
+    if (/^[1-4]$/.test(event.key)) {
+      const choice = choicesOf(kind)[Number(event.key) - 1];
+      if (choice && !choice.disabled) {
+        event.preventDefault();
+        if (event.repeat) return;
+        choice.click();
+        choice.focus({ preventScroll: true });
+        const rect = choice.getBoundingClientRect();
+        if (rect.top < $(".quest-play-bar").offsetHeight || rect.bottom > state.sheet.getBoundingClientRect().top) {
+          choice.scrollIntoView({ block: "center" });
+        }
+      }
+    } else if (event.key === "Enter") {
+      if (event.repeat) { event.preventDefault(); return; }
+      if (event.target.closest?.("button") && !event.target.closest?.(".is-qcheck-pending")) return;
+      const primary = $(".qcheck-primary:enabled", state.sheet);
       if (primary) { event.preventDefault(); primary.click(); }
     }
   }
@@ -243,7 +263,7 @@
     document.addEventListener("keydown", onKey);
     const observer = new MutationObserver(queueRender);
     observer.observe(document.body, { attributes: true, attributeFilter: ["data-quest-view", "data-quest-play"] });
-    ["#practicalDrillChoices", "#practicalDrillFeedback", "#practicalDrillConfidence", "#choices", "#feedbackBox", "#dockUnsureButton"].forEach((selector) => {
+    ["#practicalDrillSession", "#choices", "#feedbackBox", "#dockUnsureButton", "#nextButton"].forEach((selector) => {
       const target = $(selector);
       if (target) observer.observe(target, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class", "disabled", "aria-pressed"] });
     });
@@ -253,7 +273,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();
 
-  function force(on = true) { state.forced = Boolean(on); render(); }
-
-  root.TAKKEN_ANSWER_CHECK = { ...api, render, force, isOn: () => Boolean(currentKind()) };
+  root.TAKKEN_ANSWER_CHECK = { ...api, render, isOn: () => Boolean(currentKind()) };
 })(typeof window !== "undefined" ? window : globalThis);

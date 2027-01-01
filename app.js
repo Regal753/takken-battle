@@ -1044,8 +1044,8 @@
   }));
   // Read-only view for the adventure map and achievements (quest-map.js). Starting a unit
   // goes through the same selectChapter() as the chapter list, with the same exam guard.
-  window.TAKKEN_QUEST_PROVIDER = Object.freeze({
-    regions: () => STUDY_GROUPS.map((group) => ({
+  function adventureRegions() {
+    const regions = STUDY_GROUPS.map((group) => ({
       id: group.id,
       label: group.label,
       units: group.entries.map(({ chapter, chapterIndex }) => {
@@ -1059,7 +1059,23 @@
           active: chapter.ids.includes(currentId())
         };
       })
-    })),
+    }));
+    // Move the suggestion, never the saved position. A partially studied unit stays current.
+    if (isChapterMode() && state.finished) {
+      const units = regions.flatMap((group) => group.units);
+      const here = units.findIndex((unit) => unit.active);
+      if (here >= 0 && units[here].contacted >= units[here].total) {
+        const next = units.slice(here + 1).concat(units.slice(0, here)).find((unit) => unit.contacted < unit.total);
+        if (next) {
+          units[here].active = false;
+          next.active = true;
+        }
+      }
+    }
+    return regions;
+  }
+  window.TAKKEN_QUEST_PROVIDER = Object.freeze({
+    regions: adventureRegions,
     totals: () => ({
       answers: (Number(state.attempts) || 0) +
         (Number(state.practicalDrill?.attempts) || 0) +
@@ -1358,6 +1374,7 @@
     passThemeAction: $("#passThemeAction"),
     passLawGateAction: $("#passLawGateAction"),
     passMockAction: $("#passMockAction"),
+    questExamStart: $("#questExamStart"),
     passTimeAllocation: $("#passTimeAllocation"),
     passSubjectBusiness: $("#passSubjectBusiness"),
     passSubjectRights: $("#passSubjectRights"),
@@ -7986,6 +8003,8 @@
         : `令和実戦${snapshot.examProfile.questions}問で現在地を測る`
     );
     if (elements.passMockAction) elements.passMockAction.disabled = Boolean(active);
+    setPassCommandAction(elements.questExamStart, active ? "resume" : "mock",
+      active ? activeResumeLabel(active) : `令和実戦${snapshot.examProfile.questions}問を始める`);
     setPassCommandAction(
       elements.passLawGateAction,
       "law-gate",
@@ -8146,8 +8165,10 @@
         selectedDisabled;
       elements.officialExamStartButton.title = foundationComplete || businessUnlocked
         ? ""
-        : `受験対象${foundation.totalUnits}単元の読後問題、または業法の基礎44問定着＋変形${BUSINESS_FULLSCORE_EXPECTED_QUESTIONS}問初回走査後に解放（現在${completedTextbookUnits}/${foundation.totalUnits}）`;
+        : `全${foundation.totalUnits}単元の読後問題を終えると計測できます（現在${completedTextbookUnits}単元）。業法の基礎44問を定着させ、変形${BUSINESS_FULLSCORE_EXPECTED_QUESTIONS}問をひと通り解いた場合も利用できます。`;
     }
+    const gate = $("#questExamGate");
+    if (gate) gate.textContent = elements.officialExamStartButton?.title || "";
     if (elements.officialDrillOpenButton) {
       elements.officialDrillOpenButton.disabled = !foundationComplete;
     }
@@ -10593,6 +10614,13 @@
       ? promptRect.top < 68 || promptRect.top >= window.innerHeight - 68
       : promptRect.bottom <= 0 || promptRect.top >= window.innerHeight)) {
       prompt.scrollIntoView({ block: "start", inline: "nearest" });
+    }
+    // In the one-page reader, wrapping can leave the focused choice below a tall prompt.
+    if (!document.body.dataset.questView && target.classList.contains("practical-drill-choice")) {
+      const rect = target.getBoundingClientRect();
+      if (rect.top >= window.innerHeight || rect.bottom <= 0) {
+        target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      }
     }
   }
 
@@ -13180,9 +13208,9 @@
       return;
     }
     if (answerGrid) answerGrid.hidden = false;
-    elements.feedbackTitle.textContent = answered.correct
-      ? "撃破。根拠でこう解く"
-      : "反撃。根拠からこう直す";
+    elements.feedbackTitle.textContent = document.body.dataset.questPlay === "chapter"
+      ? (answered.correct ? "正解の理由" : "もう一度、ポイントを確認しよう")
+      : (answered.correct ? "撃破。根拠でこう解く" : "反撃。根拠からこう直す");
     const receipt = document.createElement("p");
     receipt.className = "answer-save-receipt";
     receipt.textContent = lastSuccessfulSaveAt
@@ -16288,6 +16316,7 @@
     elements.passThemeAction?.addEventListener("click", (event) => runPassCommandAction(event.currentTarget));
     elements.passLawGateAction?.addEventListener("click", (event) => runPassCommandAction(event.currentTarget));
     elements.passMockAction?.addEventListener("click", (event) => runPassCommandAction(event.currentTarget));
+    elements.questExamStart?.addEventListener("click", (event) => runPassCommandAction(event.currentTarget));
     elements.examProfileSelect?.addEventListener("change", changeExamProfile);
     elements.restrictionExamStart?.addEventListener("click", () =>
       startSubjectSprint("restrictions", RESTRICTION_EXAM_SESSION_SIZE, "exam")
@@ -16459,6 +16488,8 @@
     });
     window.addEventListener("keydown", (event) => {
       if (saveStoreSession.writeBlocked) return;
+      // ホームの裏にある単元へ解答を送らない。レッスンは answer-check.js で処理する。
+      if (event.defaultPrevented || document.body.dataset.questView || document.querySelector(".feel-result, .quest-map")) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.target instanceof Element && event.target.closest(".rule-feedback")) return;
       if (

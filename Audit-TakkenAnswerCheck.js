@@ -17,7 +17,8 @@ assert.equal(check.KINDS.drill.next, "#practicalDrillNextButton");
 assert.equal(check.KINDS.chapter.next, "#nextButton");
 
 const source = fs.readFileSync("answer-check.js", "utf8");
-assert.match(source, /state\.forced \|\| !root\.navigator\?\.webdriver/, "automation keeps the instant answer unless an audit forces the check flow");
+assert.doesNotMatch(source, /webdriver|state\.forced/, "browser audits exercise the same check flow as learners");
+assert.match(source, /is-mock-selected/, "a saved timed answer enables a neutral next action");
 assert.match(source, /try \{ button\.click\(\); \} finally \{ state\.bypass = false; \}/, "チェック answers through the app's own choice button");
 assert.match(source, /button\.disabled \|\| answered\(kind\)/, "locked choices (forecast or all-choice check first) are left to the app");
 assert.doesNotMatch(source, /localStorage|saveState|fetch\(|sendBeacon|innerHTML\s*=(?!\s*`)/, "the band never saves, sends or writes untrusted HTML");

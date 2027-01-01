@@ -44,10 +44,17 @@ async function auditViewport(browser, base, viewport) {
   await page.waitForFunction(() => document.body.dataset.questView === "home");
   await noOverflow(page, `${label} home`);
 
-  // 開始ボタンは最初の画面に収まり、下部タブに隠れない。
-  const start = await page.locator("#questHomeStart").boundingBox();
-  const tabs = await page.locator(".quest-home-tabs").boundingBox();
-  assert.ok(start && tabs && start.y + start.height <= tabs.y, `${label}: start button must be visible above the tabs`);
+  // 下部タブ・PCの左メニューのどちらでも、日課と現在地が初期画面で実際に押せる。
+  for (const selector of ["#questHomeStart", '#questHomePath .quest-node[data-here="true"]']) {
+    const visible = await page.locator(selector).evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return box.left >= 0 && box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth &&
+        button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    });
+    assert.ok(visible, `${label}: ${selector} must be visible and tappable`);
+  }
+  assert.equal(await page.locator("#questHomeWeek [aria-current=date]").count(), 1);
+  assert.equal(await page.locator("#questHomeWeek .feel-week-day").count(), 7);
   const small = await page.$$eval("#questHome button", (buttons) => buttons.filter((button) => button.getClientRects().length && (button.offsetHeight < 44 || button.offsetWidth < 44)).map((button) => button.textContent.trim()));
   assert.deepEqual(small, [], `${label}: home controls must be at least 44px`);
 
@@ -62,6 +69,19 @@ async function auditViewport(browser, base, viewport) {
     assert.ok((await page.locator("#questPageTitle").textContent()).trim(), `${label} ${nav}: page title`);
     assert.ok(await page.locator("[data-quest-current]:visible").count(), `${label} ${nav}: page body`);
     assert.equal(await page.locator("#questHome").isVisible(), false);
+    if (nav === "exam") {
+      assert.equal(await page.evaluate(() => window.scrollY), 0, "do not jump over the app's mock exam");
+      const actions = await page.$$eval("#questExamMenu button", (buttons) => buttons.map((button) => {
+        const rect = button.getBoundingClientRect();
+        return rect.height >= 44 && rect.top >= 0 && rect.bottom <= innerHeight;
+      }));
+      assert.deepEqual(actions, [true, true], `${label}: both exam choices fit the first screen`);
+      assert.match(await page.locator("#questExamGate").innerText(), /読後問題/);
+      await page.locator("#questOfficialJump").click();
+      await page.locator("#officialExamStartButton").waitFor();
+      assert.equal(await page.locator("#officialExamStartButton").isDisabled(), true);
+      assert.equal(await page.locator("#officialExamSessionForm").isVisible(), false, "setup never starts a timed exam");
+    }
     await noOverflow(page, `${label} ${nav}`);
     await page.locator("#questPageBack").click();
     assert.equal((await screen(page)).view, "home", `${label} ${nav}: back`);
@@ -103,6 +123,14 @@ async function auditSilentStart(browser, base, nav, name) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce" });
   const page = await context.newPage();
   page.on("dialog", (dialog) => dialog.accept());
+  await page.addInitScript(() => {
+    window.testAudioStarts = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.testAudioStarts++;
+      return start.apply(this, args);
+    };
+  });
   await page.goto(base, { waitUntil: "networkidle" });
   await page.locator(`#questHome [data-home-nav="${nav}"]`).click();
   await page.locator("[data-quest-current] button:visible").filter({ hasText: name }).first().click();
@@ -118,8 +146,48 @@ async function auditSilentStart(browser, base, nav, name) {
     await page.locator('#questHome [data-home-nav="exam"]').click();
     await page.locator("[data-quest-current] button:visible").filter({ hasText: /再開/ }).first().click();
     await page.waitForFunction(() => document.body.dataset.questPlay === "chapter");
+    for (let number = 1; number <= 2; number++) {
+      await page.locator(".choice-button").first().click();
+      await page.locator('[data-qcheck="check"]').click();
+      await page.locator('.qcheck[data-state="recorded"]').waitFor();
+      assert.equal(await page.locator(".qcheck-answer, .qcheck-more").first().isVisible(), false);
+      assert.equal(await page.locator(".qcheck-more").isVisible(), false);
+      assert.equal(await page.locator("#choices .is-correct, #choices .is-wrong").count(), 0);
+      assert.equal(await page.evaluate(() => window.testAudioStarts), 0, "no sounds during a timed exam");
+      await page.locator('[data-qcheck="next"]').click();
+      await page.waitForFunction((n) => document.querySelector("#questPlayCount").textContent === n + "/50", number + 1);
+    }
   }
   await context.close();
+}
+
+async function auditPathLabels(browser, base) {
+  const page = await browser.newPage({ serviceWorkers: "block", reducedMotion: "reduce" });
+  await page.goto(`${base}?review=path-labels&view=home`, { waitUntil: "networkidle" });
+  for (const width of [320, 390, 940, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const result = await page.evaluate(() => {
+      const provider = window.TAKKEN_QUEST_PROVIDER;
+      const units = provider.regions().flatMap((region) => region.units);
+      const collisions = [];
+      for (const unit of units) {
+        if (!provider.start(unit.chapterIndex)) throw new Error(unit.label);
+        window.TAKKEN_QUEST_HOME.open();
+        const art = Array.from(document.querySelectorAll(".quest-home-guide, .quest-home-grove"),
+          (node) => node.getBoundingClientRect());
+        for (const label of document.querySelectorAll("#questHomePath .quest-home-step-label")) {
+          const rect = label.getBoundingClientRect();
+          if (!rect.height || rect.left < 0 || rect.right > innerWidth || art.some((image) =>
+            rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top
+          )) collisions.push([unit.label, label.textContent]);
+        }
+      }
+      return { count: units.length, collisions };
+    });
+    assert.equal(result.count, 45);
+    assert.deepEqual(result.collisions, [], `${width}px: unit labels must stay clear of the guide and scenery`);
+  }
+  await page.close();
 }
 
 async function auditChapter(browser, base) {
@@ -130,22 +198,46 @@ async function auditChapter(browser, base) {
   await page.waitForFunction(() => document.body.dataset.questPlay === "chapter");
   assert.equal(await page.locator(".choice-button:visible").count() > 1, true);
   await page.locator(".choice-button").first().click();
-  await page.locator("#dockNextButton:not([disabled])").waitFor();
-  // 下のバーがせり上がり終わるのを待つ。
-  await page.waitForFunction(() => document.querySelector("#dockNextButton").getBoundingClientRect().bottom <= innerHeight, null, { timeout: 3000 }).catch(() => {});
-  const dock = await page.$$eval("#dockUnsureButton, #dockExplainButton, #dockNextButton", (buttons) => buttons.map((button) => {
+  await page.locator('[data-qcheck="check"]').click();
+  await page.locator('.qcheck:is([data-state="wrong"],[data-state="correct"])').waitFor();
+  const dock = await page.$$eval(".qcheck button:not([hidden])", (buttons) => buttons.map((button) => {
     const box = button.getBoundingClientRect();
     return { id: button.id, inside: box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, fits: button.scrollWidth <= button.clientWidth + 1 };
   }));
-  assert.ok(dock.every((button) => button.inside && button.fits), `answer dock layout ${JSON.stringify(dock)}`);
+  assert.ok(dock.length >= 2 && dock.every((button) => button.inside && button.fits), `answer dock layout ${JSON.stringify(dock)}`);
+  await page.locator(".qcheck-primary").click();
+  await page.waitForFunction(() => document.querySelector("#questPlayCount").textContent === "2/2");
+  await page.locator(".choice-button").first().click();
+  await page.locator('[data-qcheck="check"]').click();
+  await page.locator('.qcheck:is([data-state="wrong"],[data-state="correct"])').waitFor();
+  await page.locator(".qcheck-primary").click();
+  await page.locator("[data-chapter-result]").waitFor();
+  assert.equal(await page.locator("#choices").isVisible(), false, "the final choices cannot cover the unit score");
+  assert.equal(await page.locator(".qcheck").isVisible(), false);
+  assert.equal(await page.locator("[data-chapter-result] .answer-grid dd").count(), 4);
   await page.locator("#questPlayClose").click();
   assert.equal((await screen(page)).view, "home");
+  await page.locator("#questHomePath .quest-node[aria-current=step]").waitFor();
+  const nodes = page.locator("#questHomePath .quest-node");
+  assert.match(await nodes.nth(0).getAttribute("data-state"), /^(read|retained)$/);
+  assert.equal(await nodes.nth(1).getAttribute("aria-current"), "step", "suggest the next unit without auto-starting it");
+  await page.locator("#questHomeMap").click();
+  assert.equal(await page.locator(".quest-map .quest-node").nth(1).getAttribute("data-here"), "true");
+  await page.locator(".quest-map-close").click();
 
   // 「すべてのメニュー」と確認用の別保存は、従来の1ページ表示。
   await page.locator('#questHome [data-home-nav="settings"]').click();
+  const sound = page.locator("#questSoundSetting");
+  assert.equal(await sound.getAttribute("aria-checked"), "true");
+  await sound.click();
+  assert.equal(await sound.getAttribute("aria-checked"), "false");
+  assert.equal(await page.locator("#feelSoundToggle").getAttribute("aria-pressed"), "false");
+  await sound.click();
+  assert.equal(await sound.getAttribute("aria-checked"), "true");
   await page.locator("#questShowAll").click();
   assert.equal((await screen(page)).view, "");
   assert.equal(await page.locator("#todayCommandPanel").isVisible(), true);
+  assert.equal(await page.locator("#questExamMenu").isVisible(), false);
   await page.goto(`${base}?review=quest-home`, { waitUntil: "networkidle" });
   assert.equal((await screen(page)).view, "");
   await page.goto(`${base}?review=quest-home&view=home`, { waitUntil: "networkidle" });
@@ -157,10 +249,11 @@ async function auditChapter(browser, base) {
   const server = process.env.TAKKEN_BASE_URL ? { url: process.env.TAKKEN_BASE_URL, close: async () => {} } : await serve(process.cwd());
   const browser = await chromium.launch(process.env.TAKKEN_CHROME_PATH ? { headless: true, executablePath: process.env.TAKKEN_CHROME_PATH } : { headless: true, channel: "chrome" });
   try {
-    const viewports = [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 1280, height: 860 }];
+    const viewports = [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 }, { width: 1280, height: 860 }];
     await Promise.all([...viewports.map((viewport) => auditViewport(browser, server.url, viewport)), auditChapter(browser, server.url),
       auditSilentStart(browser, server.url, "exam", /令和実戦50問/), auditSilentStart(browser, server.url, "review", /事例実戦A/), auditSilentStart(browser, server.url, "review", /読後残り/)]);
-    console.log(JSON.stringify({ status: "ok", audit: "quest-home-ui", viewports: 3, pages: PAGES.length }));
+    await auditPathLabels(browser, server.url);
+    console.log(JSON.stringify({ status: "ok", audit: "quest-home-ui", viewports: viewports.length, pages: PAGES.length, pathUnits: 45 }));
   } finally {
     await browser.close();
     await server.close();

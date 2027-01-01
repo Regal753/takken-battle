@@ -971,6 +971,19 @@ async function installFullScoreProofFixture(page, mode) {
     assert.equal(saved.officialExamSession.answers[26], 1);
     assert.match(await page.locator("#officialExamProgress").textContent(), /^45 \/ 45・解答1・110分$/);
     assert.equal(await page.locator("#officialExamJumpSelect option").count(), 45);
+    // 公式の計測中にホームへ戻っても、模試の「再開」は同じ解答用紙を開く。
+    await page.locator("#questHomeReturn").click();
+    await page.locator('#questHome [data-home-nav="exam"]').click();
+    await page.locator('#questExamStart[data-command-action="resume"]').click();
+    await page.waitForFunction(() => {
+      const rect = document.querySelector("#officialExamSessionForm").getBoundingClientRect();
+      return rect.height > 0 && rect.top >= 0 && rect.top < innerHeight;
+    });
+    assert.equal(await page.getAttribute("body", "data-quest-view"), "page");
+    assert.match(await page.locator("#officialExamProgress").textContent(), /^45 \/ 45・解答1・110分$/);
+    await page.locator("#questPageBack").click();
+    await page.locator('#questHome [data-home-nav="settings"]').click();
+    await page.locator("#questShowAll").click();
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#officialExamAbandonButton").click();
     await page.locator("#examProfileSelect").selectOption("general");

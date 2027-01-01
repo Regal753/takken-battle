@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20261231-goatcounter-2ccf71bff955";
+  const VERSION = "20270101-quest-ux-8062f219d0f3";
   const scope = document.currentScript?.dataset.scope || "./";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;

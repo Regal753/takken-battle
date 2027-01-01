@@ -1,16 +1,13 @@
 "use strict";
 
-// 冒険のホームと画面の切り替え。長い1ページを「ホーム」「1つのメニュー」「問題だけ」に分けて見せる。
-// 出題や記録の判断は持たない。表示中の「今日の指示」や既存ボタンを読み、押すだけにする。
+// 出題と保存は本体に任せ、画面の移動と表示をまとめる。
 (function exposeQuestHome(root) {
-  // spots は地図の絵にある広場の中心（左から%、上から%）。手前（下）から奥（上）の順。
   const AREAS = [
-    { nav: "business", title: "宅建業法", match: /宅建業法/, art: "license-sentinel", spots: [[29, 85.5], [65, 70.8], [31, 57.2], [65, 43.8], [42.7, 30.7]] },
-    { nav: "rights", title: "権利関係", match: /権利/, art: "contract-mimic", spots: [[29, 87.5], [65, 72.8], [31, 59.1], [65, 45.8], [42.6, 32.7]] },
-    { nav: "restrictions", title: "法令上の制限", match: /法令/, art: "law-citadel-boss", spots: [[29, 85.5], [65, 70.8], [31, 57.2], [65, 43.8], [42.7, 30.7]] },
-    { nav: "tax", title: "税・その他", match: /税|その他/, art: "vault-tortoise", spots: [[29, 85.5], [65, 70.8], [31, 57.2], [65, 43.8], [42.7, 30.7]] }
+    { nav: "business", title: "宅建業法", match: /宅建業法/ },
+    { nav: "rights", title: "権利関係", match: /権利/ },
+    { nav: "restrictions", title: "法令上の制限", match: /法令/ },
+    { nav: "tax", title: "税・その他", match: /税|その他/ }
   ];
-  // 開いた欄の id から、上に出すページ名を決める。
   const PAGE_TITLES = {
     businessMasteryPanel: "宅建業法", rightsMasteryPanel: "権利関係", restrictionMasteryPanel: "法令上の制限",
     passPlanPanel: "模試と計画", vocabularyPanel: "用語", reformPanel: "法改正", calculationDrillPanel: "計算・金額",
@@ -23,7 +20,6 @@
     return unit.total > 0 && unit.contacted >= unit.total;
   }
 
-  // いまの単元が見えるよう、同じ分冊の中から前後あわせて size 個を切り出す。
   function pathWindow(units, size) {
     const here = Math.max(0, units.findIndex((unit) => unit.active));
     const start = Math.max(0, Math.min(here - 1, units.length - size));
@@ -35,7 +31,6 @@
     return { done: units.filter(unitDone).length, total: units.length };
   }
 
-  // 「第3問 / 全20問」「読後2問 1/2」などの表示から、何問目かを読む。
   function readProgress(label) {
     const match = String(label || "").match(/(\d+)\s*問?\s*\/\s*全?\s*(\d+)/);
     if (!match || !Number(match[2])) return null;
@@ -88,47 +83,47 @@
 
   /* ---- ホームの中身 ---- */
 
+  let previousPath = "";
   function renderPath(regions) {
     const list = $("#questHomePath");
     const region = regions.find((item) => (item.units || []).some((unit) => unit.active)) || regions[0];
     if (!list || !region) return;
     const area = areaOf(region.label);
     $("#questHomeRegion").textContent = area.title;
-    const map = $("#questRoadMap");
-    if (map.dataset.area !== area.nav) {
-      map.dataset.area = area.nav;
-      map.style.backgroundImage = `url("./assets/quest/map-${area.nav}.webp")`;
-    }
+    $("#questRoadMap").dataset.area = area.nav;
     const units = region.units || [];
     $("#questHomeRegionCount").textContent = `${units.filter(unitDone).length} / ${units.length} 単元`;
-    list.replaceChildren(...pathWindow(units, area.spots.length).map(({ unit, number }, index) => {
-      const [x, y] = area.spots[index];
+    const canStart = root.TAKKEN_QUEST_PROVIDER.canStart();
+    const steps = pathWindow(units, 5);
+    // 今日の予定や時刻の更新で、フォーカス中の単元を作り直さない。
+    const path = JSON.stringify([canStart, steps]);
+    if (path === previousPath && list.childElementCount) return;
+    previousPath = path;
+    list.replaceChildren(...steps.map(({ unit, number }) => {
       const item = el("li", "quest-home-step");
-      item.style.setProperty("--x", `${x}%`);
-      item.style.setProperty("--y", `${y}%`);
-      item.dataset.label = x > 50 ? "left" : "right";
       item.dataset.here = String(Boolean(unit.active));
       const state = root.TAKKEN_QUEST_MAP?.unitState(unit) || "new";
       const node = el("button", "quest-node");
       node.type = "button";
       node.dataset.state = state;
       node.dataset.here = String(Boolean(unit.active));
-      node.disabled = !root.TAKKEN_QUEST_PROVIDER.canStart();
+      node.disabled = !canStart;
       const label = String(unit.label || "").replace(/^\d+-\d+\s*/, "");
-      node.setAttribute("aria-label", `${number}. ${label}${unit.active ? "　いまここ" : ""}`);
-      node.append(el("span", "quest-node-mark", state === "retained" ? "★" : state === "read" ? "✓" : String(number)));
+      const progress = unit.total ? Math.min(1, unit.contacted / unit.total) : 0;
+      node.setAttribute("aria-label", `${number}. ${label}、${unit.active ? "いまここ、" : ""}${unit.total}問中${unit.contacted}問に挑戦済み`);
+      if (unit.active) node.setAttribute("aria-current", "step");
+      const mark = el("span", "quest-node-mark");
+      mark.style.setProperty("--progress", `${Math.round(progress * 100)}%`);
+      if (unit.active || state === "retained") {
+        mark.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#q-star"/></svg>';
+      } else {
+        mark.textContent = state === "read" ? "✓" : String(number);
+      }
+      node.append(mark, el("span", "quest-home-step-label", label));
       node.addEventListener("click", () => {
         if (root.TAKKEN_QUEST_PROVIDER.start(unit.chapterIndex)) openChapter();
       });
-      const caption = el("span", "quest-home-step-label", label);
-      caption.setAttribute("aria-hidden", "true");
-      item.append(node, caption);
-      if (unit.active) {
-        const knight = el("img", "quest-home-step-knight");
-        knight.src = "./assets/characters/study-knight.webp";
-        knight.alt = "";
-        item.append(knight);
-      }
+      item.append(node);
       return item;
     }));
   }
@@ -144,8 +139,14 @@
   }
 
   function renderHome() {
-    $("#questHomeTitle").textContent = text("#todayCommandTitle");
-    $("#questHomeStart").textContent = primaryAction().label;
+    const { label } = primaryAction();
+    const title = text("#todayCommandTitle");
+    const daily = /^残り\d+問をノック開始$/.test(label) && title.includes("残り");
+    const nextUnit = title === label && title.endsWith("の未接触単元へ");
+    $("#questHomeTitle").textContent = nextUnit ? title.replace(/の未接触単元へ$/, "") : daily ? title.replace(/^今日の/, "") : title;
+    $("#questHomeStart").textContent = nextUnit ? "次の単元へ" : daily || title === label ? "スタート" : label;
+    const week = root.TAKKEN_FEEL?.weekRow?.();
+    if (week) $("#questHomeWeek").replaceChildren(week);
     const streak = Number($("#feelStreak")?.dataset.count) || 0;
     $("#questHomeStreak").textContent = String(streak);
     $("#questHomeStreakChip").dataset.active = String(streak > 0);
@@ -166,25 +167,24 @@
 
   function renderPlay() {
     const drill = document.body.dataset.questPlay === "drill";
-    const complete = drill && shown($("#practicalDrillComplete"));
+    const complete = drill ? shown($("#practicalDrillComplete")) : Boolean($("[data-quiz-result-view]"));
     const progress = readProgress(text(drill ? "#practicalDrillProgress" : "#roundLabel"));
     const answered = drill ? !$("#practicalDrillFeedback").hidden : !$("#feedbackBox").hidden;
-    const done = complete ? 1 : progress ? (progress.position - 1 + Number(answered)) / progress.total : 0;
-    $("#questPlayFill").style.width = `${Math.round(done * 100)}%`;
+    const count = complete ? 1 : progress ? Math.max(0, progress.position - 1 + Number(answered)) : 0;
+    const total = complete ? 1 : progress?.total || 1;
+    const track = $(".quest-play-track");
+    track.setAttribute("aria-valuemax", String(total));
+    track.setAttribute("aria-valuenow", String(count));
+    $("#questPlayFill").style.width = `${count / total * 100}%`;
     $("#questPlayCount").textContent = complete ? "完了" : progress ? `${progress.position}/${progress.total}` : "";
     $("#questPlaySound").setAttribute("aria-pressed", $("#feelSoundToggle")?.getAttribute("aria-pressed") || "true");
     $("#questPlaySound").setAttribute("aria-label", $("#feelSoundToggle")?.getAttribute("aria-label") || "効果音");
-    if (!drill) return;
-    const scope = $("#practicalDrillScope")?.value;
-    const area = AREAS.find((item) => item.nav === (scope === "taxOther" || scope === "lawOther" ? "tax" : scope)) || AREAS[0];
+    const mock = !drill && !root.TAKKEN_QUEST_PROVIDER.canStart();
     const stage = $("#questStage");
-    if (stage.dataset.area !== area.nav) {
-      stage.dataset.area = area.nav;
-      $("#questStageEnemy").src = `./assets/characters/${area.art}.webp`;
-    }
-    const left = progress ? progress.total - progress.position + Number(!answered) : 0;
-    $("#questStageLeft").textContent = complete || !left ? "突破" : `残り${left}問`;
-    $("#questStageEnemy").style.opacity = complete || !left ? "0" : "1";
+    stage.hidden = !progress || mock;
+    const retry = drill && /再出題/.test(text("#practicalDrillStage"));
+    $("#questStageLeft").textContent = complete ? "おつかれさま！" : answered ? "答えを確認しよう" :
+      retry ? "もう一度、解いてみよう" : "答えを選んでね";
   }
 
   function render() {
@@ -202,7 +202,7 @@
   /* ---- 行き来 ---- */
 
   function open() {
-    // 閉じておくと、次に問題が始まったとき（open に戻ったとき）を見分けられる。
+    // 次の開始はパネルが開く変化で検知。
     if ($("#practicalDrillPanel")) $("#practicalDrillPanel").open = false;
     setView("home");
     render();
@@ -230,11 +230,14 @@
     const id = inner ? "progressDrawer" : outer.id || (outer.matches(".public-mode-note") ? "settings" : outer.className);
     const page = inner ? "progress" : id;
     if (view() === "page" && document.body.dataset.questPage === page) return;
-    const sections = page === "settings" ? [outer, $("#storageNotice"), $(".app-footer")]
+    const sections = page === "settings" ? [$("#questSoundSetting"), outer, $("#storageNotice"), $(".app-footer")]
       : ["questCard", "practicalDrillPanel"].includes(id) || outer.matches(".quest-card") ? [$(".quest-card"), $("#practicalDrillPanel")]
         : [outer];
     setView("page", { page, sections });
     $("#questPageTitle").textContent = page === "settings" ? "保存と設定" : PAGE_TITLES[id] || (outer.matches(".quest-card") ? "復習" : "メニュー");
+    const tab = outer.matches(".quest-card, #practicalDrillPanel") ? "review"
+      : ({ passPlanPanel: "exam", vocabularyPanel: "vocabulary", progress: "progress", settings: "settings" })[page];
+    if (tab) $("#questPageTitle").prepend($('[data-home-nav="' + tab + '"] svg').cloneNode(true));
     root.scrollTo(0, 0);
   }
 
@@ -246,7 +249,6 @@
     root.scrollTo(0, 0);
   }
 
-  // アプリ本体が「ここを見せたい」と送った先に合わせて、出す画面を選ぶ。
   function routeTo(target) {
     if (!view() || !target?.closest?.(".app-root") || target.closest("#questHome")) return;
     if (target.closest("#practicalDrillPanel")) {
@@ -267,13 +269,22 @@
       const before = `${view()}/${document.body.dataset.questPage || ""}`;
       routeTo(this);
       const changed = before !== `${view()}/${document.body.dataset.questPage || ""}`;
-      // 画面ごと替わったときは先頭から見せる。大きな欄の途中にある行き先だけは送る。
+      // 大きな欄以外は画面の先頭から表示。
       if (changed && !this.closest?.("#passPlanPanel")) return undefined;
       return original.apply(this, args);
     };
   }
 
   function go(destination) {
+    if (destination === "exam") {
+      // 問題を選ぶまでは進行中の状態を保つ。
+      const plan = $("#passPlanPanel");
+      plan.open = false;
+      openPage(plan);
+      $("#questExamMenu").setAttribute("data-quest-current", "");
+      $("#questExamStart").focus({ preventScroll: true });
+      return;
+    }
     document.querySelector(`#studyModeNav [data-study-nav="${destination}"], #subjectNavigator [data-study-nav="${destination}"]`)?.click();
   }
 
@@ -289,13 +300,13 @@
     open();
   }
 
-  // 模試・事例実戦・単元の続きは、押しても送り先を告げずに問題だけが差し替わる。押す前後を比べて問題の画面へ移る。
+  // スクロールを伴わない開始も、出題内容の変化から検知する。
   const chapterQuestion = () => `${text("#roundLabel")}|${text(".question-text")}`;
   function followChapterStart(event) {
     const button = event.target.closest?.("[data-quest-current] button");
     if (view() !== "page" || !button || button.closest("#calculationDrillPanel, .official-ledger, .public-mode-note, #storageNotice")) return;
     const label = button.textContent;
-    if (/中断|停止/.test(label)) return;
+    if (button.dataset.commandAction === "resume" || /中断|停止/.test(label)) return;
     const before = chapterQuestion();
     root.setTimeout(() => {
       if (view() !== "page" || button.closest("dialog")) return;
@@ -305,11 +316,9 @@
 
   function watch() {
     const panel = $("#practicalDrillPanel");
-    // 開始・再開のボタンを押した直後に問題の欄が開いたら、問題だけの画面へ移る。
     new MutationObserver(() => {
       if (panel.open && drillRunning() && ["home", "page"].includes(view()) && Date.now() - lastClick < LAUNCH_WINDOW_MS) openDrill();
     }).observe(panel, { attributes: true, attributeFilter: ["open"] });
-    // セットを破棄したときなど、問題が無くなったらホームへ戻す。
     const stageChange = new MutationObserver(() => {
       if (document.body.dataset.questPlay !== "drill" || drillRunning()) return;
       root.setTimeout(() => {
@@ -320,7 +329,7 @@
       stageChange.observe($(selector), { attributes: true, attributeFilter: ["hidden"] });
     });
     const observer = new MutationObserver(queueRender);
-    ["#todayCommandPanel", "#studyModeNav", ".progression-hud", "#practicalDrillProgress", "#practicalDrillFeedback", "#practicalDrillComplete", "#roundLabel", "#feedbackBox", "#feelSoundToggle"].forEach((selector) => {
+    ["#todayCommandPanel", "#studyModeNav", ".progression-hud", "#practicalDrillProgress", "#practicalDrillStage", "#practicalDrillFeedback", "#practicalDrillComplete", "#roundLabel", "#feedbackBox", "#feelSoundToggle", "#choices"].forEach((selector) => {
       const target = $(selector);
       if (target) observer.observe(target, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "data-count", "style", "aria-pressed"] });
     });
@@ -333,6 +342,10 @@
       followChapterStart(event);
     }, true);
     $("#questHomeStart").addEventListener("click", start);
+    $("#questHomeTop").addEventListener("click", () => {
+      root.scrollTo(0, 0);
+      $("#questHomeStart").focus({ preventScroll: true });
+    });
     document.querySelectorAll("[data-home-nav]").forEach((button) => {
       button.addEventListener("click", () => go(button.dataset.homeNav));
     });
@@ -342,16 +355,14 @@
     $("#questPlayClose").addEventListener("click", leavePlay);
     $("#questPlaySound").addEventListener("click", () => $("#feelSoundToggle")?.click());
     $("#questShowAll").addEventListener("click", showAll);
-    // 地図から単元を始めたら、地図が閉じたあとに問題の画面へ移る。
     document.addEventListener("click", (event) => {
       if (!view() || !event.target.closest?.(".quest-map .quest-node")) return;
       root.setTimeout(() => { if (!$(".quest-map")) openChapter(); }, 0);
     });
     watch();
     followScroll();
-    // 再読み込みでは前の位置に戻さず、ホームの先頭から始める。
     if ("scrollRestoration" in root.history) root.history.scrollRestoration = "manual";
-    // ?view=all と確認用の別保存（?review= / ?sandbox=）は、すべてのメニューを1ページで開く。?view=home で通常どおり。
+    // 検証用の別保存は ?view=home で通常のホームを表示する。
     const params = new URLSearchParams(root.location.search);
     if ((params.get("view") || (params.has("review") || params.has("sandbox") ? "all" : "home")) === "all") return;
     open();

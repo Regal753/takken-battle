@@ -11,7 +11,7 @@ const { chromium } = require("playwright");
 const { execFileSync } = require("node:child_process");
 
 const ROOT = process.cwd();
-const CURRENT_VERSION = "20261231-goatcounter-2ccf71bff955";
+const CURRENT_VERSION = "20270101-quest-ux-8062f219d0f3";
 const OLD_VERSION = "20260822-controlled-old-runtime";
 const SAVE_KEY = "takken-battle-study-clean-v2-hard";
 const SENTINEL_KEY = "takken-pwa-upgrade-sentinel";
@@ -24,6 +24,29 @@ if (legacyRef) assert.match(legacyRef, /^[0-9a-f]{7,40}$/);
 const legacyVersion = legacyRef
   ? execFileSync("git", ["show", `${legacyRef}:service-worker.js`], { encoding: "utf8" }).match(/const VERSION = "([^"]+)";/)[1] : "";
 const legacyBodies = new Map();
+
+// Fetch the fixture before navigation. Starting a Git process synchronously for
+// every asset can take longer on Windows than the entire browser timeout.
+if (legacyRef) {
+  const paths = execFileSync("git", ["ls-tree", "-rz", "--name-only", legacyRef], { encoding: "utf8" })
+    .split("\0").filter(file => /^(?!Audit-)(?:[^/]+|(?:assets|rules)\/.+)\.(?:css|js|html|json|webmanifest|svg|png|webp|woff2)$/.test(file));
+  const batch = execFileSync("git", ["cat-file", "--batch"], {
+    input: paths.map(file => `${legacyRef}:${file}\n`).join(""), maxBuffer: 64 * 1024 * 1024
+  });
+  let offset = 0;
+  for (const file of paths) {
+    const end = batch.indexOf(10, offset);
+    const header = batch.toString("ascii", offset, end);
+    assert.match(header, /^[0-9a-f]+ blob \d+$/, `unreadable legacy asset: ${file}`);
+    offset = end + 1;
+    const body = batch.subarray(offset, offset + Number(header.split(" ")[2]));
+    offset += body.length;
+    assert.equal(batch[offset++], 10, `truncated legacy asset: ${file}`);
+    legacyBodies.set(file, /\.(?:js|css|html|json|webmanifest|svg)$/.test(file)
+      ? Buffer.from(body.toString("utf8").replaceAll(legacyVersion, OLD_VERSION), "utf8") : body);
+  }
+  assert.equal(offset, batch.length);
+}
 
 function startVersionedServer(root) {
   let release = "old";
@@ -47,13 +70,7 @@ function startVersionedServer(root) {
     fs.readFile(target, (error, body) => {
       if (error) { response.writeHead(404); response.end("not found"); return; }
       if (release === "old" && legacyRef) {
-        if (!legacyBodies.has(relative)) {
-          let historical = execFileSync("git", ["show", `${legacyRef}:${relative}`], { maxBuffer: 8 * 1024 * 1024 });
-          if (/\.(?:js|css|html|json|webmanifest|svg)$/.test(relative)) {
-            historical = Buffer.from(historical.toString("utf8").replaceAll(legacyVersion, OLD_VERSION), "utf8");
-          }
-          legacyBodies.set(relative, historical);
-        }
+        assert.ok(legacyBodies.has(relative), `missing historical asset: ${relative}`);
         body = legacyBodies.get(relative);
       } else if (release === "old" && (relative === "pwa-runtime.js" || relative === "service-worker.js")) {
         body = Buffer.from(body.toString("utf8").replaceAll(CURRENT_VERSION, OLD_VERSION), "utf8");

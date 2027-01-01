@@ -1,20 +1,16 @@
 "use strict";
 
-// 解答の手触り（効果音・正解の弾み・連続正解の声かけ・連続日数・フリーズ・結果カード）。
-// 学習内容と保存セーブには触れない。音はWeb Audio APIで合成し、外部素材を使わない。
-// 端末設定（ミュート・日別の手触り記録・フリーズ）は主セーブと別のキーへ置き、読めなくても学習は止めない。
+// 音はローカル合成。ミュートと連続記録は学習の主セーブから分離。
 (function exposeFeel(root) {
   const VERSION = 2;
   const STORAGE_KEY = "takken-battle-feel-v1";
   const DAY_LIMIT = 45;
-  // 連続日数に使う「学習した日」と「フリーズで守った日」は、日別の集計（45日分）とは別に長く残す。
-  // 集計と同じ45日で切ると、ドリルだけの日やフリーズの日が古くなった時点で連続が途切れて見えるため。
+  // 45日の集計を超えても連続記録は保持。
   const STREAK_DAY_LIMIT = 1100;
   const RESULT_EVERY = 10;
   const FREEZE_MAX = 2;
   const FREEZE_EVERY = 7;
   const COMBO_CALLS = [3, 5, 10, 15, 20, 30, 50];
-  // 長調の音階で、連続正解ごとに一段ずつ上がる（8連目で1オクターブ上に到達）。
   const SCALE_STEPS = [0, 2, 4, 5, 7, 9, 11, 12];
   const WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"];
   const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,7 +26,7 @@
     return new Date(Date.UTC(year, month - 1, day + delta)).toISOString().slice(0, 10);
   }
 
-  // 今日か昨日まで途切れずに学習した日数。今日がまだなら昨日までの連続を「未更新」で返す。
+  // 今日が未回答なら昨日まで数える。
   function streakFromDays(dayKeys, today) {
     if (!isDay(today)) return { count: 0, activeToday: false };
     const days = new Set((Array.isArray(dayKeys) ? dayKeys : []).filter(isDay));
@@ -44,7 +40,7 @@
     return { count, activeToday };
   }
 
-  // 休んだ日をフリーズで埋められるか。最後に学習した日から今日までの空白日数がフリーズ以内なら埋める。
+  // 空白日数が残数以内ならまとめてフリーズを使う。
   function bridgeWithFreezes(activeDays, frozenDays, freezes, today) {
     const none = { bridged: [], freezesLeft: Math.max(0, Number(freezes) || 0) };
     if (!isDay(today) || none.freezesLeft === 0) return none;
@@ -65,7 +61,6 @@
     return Boolean(questComplete) || (sessionAnswers > 0 && sessionAnswers % RESULT_EVERY === 0);
   }
 
-  // 連続日数の節目。数字が大きいほど特別な一言にする。
   const STREAK_MILESTONES = [[365, "1年連続！合格まで走り切る習慣になりました。"], [100, "100日連続！ここまで続けた人はそう多くありません。"],
     [50, "50日連続！宅建の範囲を一周できるだけの積み重ねです。"], [30, "30日連続！1か月、毎日解き続けました。"],
     [14, "2週間連続！勉強が生活の一部になってきました。"], [7, "1週間連続！フリーズを1個もらえます。"], [3, "3日連続！三日坊主を越えました。"]];
@@ -78,7 +73,6 @@
     return COMBO_CALLS.includes(combo) ? `${combo}問連続正解！` : "";
   }
 
-  // 今日を含む週（月曜始まり）の7日。
   function weekOf(today) {
     if (!isDay(today)) return [];
     const [year, month, day] = today.split("-").map(Number);
@@ -113,7 +107,7 @@
     return store;
   }
 
-  // JSONバックアップから戻すとき：同じ日は多い方を残し、フリーズで守った日も合わせる。効果音の設定は端末ごと。
+  // 同日は多い方を採用。ミュートは端末ごと。
   function mergeStores(current, incoming) {
     const base = normalizeStore(current);
     if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return base;
@@ -144,11 +138,12 @@
   if (!root || typeof document === "undefined") return;
 
   const reducedMotion = () => root.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  // 自動テスト中は結果カードを自動で開かない（既存の操作検証を塞がないため）。音と弾みは残す。
+  // 一覧の自動操作だけ結果を抑制。
   const automated = () => Boolean(root.navigator?.webdriver);
   let store = readStore();
   let audio = null;
-  let sessionAnswers = 0;
+  let pendingResult = null;
+  let rewardTimer = 0;
   let sessionCombo = 0;
   let lesson = freshLesson();
   let lastDays = [];
@@ -174,84 +169,95 @@
     try {
       root.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     } catch {
-      // 手触りの記録は任意。保存できなくても学習の主セーブには影響しない。
     }
   }
 
   function context() {
     if (store.muted) return null;
-    const AudioContext = root.AudioContext || root.webkitAudioContext;
-    if (!AudioContext) return null;
     try {
-      audio = audio || new AudioContext();
-      if (audio.state === "suspended") audio.resume();
+      const AudioContext = root.AudioContext || root.webkitAudioContext;
+      if (!AudioContext) return null;
+      if (!audio || audio.state === "closed") audio = new AudioContext({ latencyHint: "interactive" });
+      if (audio.state === "suspended" || audio.state === "interrupted") audio.resume().catch(() => {});
+      return audio;
     } catch {
-      audio = null;
+      return null;
     }
-    return audio;
   }
 
-  function tone(ctx, { frequency, start = 0, length = 0.22, type = "triangle", volume = 0.18, slideTo = 0 }) {
-    const at = ctx.currentTime + start;
-    const oscillator = ctx.createOscillator();
-    const gain = ctx.createGain();
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, at);
-    if (slideTo) oscillator.frequency.exponentialRampToValueAtTime(slideTo, at + length);
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(volume, at + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-    oscillator.connect(gain).connect(ctx.destination);
-    oscillator.start(at);
-    oscillator.stop(at + length + 0.02);
-  }
-
-  const arpeggio = (ctx, notes, gap, last, volume = 0.14, start = 0) => notes.forEach((frequency, index) => {
-    tone(ctx, { frequency, start: start + index * gap, length: index === notes.length - 1 ? last : 0.18, volume });
-  });
-
-  const SOUNDS = {
-    correct(ctx, combo) {
-      // 「ポロン」：根音と5度上を短く重ねる。連続正解で音階を一段ずつ上げる。
-      const base = 784 * 2 ** (comboSemitones(combo) / 12);
-      tone(ctx, { frequency: base, length: 0.16, volume: 0.16 });
-      tone(ctx, { frequency: base * 1.5, start: 0.075, length: 0.26, volume: 0.15 });
-      tone(ctx, { frequency: base * 3, start: 0.075, length: 0.18, type: "sine", volume: 0.04 });
-    },
-    wrong(ctx) {
-      tone(ctx, { frequency: 233, length: 0.2, type: "square", volume: 0.05, slideTo: 175 });
-      tone(ctx, { frequency: 175, start: 0.12, length: 0.26, type: "triangle", volume: 0.09, slideTo: 147 });
-    },
-    combo(ctx) {
-      [1568, 2093].forEach((frequency, index) => tone(ctx, { frequency, start: 0.2 + index * 0.06, length: 0.14, type: "sine", volume: 0.07 }));
-    },
-    fanfare(ctx) {
-      arpeggio(ctx, [523, 659, 784, 1047], 0.09, 0.5);
-      tone(ctx, { frequency: 1568, start: 0.27, length: 0.45, type: "sine", volume: 0.05 });
-    },
-    perfect(ctx) {
-      arpeggio(ctx, [523, 659, 784, 1047, 1319], 0.08, 0.6);
-      [2093, 2637, 3136].forEach((frequency, index) => tone(ctx, { frequency, start: 0.42 + index * 0.05, length: 0.2, type: "sine", volume: 0.05 }));
-    },
-    streak(ctx) {
-      tone(ctx, { frequency: 220, length: 0.5, type: "sine", volume: 0.08, slideTo: 880 });
-      arpeggio(ctx, [587, 740, 880], 0.07, 0.55, 0.12, 0.38);
-    },
-    chest(ctx) {
-      [1319, 1568, 2093, 2637].forEach((frequency, index) => {
-        tone(ctx, { frequency, start: 0.18 + index * 0.05, length: 0.16, type: "sine", volume: 0.06 });
-      });
+  // 時刻は毎回同じ起点から予約。短い打音と遅く消える丸い音を別々に作る。
+  function sound(ctx, name, combo = 1) {
+    const now = ctx.currentTime;
+    function voice(hz, offset, length, peak, end = hz, type = "sine") {
+      const start = now + offset;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(hz, start);
+      if (end !== hz) osc.frequency.exponentialRampToValueAtTime(end, start + length * .75);
+      env.gain.setValueAtTime(0, start);
+      env.gain.linearRampToValueAtTime(peak, start + .005);
+      env.gain.exponentialRampToValueAtTime(peak * .28, start + length * .31);
+      env.gain.exponentialRampToValueAtTime(.0001, start + length);
+      osc.connect(env).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + length + .01);
     }
-  };
+    function ping(hz, at, length, level) {
+      voice(hz, at, length, level);
+      voice(hz * 2.014, at, length * .58, level * .21);
+      voice(hz * 3.07, at, .042, level * .13, hz * 2.94);
+    }
+    switch (name) {
+      case "select":
+        voice(570, 0, .064, .062, 860);
+        voice(1180, 0, .036, .023, 770);
+        break;
+      case "correct": {
+        const base = 658 * 2 ** (comboSemitones(combo) / 24);
+        ping(base, 0, .19, .154);
+        ping(base * 1.335, .084, .34, .175);
+        voice(base * .667, .084, .23, .051);
+        break;
+      }
+      case "wrong":
+        voice(342, 0, .155, .133, 290, "triangle");
+        voice(669, 0, .13, .042, 560);
+        voice(245, .103, .255, .136, 196, "triangle");
+        voice(490, .107, .18, .057, 398);
+        break;
+      case "combo": {
+        const hits = combo >= 10 ? 4 : combo >= 5 ? 3 : 1;
+        for (let i = 0; i < hits; i++) ping(1130 + i * 213, .205 + i * .048, .2, .073);
+        break;
+      }
+      case "streak":
+        voice(236, 0, .29, .095, 844);
+        ping(628, .125, .35, .13);
+        ping(943, .248, .46, .14);
+        break;
+      case "chest":
+        ping(1410, .25, .14, .06);
+        ping(1812, .31, .22, .065);
+        break;
+      case "perfect":
+        voice(419, 0, .29, .095, 1290);
+        ping(1660, .41, .24, .085);
+        ping(2080, .48, .28, .072);
+        // 満点のときだけ同じ達成音にきらめきを重ねる。
+      case "fanfare":
+        ping(554, 0, .28, .14);
+        ping(831, .108, .3, .135);
+        ping(1110, .228, .5, .145);
+        voice(698, .228, .45, .068);
+        break;
+    }
+  }
 
   function play(name, value) {
     const ctx = context();
     if (!ctx) return;
-    try {
-      SOUNDS[name](ctx, value);
-    } catch {
-      // 音が鳴らない端末でも解答処理は続ける。
-    }
+    try { sound(ctx, name, value); } catch { /* 無音の端末でも学習を続ける。 */ }
   }
 
   function pulse(correct) {
@@ -304,7 +310,7 @@
     return [...new Set([...activeDays(), ...store.frozen])];
   }
 
-  // 表示用：休んだ日をフリーズで守れるなら、まだ使っていなくても連続を生きているとみなす。
+  // 未消費のフリーズも表示に反映。
   function currentStreak() {
     const projected = bridgeWithFreezes(activeDays(), store.frozen, store.freezes, lastToday);
     const streak = streakFromDays([...coveredDays(), ...projected.bridged], lastToday);
@@ -331,7 +337,6 @@
     renderStreak();
   }
 
-  // 今日の最初の解答で、休んだ日をフリーズで埋め、7日ごとにフリーズを1個もらう。
   function settleStreak(today) {
     const bridge = bridgeWithFreezes(activeDays().filter((day) => day !== today), store.frozen, store.freezes, today);
     if (bridge.bridged.length) {
@@ -349,6 +354,7 @@
   }
 
   function renderSoundToggle() {
+    document.querySelector("#questSoundSetting")?.setAttribute("aria-checked", String(!store.muted));
     const button = document.querySelector("#feelSoundToggle");
     if (!button) return;
     button.setAttribute("aria-pressed", String(!store.muted));
@@ -365,10 +371,11 @@
   function closeResult() {
     if (!resultCard) return;
     lessonMark = Date.now();
+    resultCard.close?.();
     resultCard.remove();
     resultCard = null;
     document.removeEventListener("keydown", onResultKey, true);
-    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    if (returnFocus?.isConnected && !returnFocus.disabled) returnFocus.focus({ preventScroll: true });
     returnFocus = null;
   }
 
@@ -408,12 +415,15 @@
     const covered = new Set(activeDays());
     const frozen = new Set(store.frozen);
     const row = el("div", "feel-week");
-    row.setAttribute("aria-hidden", "true");
+    row.setAttribute("role", "list");
     weekOf(lastToday).forEach(({ label, day }) => {
       const cell = el("span", "feel-week-day");
       cell.dataset.state = covered.has(day) ? "done" : frozen.has(day) ? "frozen" : day > lastToday ? "future" : "missed";
       cell.dataset.today = String(day === lastToday);
-      cell.append(el("i", "", covered.has(day) ? "🔥" : frozen.has(day) ? "🧊" : ""), el("b", "", label));
+      cell.setAttribute("role", "listitem");
+      cell.setAttribute("aria-label", `${label}曜日、${covered.has(day) ? "学習済み" : frozen.has(day) ? "フリーズ" : day > lastToday ? "これから" : "未学習"}`);
+      if (day === lastToday) cell.setAttribute("aria-current", "date");
+      cell.append(el("i", "", covered.has(day) ? "✓" : frozen.has(day) ? "❄" : ""), el("b", "", label));
       row.append(cell);
     });
     return row;
@@ -421,7 +431,8 @@
 
   function streakPanel(streak, settle) {
     const panel = el("div", "feel-result-panel feel-streak-panel");
-    const flame = el("div", "feel-streak-flame", "🔥");
+    const flame = el("div", "feel-streak-flame");
+    flame.innerHTML = '<svg viewBox="0 0 40 44"><use href="#q-flame"/></svg>';
     flame.setAttribute("aria-hidden", "true");
     const number = el("strong", "feel-streak-number", String(Math.max(0, streak.count - 1)));
     const title = el("h2", "", "");
@@ -441,10 +452,8 @@
     return panel;
   }
 
-  function statsPanel({ questComplete, progression }) {
+  function statsPanel({ questComplete, progression, perfect, lesson, seconds }) {
     const accuracy = lesson.answers ? Math.round((lesson.correct / lesson.answers) * 100) : 0;
-    const perfect = lesson.answers >= 3 && lesson.correct === lesson.answers;
-    const seconds = lesson.startedAt ? Math.max(1, Math.round((Date.now() - lesson.startedAt) / 1000)) : 0;
     const panel = el("div", `feel-result-panel${perfect ? " is-perfect" : ""}`);
     const title = el("h2", "", perfect ? "パーフェクト！" : questComplete ? "今日のクエスト完走！" : `${lesson.answers}問クリア！`);
     title.id = "feelResultTitle";
@@ -461,10 +470,14 @@
       stats.append(box);
       countUp(amount, value, 0, format);
     };
-    stat("獲得EXP", lesson.xp, "", "xp");
+    if (lesson.xp) stat("獲得EXP", lesson.xp, "", "xp");
+    else stat("正解数", lesson.correct, `/${lesson.answers}`, "xp");
     stat("時間", seconds, "", "time", clock);
     stat("正答率", accuracy, "%", "accuracy");
-    panel.append(title, sub, stats);
+    const guide = el("div", "feel-guide");
+    guide.setAttribute("aria-hidden", "true");
+    guide.innerHTML = '<svg viewBox="0 0 192 170"><use href="#q-guide"/></svg>';
+    panel.append(guide, title, sub, stats);
     const streak = currentStreak();
     const streakLine = el("p", "feel-result-streak", `🔥 ${streak.count}日連続　🧊 フリーズ ${store.freezes}/${FREEZE_MAX}`);
     panel.append(streakLine);
@@ -484,7 +497,7 @@
       box.append(el("strong", "", `宝箱の豆知識｜${tip.title}`), document.createElement("br"), tip.text);
       panel.append(box);
     }
-    return { panel, perfect };
+    return panel;
   }
 
   function mountPanel(card, panel, onContinue) {
@@ -498,7 +511,7 @@
 
   function showResult({ questComplete, progression, settle }) {
     closeResult();
-    const card = el("div", "feel-result");
+    const card = el("dialog", "feel-result");
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", "true");
     card.setAttribute("aria-labelledby", "feelResultTitle");
@@ -506,15 +519,21 @@
     returnFocus = document.activeElement;
     document.body.append(card);
     resultCard = card;
+    if (card.showModal) card.showModal();
+    else card.setAttribute("open", "");
     document.addEventListener("keydown", onResultKey, true);
-    const stats = statsPanel({ questComplete, progression });
-    if (stats.perfect) root.TAKKEN_QUEST_MAP?.check({ perfect: true, combo: sessionCombo, streak: currentStreak().count, frozenDays: store.frozen.length, today: lastToday });
+    const completed = lesson;
+    const seconds = Math.max(1, Math.round((Date.now() - completed.startedAt) / 1000));
+    const perfect = completed.answers >= 3 && completed.correct === completed.answers;
+    lesson = freshLesson();
+    renderLessonBar();
+    if (perfect) root.TAKKEN_QUEST_MAP?.check({ perfect: true, combo: sessionCombo, streak: currentStreak().count, frozenDays: store.frozen.length, today: lastToday });
+    // 数値アニメーションは表示直前に作る。連続記録を読んでいる間に裏で止めない。
     const showStats = () => {
-      mountPanel(card, stats.panel, closeResult);
-      play(stats.perfect ? "perfect" : "fanfare");
+      mountPanel(card, statsPanel({ questComplete, progression, perfect, lesson: completed, seconds }), closeResult);
+      play(perfect ? "perfect" : "fanfare");
     };
     const streak = currentStreak();
-    // デュオリンゴの「連続記録」画面にならい、その日の最初の区切りだけ連続日数を大きく見せる。
     if (streak.activeToday && store.streakShownDay !== lastToday) {
       store.streakShownDay = lastToday;
       writeStore();
@@ -523,19 +542,34 @@
     } else {
       showStats();
     }
-    lesson = freshLesson();
-    renderLessonBar();
   }
 
-  // 保存が成功した解答の直後だけ呼ぶ。時間演習（模試）では正誤を伏せるため呼ばない。
+  function finishResult(complete = false) {
+    if (!pendingResult) {
+      if (complete) {
+        root.clearTimeout(rewardTimer);
+        play("fanfare");
+      }
+      return;
+    }
+    const result = pendingResult;
+    pendingResult = null;
+    showResult(result);
+  }
+
+  // 保存成功時のみ。模試は対象外。
   function onAnswer({ correct, xp = 0, levelUp = false, chestOpened = false, questComplete = false,
     progression = null, adventureDays = null, today = "", anchor = null, combo = null } = {}) {
     const isCorrect = correct === true;
     const gained = Math.max(0, Number(xp) || 0);
-    sessionAnswers += 1;
-    // 通常問題は画面のCOMBO表示と同じ数で音程と声かけを決める。ほかの演習はこの画面を開いている間の連続正解。
+    if (pendingResult) {
+      pendingResult = null;
+      lesson = freshLesson();
+      lessonMark = Date.now();
+    }
+    root.clearTimeout(rewardTimer);
+    // 単元の連続数は本体に合わせる。
     sessionCombo = Number.isInteger(combo) && combo >= 0 ? combo : (isCorrect ? sessionCombo + 1 : 0);
-    // 最初の1問を考えた時間も含める（放置した時間を数えないよう3分で頭打ち）。
     if (!lesson.startedAt) lesson.startedAt = Date.now() - Math.min(FIRST_QUESTION_CAP_MS, Date.now() - lessonMark);
     lesson.answers += 1;
     lesson.correct += isCorrect ? 1 : 0;
@@ -556,17 +590,22 @@
     }
     renderStreak();
     renderLessonBar();
-    const resultDue = !automated() && shouldShowResult({ sessionAnswers: lesson.answers, questComplete });
+    const inLesson = root.TAKKEN_ANSWER_CHECK?.isOn();
+    const resultDue = (inLesson || !automated()) && shouldShowResult({ sessionAnswers: lesson.answers, questComplete });
     play(isCorrect ? "correct" : "wrong", sessionCombo);
     const call = isCorrect ? comboCall(sessionCombo) : "";
     if (call) {
-      play("combo");
-      floatText("feel-combo-call", call, null, null, 1500);
+      play("combo", sessionCombo);
+      if (!inLesson) floatText("feel-combo-call", call, null, null, 1500);
     }
-    if (!resultDue && (levelUp || questComplete)) root.setTimeout(() => play("fanfare"), 260);
-    else if (chestOpened) play("chest");
+    if (inLesson) {
+      const sheet = document.querySelector(".qcheck");
+      if (sheet) sheet.dataset.reward = call || (gained ? `+${gained} EXP` : "");
+    }
+    if (!resultDue && !call && !store.muted && (levelUp || questComplete)) rewardTimer = root.setTimeout(() => play("fanfare"), 350);
+    else if (!call && chestOpened) play("chest");
     pulse(isCorrect);
-    if (isCorrect) popXp(gained, anchor);
+    if (isCorrect && !inLesson) popXp(gained, anchor);
     const streakNow = currentStreak();
     if (isDay(today)) {
       root.TAKKEN_USAGE?.event("study-day", today);
@@ -575,15 +614,18 @@
     }
     root.TAKKEN_QUEST_MAP?.check({ combo: sessionCombo, streak: streakNow.count, frozenDays: store.frozen.length, today });
     if (resultDue) {
-      root.setTimeout(() => showResult({ questComplete, progression, settle }), reducedMotion() ? 0 : 650);
+      pendingResult = { questComplete, progression, settle };
+      // 解説と手応えの入力を終えるまでは、結果で判定の帯を覆わない。
+      if (!inLesson) rewardTimer = root.setTimeout(finishResult, reducedMotion() ? 0 : 650);
     }
   }
 
-  // 全記録リセット後に、消した学習の連続日数やフリーズが別キーから戻らないようにする。効果音の設定は残す。
+  // 全消去でもミュートを保持。
   function clearHistory() {
     store = normalizeStore({ muted: store.muted });
     writeStore();
-    sessionAnswers = 0;
+    pendingResult = null;
+    root.clearTimeout(rewardTimer);
     sessionCombo = 0;
     lesson = freshLesson();
     lastDays = [];
@@ -606,11 +648,17 @@
     store.muted = !store.muted;
     writeStore();
     renderSoundToggle();
-    if (!store.muted) play("correct", 1);
+    if (store.muted) {
+      if (!pendingResult) root.clearTimeout(rewardTimer);
+      const old = audio;
+      audio = null;
+      old?.close?.().catch(() => {});
+    } else play("select");
   }
 
   function bind() {
     document.querySelector("#feelSoundToggle")?.addEventListener("click", toggleSound);
+    document.querySelector("#questSoundSetting")?.addEventListener("click", toggleSound);
     renderSoundToggle();
     renderStreak();
   }
@@ -618,5 +666,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind, { once: true });
   else bind();
 
-  root.TAKKEN_FEEL = { ...api, onAnswer, syncStreak, toggleSound, clearHistory, exportData, importData, isMuted: () => store.muted };
+  root.TAKKEN_FEEL = { ...api, onAnswer, onSelect: () => play("select"), finishResult, weekRow, syncStreak, toggleSound, clearHistory, exportData, importData, isMuted: () => store.muted };
 })(typeof window !== "undefined" ? window : null);
