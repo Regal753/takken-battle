@@ -2837,9 +2837,10 @@
     if (previousExamContentVersion === EXAM_CONTENT_VERSION && input?.questBookmarks) {
       for (const key of Object.keys(REVIEW_LABELS)) {
         const mark = input.questBookmarks[key];
-        if (STUDY_SCOPE_IDS.has(mark?.scope) && (key === "pass" || mark.day === todayKey()) && ORDER.includes(mark.id)) {
+        const open = mark?.open === true && input.questFocus === key && !input.finished;
+        if (STUDY_SCOPE_IDS.has(mark?.scope) && (key === "pass" || mark.day === todayKey() || open) && ORDER.includes(mark.id)) {
           next.questBookmarks[key] = {
-            ...mark, answered: mark.answered?.id === mark.id ? mark.answered : null,
+            ...mark, open, answered: mark.answered?.id === mark.id ? mark.answered : null,
             cut: mark.cut?.id === mark.id ? mark.cut : null
           };
         }
@@ -3080,8 +3081,9 @@
           chapterId: String(questCompletion.chapterId || "")
         }
       : null;
-    if (next.daily?.date !== todayKey() && STUDY_SCOPE_IDS.has(next.daily?.origin?.scope)) {
-      next.studyScope = next.daily.origin.scope;
+    if (next.daily?.date !== todayKey()) {
+      if (openReview(next)) carryReviewDay(next);
+      else if (STUDY_SCOPE_IDS.has(next.daily?.origin?.scope)) next.studyScope = next.daily.origin.scope;
     }
     next.daily = normalizeDailyState(next.daily);
     next.sprint = normalizeSprintState(next.sprint);
@@ -3213,6 +3215,7 @@
       const savedAt = new Date().toISOString();
       const replace = Boolean(options.replace);
       const preserveExposure = Boolean(options.preserveExposure);
+      if (!replace) syncReviewPosition();
       let candidate = state;
       const remote = persisted || syncBaseState || state;
       const requiredUnexposedExamId = String(options.requireUnexposedExamId || "");
@@ -4111,15 +4114,21 @@
       Object.assign(todayQuest, savedDailyQuest());
       return;
     }
-    if (document.body.dataset.questPlay === "chapter" && !isChapterMode() &&
-        !isMockMode() && !isFirstPassMode() && state.daily.planIds.length) {
-      state.daily = { ...createDailyState(), ...reviewPlan(), origin: state.daily.origin, target: state.daily.planIds.length };
-      state.dailyFinishedDate = "";
+    const viewingReview = document.body.dataset.questPlay === "chapter" && !isChapterMode() &&
+      !isMockMode() && !isFirstPassMode();
+    if (openReview(state) || (viewingReview && !state.finished && state.daily.planIds.length)) {
+      carryReviewDay(state);
       Object.assign(todayQuest, savedDailyQuest());
       saveState();
       renderQuestPanel();
       return;
     }
+    if (viewingReview && state.finished) window.TAKKEN_QUEST_HOME?.showHome();
+    if (STUDY_SCOPE_IDS.has(state.daily.origin?.scope)) state.studyScope = state.daily.origin.scope;
+    for (const slot of Object.keys(REVIEW_LABELS)) {
+      if (slot !== "pass" && state.questBookmarks[slot]?.day !== currentDay) delete state.questBookmarks[slot];
+    }
+    if (state.questFocus !== "pass" && Object.hasOwn(REVIEW_LABELS, state.questFocus)) state.questFocus = "";
     state.daily = createDailyState();
     state.dailyFinishedDate = "";
     state.questCompletion = null;
@@ -4258,6 +4267,7 @@
     const warning = $("#questSaveWarning");
     if (warning) {
       warning.hidden = !lastSaveError;
+      $("#questSaveRecovery").hidden = true;
       warning.querySelector("span").textContent = lastSaveError
         ? (saveStoreSession.writeBlocked ? "新しい保存形式を保護中です。アプリを更新してください。"
           : "保存できませんでした。空き容量や別タブを確認し、もう一度操作してください。") : "";
@@ -4979,7 +4989,7 @@
   function updateTrainingVisibility(play) {
     const session = play === "chapter" && isMockMode() && !state.mock.finalized ? state.mock
       : play === "drill" && isRestrictionExamDrill() && drillSlot(state.practicalDrill) ? state.practicalDrill : null;
-    if (!session || session.pausedAt || Boolean(session.hiddenAt) === document.hidden) return;
+    if (!session || Boolean(session.hiddenAt || session.pausedAt) === document.hidden) return;
     const previous = cloneStateForSync(state);
     if (document.hidden) {
       session.hiddenAt = new Date().toISOString();
@@ -5076,6 +5086,51 @@
     return { planIds, planMode, planUnitId, planScope, round };
   }
 
+  function openReview(source) {
+    const slot = source.questFocus;
+    return slot !== "pass" && Object.hasOwn(REVIEW_LABELS, slot) && source.questBookmarks[slot]?.open &&
+      !source.finished && Array.isArray(source.daily?.planIds) && source.daily.planIds.length;
+  }
+
+  // 別タブで日付が変わっても、解説を読んでいるセットだけは前日分の解答を保持する。
+  function carryReviewDay(source) {
+    const { planIds, planMode, planUnitId, planScope, origin, date } = source.daily;
+    const round = source.daily.round || {};
+    if (!source.daily.round) {
+      for (const id of planIds) {
+        const stats = source.questionStats?.[id];
+        if (stats && localDateKey(latestAt(stats.lastAnsweredAt, stats.centralLastAnsweredAt)) === date) {
+          round[id] = localDateKey(latestAt(stats.lastCorrectAt, stats.centralLastCorrectAt)) === date;
+        }
+      }
+    }
+    const plan = { planIds, planMode, planUnitId, planScope, round };
+    source.daily = { ...createDailyState(), ...plan, origin, target: planIds.length };
+    source.dailyFinishedDate = "";
+    const mark = source.questBookmarks[source.questFocus];
+    if (mark) Object.assign(mark, { plan, day: source.daily.date });
+  }
+
+  function rememberReview(slot, open) {
+    if (state.finished) delete state.questBookmarks[slot];
+    else state.questBookmarks[slot] = {
+      id: currentId(), answered: state.answered, cut: state.activeCutCheck, scope: state.studyScope,
+      day: state.daily.date, open, plan: slot === "pass" ? null : reviewPlan()
+    };
+  }
+
+  function syncReviewPosition() {
+    const slot = state.questFocus;
+    const reviewing = Object.hasOwn(REVIEW_LABELS, slot) && !isChapterMode() && !isMockMode();
+    for (const key of Object.keys(REVIEW_LABELS)) {
+      if (!state.questBookmarks[key]?.open || (reviewing && key === slot)) continue;
+      state.questBookmarks[key].open = false;
+      if (!reviewing || slot === "pass" || slot === "daily") restoreDaily();
+    }
+    if (!reviewing || (state.questBookmarks[slot] && !state.questBookmarks[slot].open)) return;
+    if (slot === "pass" ? isFirstPassMode() : state.daily.planIds.includes(currentId())) rememberReview(slot, true);
+  }
+
   function originalPlan() {
     return state.daily.origin || { ...reviewPlan(), date: state.daily.date, scope: state.studyScope, finished: state.dailyFinishedDate };
   }
@@ -5097,14 +5152,11 @@
     Object.assign(todayQuest, savedDailyQuest());
   }
 
-  function pauseQuest(play, page) {
+  function prepareQuestPause(play, page) {
     const drill = state.practicalDrill;
     const inMock = isMockMode();
     const inCalc = page === "calculationDrillPanel";
     const timed = isRestrictionExamDrill(drill) && drillSlot(drill) && !drill.pausedAt;
-    // 別タブで開いただけなら、進行中の計時を止めない。
-    if (!play && !inCalc && !(inMock && state.mock.finalized)) return true;
-    const previous = cloneStateForSync(state);
     if (play) {
       const draft = window.TAKKEN_ANSWER_CHECK?.pendingText();
       const key = choiceKey(play);
@@ -5126,13 +5178,7 @@
       rememberChapter();
       const slot = state.chapterModeId || (isFirstPassMode() ? "pass" :
         state.daily.origin && Object.hasOwn(REVIEW_LABELS, state.questFocus) ? state.questFocus : "daily");
-      if (!state.chapterModeId) {
-        if (state.finished) delete state.questBookmarks[slot];
-        else state.questBookmarks[slot] = {
-          id: currentId(), answered: state.answered, cut: state.activeCutCheck, scope: state.studyScope, day: todayKey(),
-          plan: slot === "pass" ? null : reviewPlan()
-        };
-      }
+      if (!state.chapterModeId) rememberReview(slot, false);
       if (!state.finished) state.questFocus = slot;
       else if (state.questFocus === slot) state.questFocus = "";
       restoreDaily();
@@ -5141,9 +5187,46 @@
     } else if (inCalc && ["active", "retry"].includes(state.calculationDrill.stage)) {
       state.questFocus = "calculation";
     }
-    if (!saveState()) {
+  }
+
+  function showQuestRecovery(message) {
+    const warning = $("#questSaveWarning");
+    warning.querySelector("span").textContent = message;
+    $("#questSaveRecovery").hidden = false;
+    warning.hidden = false;
+  }
+
+  // 容量不足・競合時は、退避用のコピーだけを中断状態にして書き出す。
+  function downloadQuestRecovery() {
+    if (!lastSaveError || saveStoreSession.writeBlocked) return;
+    const { questPlay, questPage } = document.body.dataset;
+    const previous = state;
+    const plan = { ...todayQuest };
+    try {
+      state = cloneStateForSync(previous);
+      if (questPlay || questPage === "calculationDrillPanel") prepareQuestPause(questPlay, questPage);
+      downloadSaveBackupAsset(createSaveBackupAsset());
+      showQuestRecovery("JSONのダウンロードを開始しました。端末には自動保存されていません。");
+    } catch (error) {
+      showQuestRecovery("JSONを作成できませんでした。" + error.message);
+    } finally {
+      state = previous;
+      Object.assign(todayQuest, plan);
+    }
+  }
+
+  function pauseQuest(play, page, temporary = false) {
+    const inMock = isMockMode();
+    // 別タブで開いただけなら、進行中の計時を止めない。
+    if (!play && page !== "calculationDrillPanel" && !(inMock && state.mock.finalized)) return true;
+    const previous = cloneStateForSync(state);
+    prepareQuestPause(play, page);
+    if (!temporary && !saveState()) {
       state = previous;
       if (previous.daily.origin) Object.assign(todayQuest, savedDailyQuest());
+      if (!saveStoreSession.writeBlocked) {
+        showQuestRecovery("保存できません。もう一度戻るか、JSONで進捗を残せます。一時中断中にタブを閉じると未保存分が消えます。");
+      }
       return false;
     }
     if (previous.daily.origin && play === "chapter") render();
@@ -12632,7 +12715,7 @@
       return;
     }
     if (isChapterMode() && state.finished) {
-      showChapterFinished();
+      showChapterFinished(null, { persist: false });
       return;
     }
     const completion = activeQuestCompletion();
@@ -14755,6 +14838,7 @@
 
   function startDailyQuest(slot = "daily") {
     if (state.officialExamSession && resumeActiveLearningSession()) return;
+    if (slot === "daily") restoreDaily();
     if (resumeReview(slot)) return;
     rememberChapter();
     state.runMode = "quest";
@@ -16422,11 +16506,11 @@
       if (play && before !== choiceKey(play)) {
         window.TAKKEN_QUEST_HOME.showHome();
         const warning = $("#questSaveWarning");
+        $("#questSaveRecovery").hidden = true;
         warning.querySelector("span").textContent = "別タブで学習が進みました。続きはホームから再開できます。";
         warning.hidden = false;
-      } else if (play === "drill" && state.practicalDrill.pausedAt) {
-        resumeTimer(state.practicalDrill);
-        saveState();
+      } else if (play && !document.hidden) {
+        updateTrainingVisibility(play);
       }
       renderCurrentView();
     } catch (error) {
@@ -16594,6 +16678,15 @@
       elements.publicModeNote?.querySelector("summary")?.focus({ preventScroll: true });
     });
     elements.saveExportButton?.addEventListener("click", exportSaveBackup);
+    $("#questSaveBackup").addEventListener("click", downloadQuestRecovery);
+    $("#questTempHome").addEventListener("click", () => {
+      if (!lastSaveError || saveStoreSession.writeBlocked) return;
+      const { questPlay, questPage } = document.body.dataset;
+      if (!questPlay && questPage !== "calculationDrillPanel") return;
+      pauseQuest(questPlay, questPage, true);
+      window.TAKKEN_QUEST_HOME.showHome();
+      showQuestRecovery("このタブで一時中断中です。閉じる前にJSONを保存してください。");
+    });
     elements.saveShareButton?.addEventListener("click", shareSaveTransfer);
     elements.saveRestorePreviousButton?.addEventListener("click", restorePreviousSave);
     document.querySelectorAll("[data-restore-backup]").forEach(button => button.addEventListener("click", restorePreviousSave));

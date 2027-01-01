@@ -229,6 +229,15 @@ body[data-quest-page="todayCommandPanel"] .mission-step small { font-size: 12px;
 }
 .quest-home-tabs svg { width: 30px; height: 30px; }
 .quest-home-tabs [aria-current] { background: #e0f6ff; border-color: #86dbfe; color: #0879af; }
+@media (max-width: 273px) {
+  .quest-home-tabs { justify-content: flex-start; overflow-x: auto; }
+}
+@media (max-width: 939px) {
+  html:has(body[data-quest-view="home"]) { scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+html:has(body:is([data-quest-view="page"], [data-quest-view="play"])) {
+  scroll-padding-top: calc(74px + env(safe-area-inset-top));
+}
 
 @media (max-width: 374px) {
   body[data-quest-view="home"] { --q-width: calc(100% - 24px); }
@@ -355,7 +364,15 @@ body[data-quest-view="play"] .app-root { display: block; min-height: calc(100svh
   width: min(500px, 94%); padding: 10px 8px 10px 14px; border: 2px solid #ffb8b8; border-radius: 15px;
   color: #9e202a; background: #fff2f3; font: bold 14px/1.5 var(--q-round); box-shadow: 0 5px 16px #173e5520;
 }
-#questSaveWarning button { flex: none; width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 22px; }
+#questSaveWarning { flex-wrap: wrap; max-height: calc(96dvh - 62px - env(safe-area-inset-top)); overflow: auto; }
+#questSaveWarning > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#questSaveWarning > button { flex: none; width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 22px; }
+#questSaveRecovery:not([hidden]) { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+#questSaveRecovery button {
+  flex: auto; min-height: 44px; padding: 5px 8px; color: inherit; background: white;
+  border: 2px solid #ecabb2; border-radius: 12px; font: inherit; cursor: pointer;
+}
+body:not([data-quest-play]):not([data-quest-page="calculationDrillPanel"]) #questTempHome { display: none; }
 .quest-stage:not([hidden]) {
   display: flex; align-items: center; gap: 12px; width: min(760px, 100%); margin: 0 auto; padding: 2px 18px 4px;
 }
@@ -864,13 +881,16 @@ body.qcheck-on :is(#practicalDrillFeedback, #feedbackBox) { scroll-margin-top: 6
 }
 @media (max-height: 440px) {
   .qcheck { padding-block: 6px calc(11px + env(safe-area-inset-bottom)); }
-  .qcheck-inner { display: flex; align-items: center; gap: 10px; }
-  .qcheck-result { margin: 0; flex: 1; }
-  .qcheck-actions { margin-left: auto; }
-  .qcheck-btn { flex: auto; min-width: 100px; padding: 5px 10px; font-size: 15px; min-height: 44px; }
+  .qcheck-btn { padding: 5px 10px; font-size: 15px; min-height: 44px; }
   .qcheck-verdict { font-size: 18px; }
   .qcheck-mark { width: 28px; height: 28px; }
   .qcheck-answer { max-height: 15vh; margin: 0; font-size: 14px; }
+}
+@media (max-height: 440px) and (min-width: 560px) {
+  .qcheck-inner { display: flex; align-items: center; gap: 10px; }
+  .qcheck-result { margin: 0; flex: 1; }
+  .qcheck-actions { margin-left: auto; }
+  .qcheck-btn { flex: auto; min-width: 100px; }
 }
 
 /* 週間カレンダーはホームと連続記録で保存済みの同じ日付を使う。 */

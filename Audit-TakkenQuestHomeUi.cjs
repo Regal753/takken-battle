@@ -344,6 +344,28 @@ async function auditResumeFlows(browser, base) {
     await page.locator("#calculationDrillConfidence").waitFor();
     assert.deepEqual((await saved()).calculationDrill, correct);
     await noOverflow(page, "resumed calculation");
+    // 保存失敗が続いても、元のデータに触れずに退避して設定へ進める。
+    await page.evaluate((storageKey) => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (id, value) {
+        if (id === storageKey) throw new DOMException("test", "QuotaExceededError");
+        return setItem.call(this, id, value);
+      };
+    }, key);
+    const beforeFailure = await saved();
+    await tap("#questPageBack");
+    await page.locator("#questSaveRecovery").waitFor();
+    const [download] = await Promise.all([page.waitForEvent("download"), tap("#questSaveBackup")]);
+    const recovered = JSON.parse(fs.readFileSync(await download.path(), "utf8")).state;
+    assert.deepEqual(recovered.calculationDrill, correct);
+    assert.equal(recovered.questFocus, "calculation");
+    assert.equal((await screen(page)).page, "calculationDrillPanel");
+    await tap("#questTempHome");
+    await page.locator("#questHomeStart").waitFor();
+    await tap("#questSaveWarning > button");
+    await tap('#questHome [data-home-nav="settings"]');
+    await page.locator("#saveExportButton").waitFor();
+    assert.deepEqual(await saved(), beforeFailure);
   } finally {
     await context.close();
   }
@@ -403,6 +425,10 @@ async function auditReviewPlans(browser, base) {
     assert.equal(await question(), "b020");
     await advance();
     assert.equal(await question(), "b040", "改正2問の2問目は次の単元へ逸れない");
+    const liveMark = (await saved()).questBookmarks.lawGate;
+    assert.equal(liveMark?.id, "b040", "画面を閉じる前に2問目の位置を保存する");
+    assert.equal(liveMark.open, true);
+    assert.deepEqual(liveMark.plan.planIds, ["b020", "b040"]);
     await grade();
     await tap(".qcheck-primary");
     await page.locator("#dailyResultHomeButton").waitFor();
@@ -491,6 +517,9 @@ async function auditReviewPlans(browser, base) {
     await page.clock.setFixedTime(new Date("2027-01-13T02:00:00Z"));
     await page.waitForFunction((date) => JSON.parse(localStorage["takken-battle-study-clean-v2-hard"]).daily.date !== date, before);
     assert.equal((await saved()).daily.origin.date, before);
+    const carried = await saved();
+    assert.equal(carried.questBookmarks.lawGate.day, carried.daily.date);
+    assert.ok(Object.hasOwn(carried.daily.round, "b020"), "日付をまたいでも直前の解答はそのセットに残る");
     await home();
     const newDay = await saved();
     assert.equal(newDay.studyScope, "rights");
