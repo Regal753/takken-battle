@@ -2828,6 +2828,7 @@
     const previousExamContentVersion = Number(input?.examContentVersion) || 0;
     const hasProgressionV1 = previousProgressionVersion >= 1;
     const next = { ...createState(), ...input };
+    delete next._localHistory;
     next.examProfile = normalizeExamProfile(input?.examProfile);
     next.index = Math.min(Math.max(Number(next.index) || 0, 0), ORDER.length - 1);
     next.step = Number(next.step) || next.attempts || 0;
@@ -3300,9 +3301,12 @@
       }
       candidate.guaranteeAssociationRecovery = createGuaranteeAssociationRecovery(candidate.practicalDrill);
       if (!SAVE_STORE) {
+        if (replace) throw new Error("バックアップ機能が読み込まれていません。");
         localStorage.setItem(STORAGE_ID, JSON.stringify(candidate));
       } else {
         SAVE_STORE.save(localStorage, STORAGE_ID, candidate, {
+          backupSuffix: options.backupSuffix,
+          previousHistory: replace ? learningHistory() : null,
           skipPreviousRotation:
             (initializing && !options.replace) || Boolean(options.skipPreviousRotation) || saveStoreSession.skipPreviousRotation
         });
@@ -3399,6 +3403,17 @@
     return summaries.join("／");
   }
 
+  function learningHistory() {
+    return { feel: FEEL?.exportData?.(), achievements: window.TAKKEN_QUEST_MAP?.unlocked() };
+  }
+
+  function applyLearningHistory(data, message) {
+    const days = !data?.feel || FEEL?.importData?.(data.feel);
+    const awards = !data?.achievements || window.TAKKEN_QUEST_MAP?.importAchievements(data.achievements);
+    if (days && awards) setSaveTransferStatus(message);
+    else setSaveTransferStatus("学習データを移しましたが、連続日または実績を保存できません。空き容量を確認してください。", true);
+  }
+
   function importSavePackage(input, sourceLabel = "セーブファイル") {
     if (!SAVE_TRANSFER) throw new Error("セーブ移行機能を読み込めませんでした。");
     const parsed = SAVE_TRANSFER.validatePackage(input, ORDER);
@@ -3422,18 +3437,10 @@
       return false;
     }
 
-    if (SAVE_STORE?.backupCurrent) {
-      SAVE_STORE.backupCurrent(
-        localStorage,
-        STORAGE_ID,
-        SAVE_STORE.BEFORE_IMPORT_SUFFIX,
-        Date.now()
-      );
-    } else {
-      localStorage.setItem(
-        `${STORAGE_ID}-before-import-${Date.now()}`,
-        JSON.stringify(state)
-      );
+    const { questPlay, questPage } = document.body.dataset;
+    if (questPlay || questPage === "calculationDrillPanel") {
+      if (!pauseQuest(questPlay, questPage)) return false;
+      window.TAKKEN_QUEST_HOME.showHome();
     }
     const imported = parsed.format === SAVE_TRANSFER.PROGRESS_FORMAT
       ? {
@@ -3449,7 +3456,8 @@
       state.officialExamExposure
     );
     applyQuestionBalance();
-    if (!saveState({ replace: true, preserveExposure: true })) {
+    if (PUBLIC_STATIC_MODE && !state.daily.planIds.length) publicTodayQuest(false);
+    if (!saveState({ replace: true, preserveExposure: true, backupSuffix: SAVE_STORE?.BEFORE_IMPORT_SUFFIX })) {
       state = previousState;
       applyQuestionBalance();
       setSaveTransferStatus(
@@ -3460,8 +3468,7 @@
       return false;
     }
     if (PUBLIC_STATIC_MODE) Object.assign(todayQuest, savedDailyQuest());
-    FEEL?.importData?.(input?.feel);
-    setSaveTransferStatus(`引継ぎ完了: ${summary}`);
+    applyLearningHistory(parsed, `引継ぎ完了: ${summary}`);
     render();
     return true;
   }
@@ -3474,13 +3481,9 @@
   }
 
   function createSaveBackupAsset() {
-    const savePackage = SAVE_TRANSFER.createSavePackage(state);
-    // The streak/freeze record lives outside the study save; it rides along beside the
-    // integrity-checked package, and older versions simply ignore the extra field.
-    const feel = FEEL?.exportData?.();
-    const data = feel ? { ...savePackage, feel } : savePackage;
-    SAVE_TRANSFER.validatePackage(data, ORDER);
-    const json = JSON.stringify(data);
+    const savePackage = { ...SAVE_TRANSFER.createSavePackage(state), ...learningHistory() };
+    SAVE_TRANSFER.validatePackage(savePackage, ORDER);
+    const json = JSON.stringify(savePackage);
     const fileName = `takken-battle-save-${todayKey().replace(/-/g, "")}.json`;
     const mimeType = "application/json";
     const blob = new Blob([json], { type: `${mimeType};charset=utf-8` });
@@ -3601,7 +3604,7 @@
 
   async function shareSaveTransfer() {
     try {
-      const savePackage = SAVE_TRANSFER.createSavePackage(state);
+      const savePackage = { ...SAVE_TRANSFER.createSavePackage(state), ...learningHistory() };
       const transferUrl = await SAVE_TRANSFER.createCompressedTransferUrl(savePackage, window.location.href);
       const summary = savePackageSummary(savePackage);
       if (typeof navigator.share === "function") {
@@ -4291,8 +4294,26 @@
       elements.saveRestorePreviousButton.disabled = saveStoreSession.writeBlocked || !canRestore;
     }
     for (const button of document.querySelectorAll("[data-restore-backup]")) {
-      button.hidden = !SAVE_STORE?.latestBackupKey(localStorage, STORAGE_ID, SAVE_STORE[button.dataset.restoreBackup]);
+      const keys = SAVE_STORE?.backupKeys(localStorage, STORAGE_ID, SAVE_STORE[button.dataset.restoreBackup]) || [];
+      const picker = button.previousElementSibling;
+      const select = picker.querySelector("select");
+      button.hidden = !keys.length;
       button.disabled = saveStoreSession.writeBlocked;
+      picker.hidden = keys.length < 2;
+      select.disabled = button.disabled;
+      if (select.dataset.keys === keys.join("|")) continue;
+      select.dataset.keys = keys.join("|");
+      select.replaceChildren(...keys.map((key, index) => {
+        const date = new Date(Number(key.split("-").pop()));
+        const stamp = date.toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        let progress = "読み取り不可";
+        try {
+          const item = JSON.parse(localStorage.getItem(key));
+          const count = [item, item.practicalDrill, item.calculationDrill].reduce((n, x) => n + (Number(x?.attempts) || 0), 0);
+          progress = count + "解答";
+        } catch { /* 復元時に形式を確認する。 */ }
+        return new Option(`${index + 1}. ${stamp}・${progress}`, key);
+      }));
     }
     const quotaText = storageEstimate
       ? `・保存領域${Math.round(storageEstimate.ratio * 100)}%`
@@ -4328,7 +4349,11 @@
       if (!SAVE_STORE) throw new Error("直前セーブの復元機能を読み込めませんでした。");
       const suffix = SAVE_STORE[event.currentTarget.dataset.restoreBackup];
       const label = !suffix ? "直前セーブ" : suffix === SAVE_STORE.BEFORE_IMPORT_SUFFIX ? "読み込み前のセーブ" : "復元前のセーブ";
-      const key = suffix && SAVE_STORE.latestBackupKey(localStorage, STORAGE_ID, suffix);
+      const key = suffix && event.currentTarget.previousElementSibling.querySelector("select").value;
+      if (suffix && !SAVE_STORE.backupKeys(localStorage, STORAGE_ID, suffix).includes(key)) {
+        renderSaveProtectionStatus();
+        throw new Error("バックアップの一覧が変わりました。選び直してください。");
+      }
       const previous = suffix ? key && JSON.parse(localStorage.getItem(key)) : SAVE_STORE.getPrevious(localStorage, STORAGE_ID);
       if (!previous) throw new Error("戻せるセーブがありません。");
       if (schemaVersionOfState(previous) > STATE_SCHEMA_VERSION) throw new Error("新しい保存形式です。先にアプリを更新してください。");
@@ -4346,21 +4371,17 @@
       }
       const preservedExposure = normalizeOfficialExamExposure(state.officialExamExposure);
       const previousState = cloneStateForSync(state);
-      SAVE_STORE.backupCurrent(
-        localStorage,
-        STORAGE_ID,
-        SAVE_STORE.BEFORE_RESTORE_SUFFIX,
-        Date.now()
-      );
       state = normalizeState(previous);
       state.officialExamExposure = mergeOfficialExamExposureLedgers(
         preservedExposure,
         state.officialExamExposure
       );
       applyQuestionBalance();
+      if (PUBLIC_STATIC_MODE && !state.daily.planIds.length) publicTodayQuest(false);
       if (!saveState({
         replace: true,
         preserveExposure: true,
+        backupSuffix: SAVE_STORE.BEFORE_RESTORE_SUFFIX,
         skipPreviousRotation: false
       })) {
         state = previousState;
@@ -4369,7 +4390,7 @@
       }
       if (PUBLIC_STATIC_MODE) Object.assign(todayQuest, savedDailyQuest());
       render();
-      setSaveTransferStatus(`${label}へ復元しました: ${summary}`);
+      applyLearningHistory(previous._localHistory, `${label}へ復元しました: ${summary}`);
     } catch (error) {
       setSaveTransferStatus(error?.message || "直前セーブの復元に失敗しました。", true);
     }
@@ -16937,6 +16958,7 @@
   configurePublicStaticMode();
   window.TAKKEN_USAGE_COUNTS?.open();
   void consumeSaveTransferHash();
+  window.addEventListener("hashchange", consumeSaveTransferHash);
   window.setInterval(() => {
     tickSprint();
     tickMockTimer();

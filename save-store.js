@@ -74,6 +74,12 @@
     return removed;
   }
 
+  function nextBackupKey(storage, id, suffix, now) {
+    const prefix = id + suffix;
+    const latest = latestBackupKey(storage, id, suffix);
+    return prefix + Math.max(now, latest ? backupTimestamp(latest, prefix) + 1 : 0);
+  }
+
   function backupCurrent(
     storage,
     storageId,
@@ -86,7 +92,7 @@
     }
     const currentRaw = raw || storage.getItem(storageId) || "";
     if (!currentRaw) return { backupKey: "", removed: [] };
-    const backupKey = `${storageId}${suffix}${now}`;
+    const backupKey = nextBackupKey(storage, storageId, suffix, now);
     storage.setItem(backupKey, currentRaw);
     const removed = pruneBackups(storage, storageId);
     return { backupKey, removed };
@@ -204,7 +210,7 @@
     storage,
     storageId,
     value,
-    { skipPreviousRotation = false } = {}
+    { skipPreviousRotation = false, backupSuffix = "", previousHistory = null } = {}
   ) {
     if (!plainObject(value)) throw new Error("保存する状態がありません。");
     const serialized = JSON.stringify(value);
@@ -238,33 +244,77 @@
         }
       }
     }
-    let previousCreated = false;
-
-    if (!skipPreviousRotation && currentRaw && currentRaw !== serialized) {
-      previousCreated = safeSet(
-        storage,
-        `${storageId}${PREVIOUS_SUFFIX}`,
-        currentRaw
-      );
+    const suffixes = [BEFORE_IMPORT_SUFFIX, BEFORE_RESTORE_SUFFIX];
+    if (backupSuffix && !suffixes.includes(backupSuffix)) throw new Error("未対応のバックアップ種別です。");
+    const previousKey = storageId + PREVIOUS_SUFFIX;
+    const oldPrevious = storage.getItem(previousKey);
+    const removed = [];
+    let previousCreated = false, staged = "";
+    // 容量不足のときだけ各種類の最新と破損原本を保護し、古い自動バックアップを順に退避する。
+    function write(key, raw) {
+      for (;;) {
+        try {
+          storage.setItem(key, raw);
+          return;
+        } catch (error) {
+          if (error.name !== "QuotaExceededError" || !storage.removeItem) throw error;
+          const oldest = suffixes.flatMap(suffix => backupKeys(storage, storageId, suffix)
+            .filter(id => id !== staged).slice(1)
+            .map(id => ({ id, at: backupTimestamp(id, storageId + suffix) })))
+            .sort((a, b) => a.at - b.at)[0];
+          if (!oldest) throw error;
+          const value = storage.getItem(oldest.id);
+          storage.removeItem(oldest.id);
+          if (storage.getItem(oldest.id) != null) throw error;
+          removed.push([oldest.id, value]);
+        }
+      }
     }
-
-    storage.setItem(storageId, serialized);
-    if (storage.getItem(storageId) !== serialized) {
-      throw new Error("端末セーブの書き戻し確認に失敗しました。");
+    try {
+      const snapshot = previousHistory && currentRaw
+        ? JSON.stringify({ ...parsedObject(currentRaw), _localHistory: previousHistory }) : currentRaw;
+      if (currentRaw && backupSuffix) {
+        const key = nextBackupKey(storage, storageId, backupSuffix, Date.now());
+        write(key, snapshot);
+        staged = key;
+      }
+      if (!skipPreviousRotation && currentRaw && currentRaw !== serialized) {
+        if (previousHistory) {
+          write(previousKey, snapshot);
+          previousCreated = true;
+        } else previousCreated = safeSet(storage, previousKey, currentRaw);
+      }
+      write(storageId, serialized);
+      if (storage.getItem(storageId) !== serialized) {
+        throw new Error("端末セーブの書き戻し確認に失敗しました。");
+      }
+    } catch (error) {
+      if (staged) storage.removeItem(staged);
+      if (previousCreated && (previousHistory || removed.length)) {
+        if (oldPrevious == null) storage.removeItem(previousKey);
+        else safeSet(storage, previousKey, oldPrevious);
+      }
+      for (const [key, raw] of removed) safeSet(storage, key, raw);
+      throw error;
     }
+    if (staged) pruneBackups(storage, storageId);
     return {
       serializedChars: serialized.length,
       previousCreated
     };
   }
 
-  function latestBackupKey(storage, storageId, suffix) {
-    if (![BEFORE_IMPORT_SUFFIX, BEFORE_RESTORE_SUFFIX].includes(suffix)) return "";
+  function backupKeys(storage, storageId, suffix) {
+    if (![BEFORE_IMPORT_SUFFIX, BEFORE_RESTORE_SUFFIX].includes(suffix)) return [];
     const prefix = storageId + suffix;
     try {
       return storageKeys(storage).filter(key => key.startsWith(prefix) && backupTimestamp(key, prefix) > 0)
-        .sort((a, b) => backupTimestamp(b, prefix) - backupTimestamp(a, prefix))[0] || "";
-    } catch { return ""; }
+        .sort((a, b) => backupTimestamp(b, prefix) - backupTimestamp(a, prefix));
+    } catch { return []; }
+  }
+
+  function latestBackupKey(storage, storageId, suffix) {
+    return backupKeys(storage, storageId, suffix)[0] || "";
   }
 
   function getPrevious(storage, storageId) {
@@ -300,6 +350,7 @@
     PREVIOUS_SUFFIX,
     TIMESTAMPED_BACKUP_SUFFIXES,
     backupCurrent,
+    backupKeys,
     latestBackupKey,
     getPrevious,
     load,

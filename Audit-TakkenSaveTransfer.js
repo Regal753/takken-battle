@@ -196,8 +196,9 @@ assert.throws(
 );
 
 void (async () => {
+  const history = { feel: { streakDays: ["2026-07-27"], freezes: 2 }, achievements: { first: "2026-07-27" } };
   const compressedUrl = await transfer.createCompressedTransferUrl(
-    savePackage,
+    { ...savePackage, ...history },
     "https://regal753.github.io/takken-battle/?v=compressed#old"
   );
   const parsedCompressedUrl = new URL(compressedUrl);
@@ -209,6 +210,9 @@ void (async () => {
     allowedIds
   );
   assert.equal(compressedState.state.totalXp, 475);
+  assert.deepEqual(compressedState.feel, history.feel);
+  assert.deepEqual(compressedState.achievements, history.achievements);
+  assert.deepEqual(compressedState.integrity, savePackage.integrity);
   assert.equal(compressedState.state.centralProgress.answers, 5);
   assert.equal(compressedState.state.officialExamHistory[0].score, 37);
   assert.equal(compressedState.state.missionLog["2026-07-27"].officialQuestions, true);

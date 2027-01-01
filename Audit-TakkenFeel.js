@@ -105,10 +105,13 @@ assert.match(fs.readFileSync("service-worker.js", "utf8"), /"feel\.js"/, "feel.j
 assert.match(app, /elements\.answerDock\.dataset\.result = mockMode \? "" :/, "timed exams keep a neutral answer dock");
 
 const backupBody = app.slice(app.indexOf("  function createSaveBackupAsset() {"), app.indexOf("  function recordSaveBackup("));
-assert.match(backupBody, /const savePackage = SAVE_TRANSFER\.createSavePackage\(state\);/, "the integrity-checked package stays unchanged");
-assert.match(backupBody, /feel \? \{ \.\.\.savePackage, feel \} : savePackage/, "the feel record rides beside the package, not inside the hashed state");
+assert.ok(backupBody.includes("{ ...SAVE_TRANSFER.createSavePackage(state), ...learningHistory() }"),
+  "the JSON backup carries history alongside the integrity-checked state");
+assert.match(app, /function learningHistory\(\) \{\s*return \{ feel: FEEL\?\.exportData\?\.\(\), achievements:/);
+assert.match(app, /function shareSaveTransfer\(\)[\s\S]*?createSavePackage\(state\), \.\.\.learningHistory\(\)/);
 const importBody = app.slice(app.indexOf("  function importSavePackage("), app.indexOf("  let pendingSaveBackupDownload"));
-assert.ok(importBody.indexOf("saveState({ replace: true, preserveExposure: true })") < importBody.indexOf("FEEL?.importData?.(input?.feel)"),
+const write = importBody.indexOf("saveState({ replace: true, preserveExposure: true,");
+assert.ok(write > 0 && write < importBody.indexOf("applyLearningHistory(parsed,"),
   "the feel record is merged only after the imported study save is written");
 assert.doesNotMatch(app, /combo: nextStreak/, "feedback shares the saved combo across subjects");
 assert.equal(feel.normalizeStore({ combo: 49 }).combo, 49);

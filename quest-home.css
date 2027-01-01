@@ -694,6 +694,12 @@ body[data-quest-page="progress"] .stats-grid > div:nth-child(4) strong { color: 
 body[data-quest-page="progress"] .radio-links { gap: 12px; }
 body[data-quest-page="progress"] .radio-panel { padding: 14px; }
 body[data-quest-page="settings"] .save-transfer-actions { gap: 12px; }
+.save-transfer-actions { flex-wrap: wrap; min-width: 0; }
+.quest-backup-picker:not([hidden]) {
+  flex: 1 0 100%; min-width: 0; display: grid; gap: 6px; padding-top: 10px;
+  border-top: 1px solid #dce6ee; font-size: 14px; font-weight: 800;
+}
+.quest-backup-picker select { width: 100%; min-width: 0; min-height: 44px; padding-inline: 6px; font: inherit; }
 
 body[data-quest-view="page"] .calculation-drill-prompt { font-size: 17px; line-height: 1.8; }
 body[data-quest-view="page"] .calculation-drill-choices button { min-height: 54px; font-size: 16px; }

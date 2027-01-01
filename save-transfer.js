@@ -177,6 +177,8 @@
         version,
         exportedAt: text(input.exportedAt, 64),
         ...(integrity ? { integrity } : {}),
+        ...(plainObject(input.feel) ? { feel: safeClone(input.feel) } : {}),
+        ...(plainObject(input.achievements) ? { achievements: safeClone(input.achievements) } : {}),
         state
       };
     }

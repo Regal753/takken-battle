@@ -175,6 +175,34 @@ assert.deepEqual(recoveredFuture.value, futureState);
 assert.match(recoveredFuture.notice, /直前セーブは新しい保存形式v11/);
 assert.equal(corruptFutureStorage.getItem(id), corruptFuturePrimary);
 assert.equal(corruptFutureStorage.getItem(`${id}${store.PREVIOUS_SUFFIX}`), futureRaw);
+
+// 読み込みを同一時刻に繰り返した場合も、復元する世代を選択できる。
+const multiple = new MemoryStorage({ [id]: legacyRaw });
+const prefix = id + store.BEFORE_IMPORT_SUFFIX;
+for (const n of [1, 2, 3]) store.backupCurrent(multiple, id, store.BEFORE_IMPORT_SUFFIX, 1000, JSON.stringify({ n }));
+assert.deepEqual(store.backupKeys(multiple, id, store.BEFORE_IMPORT_SUFFIX),
+  [prefix + 1002, prefix + 1001, prefix + 1000]);
+const set = multiple.setItem.bind(multiple);
+multiple.setItem = (key, raw) => {
+  if (key === id && multiple.getItem(prefix + 1000)) throw new DOMException("full", "QuotaExceededError");
+  set(key, raw);
+};
+store.save(multiple, id, upgradedState);
+assert.equal(multiple.getItem(prefix + 1000), null);
+assert.equal(multiple.getItem(prefix + 1001), '{"n":2}');
+assert.equal(multiple.getItem(prefix + 1002), '{"n":3}');
+assert.deepEqual(JSON.parse(multiple.getItem(id)), upgradedState);
+
+const snapshot = Object.fromEntries(multiple.values);
+multiple.setItem = (key, raw) => {
+  if (key === id) throw new DOMException("still full", "QuotaExceededError");
+  set(key, raw);
+};
+for (const backupSuffix of [store.BEFORE_IMPORT_SUFFIX, store.BEFORE_RESTORE_SUFFIX]) {
+  assert.throws(() => store.save(multiple, id, newerState, { backupSuffix, previousHistory: { feel: {} } }),
+    /still full/);
+  assert.deepEqual(Object.fromEntries(multiple.values), snapshot, "失敗した読み込みと復元は既存バックアップを維持する");
+}
 assert.equal(
   corruptFutureStorage.getItem(`${id}${store.CORRUPT_SUFFIX}9000`),
   corruptFuturePrimary

@@ -61,12 +61,15 @@
   let mapCard = null;
   let returnFocus = null;
 
+  function validAchievements(raw) {
+    const ids = new Set(ACHIEVEMENTS.map((item) => item.id));
+    return Object.fromEntries(Object.entries(raw && typeof raw === "object" ? raw : {})
+      .filter(([id, day]) => ids.has(id) && typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day)));
+  }
+
   function readUnlocked() {
     try {
-      const raw = JSON.parse(root.localStorage.getItem(STORAGE_KEY) || "null");
-      const ids = new Set(ACHIEVEMENTS.map((item) => item.id));
-      return Object.fromEntries(Object.entries(raw && typeof raw === "object" ? raw : {})
-        .filter(([id, day]) => ids.has(id) && /^\d{4}-\d{2}-\d{2}$/.test(String(day))));
+      return validAchievements(JSON.parse(root.localStorage.getItem(STORAGE_KEY) || "null"));
     } catch {
       return {};
     }
@@ -75,8 +78,10 @@
   function writeUnlocked() {
     try {
       root.localStorage.setItem(STORAGE_KEY, JSON.stringify(unlocked));
+      return true;
     } catch {
       // 実績の記録は任意。保存できなくても学習には影響しない。
+      return false;
     }
   }
 
@@ -282,5 +287,13 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind, { once: true });
   else bind();
 
-  root.TAKKEN_QUEST_MAP = { ...api, check, openMap, closeMap, clearAchievements, unlocked: () => ({ ...unlocked }) };
+  function importAchievements(data) {
+    unlocked = readUnlocked();
+    for (const [id, day] of Object.entries(validAchievements(data))) {
+      if (!unlocked[id] || day < unlocked[id]) unlocked[id] = day;
+    }
+    return writeUnlocked();
+  }
+
+  root.TAKKEN_QUEST_MAP = { ...api, check, openMap, closeMap, clearAchievements, importAchievements, unlocked: readUnlocked };
 })(typeof window !== "undefined" ? window : null);

@@ -175,7 +175,9 @@
   function writeStore() {
     try {
       root.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      return true;
     } catch {
+      return false;
     }
   }
 
@@ -704,9 +706,9 @@
   function importData(incoming) {
     if (!incoming || typeof incoming !== "object") return false;
     store = mergeStores(readStore(), incoming);
-    writeStore();
+    const saved = writeStore();
     renderStreak();
-    return true;
+    return saved;
   }
 
   function toggleSound() {
