@@ -244,6 +244,7 @@
     state.edited = true;
     state.index = choicesOf(kind).indexOf(button);
     if (state.pending && (kind !== "chapter" || root.TAKKEN_QUEST_PROVIDER.canStart())) root.TAKKEN_FEEL?.onSelect();
+    root.TAKKEN_QUEST_PROVIDER.draftChoice(kind, choiceText(state.pending));
     render();
   }
 

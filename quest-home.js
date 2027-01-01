@@ -73,12 +73,12 @@
   }
 
   function primaryAction() {
+    const start = $("#todayCommandStartButton");
     const resume = $('#studyModeNav [data-study-nav="today"]');
-    if (resume && /再開/.test(resume.textContent)) return { button: resume, label: "つづきから再開" };
+    if (resume && start?.dataset.commandAction === "resume") return { button: resume, label: "つづきから再開" };
     if (shown($("#todayCommandMinutesActions"))) return { button: $("#questHomeToday"), label: "学習時間を記録" };
     const review = $("#todaySpacedReviewButton");
     if (shown(review)) return { button: review, label: review.textContent.trim() };
-    const start = $("#todayCommandStartButton");
     if (shown(start)) return { button: start, label: start.textContent.trim() };
     return { button: null, label: "今日の指示を見る" };
   }

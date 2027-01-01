@@ -1088,6 +1088,7 @@
     visibility: updateTrainingVisibility,
     timer: () => isMockMode() && !state.mock.finalized ? mockTimeText() : "",
     choice: (play) => state.questChoices?.[choiceKey(play)],
+    draftChoice,
     choiceKey,
     resume: resumeQuest,
     resumeDrill: () => Boolean(drillSlot(state.practicalDrill) && resumeActiveLearningSession()),
@@ -1327,6 +1328,7 @@
   }
   let isAdvancing = false;
   let advanceTimer;
+  let choiceSaveTimer;
   let isFlushingEvents = false;
   let practicalGroundingDraft = { questionId: "", axes: new Set() };
   let activeDayKey = todayKey();
@@ -2835,13 +2837,18 @@
     next.questChoices = Object.fromEntries(Object.entries(input?.questChoices || {})
       .filter(([key, value]) => key.length < 200 && typeof value === "string" && value.length <= 1000).slice(-60));
     if (previousExamContentVersion === EXAM_CONTENT_VERSION && input?.questBookmarks) {
-      for (const key of Object.keys(REVIEW_LABELS)) {
+      const scopedSlots = [...STUDY_SCOPE_IDS].flatMap((scope) => ["pass/" + scope, "daily/" + scope]);
+      for (const key of [...Object.keys(REVIEW_LABELS), ...scopedSlots]) {
         const mark = input.questBookmarks[key];
+        if (!STUDY_SCOPE_IDS.has(mark?.scope) || !ORDER.includes(mark.id)) continue;
+        const [slot, scope] = key.split("/");
+        if (scope && mark.scope !== scope) continue;
         const open = mark?.open === true && input.questFocus === key && !input.finished;
-        if (STUDY_SCOPE_IDS.has(mark?.scope) && (key === "pass" || mark.day === todayKey() || open) && ORDER.includes(mark.id)) {
+        if ((slot === "pass" || mark.day === todayKey() || open) && eligibleForStudy(mark.id, next.examProfile)) {
           next.questBookmarks[key] = {
             ...mark, open, answered: mark.answered?.id === mark.id ? mark.answered : null,
-            cut: mark.cut?.id === mark.id ? mark.cut : null
+            cut: mark.cut?.id === mark.id ? mark.cut : null,
+            plan: eligiblePlan(mark.plan, next.examProfile)
           };
         }
       }
@@ -3085,7 +3092,9 @@
       if (openReview(next)) carryReviewDay(next);
       else if (STUDY_SCOPE_IDS.has(next.daily?.origin?.scope)) next.studyScope = next.daily.origin.scope;
     }
-    next.daily = normalizeDailyState(next.daily);
+    next.daily = eligiblePlan(normalizeDailyState(next.daily), next.examProfile);
+    if (next.daily.origin) next.daily.origin = eligiblePlan(next.daily.origin, next.examProfile);
+    syncScopedBookmarks(next);
     next.sprint = normalizeSprintState(next.sprint);
     let normalizedQuestionId = ORDER[next.index];
     if (next.runMode === RUN_MODE_MOCK) {
@@ -3215,7 +3224,10 @@
       const savedAt = new Date().toISOString();
       const replace = Boolean(options.replace);
       const preserveExposure = Boolean(options.preserveExposure);
-      if (!replace) syncReviewPosition();
+      if (!replace) {
+        if (isChapterMode() && state.questFocus === state.chapterModeId) rememberChapter(true);
+        syncReviewPosition();
+      }
       let candidate = state;
       const remote = persisted || syncBaseState || state;
       const requiredUnexposedExamId = String(options.requireUnexposedExamId || "");
@@ -3746,7 +3758,7 @@
   function normalizeTodayQuestPayload(payload, source) {
     const sameDate = !payload?.date || payload.date === todayKey();
     const ids = sameDate && Array.isArray(payload?.ids)
-      ? payload.ids.filter((id) => ORDER.includes(id) && QUESTIONS[id]).slice(0, DAILY_TARGET)
+      ? payload.ids.filter((id) => ORDER.includes(id) && QUESTIONS[id] && eligibleForStudy(id)).slice(0, DAILY_TARGET)
       : [];
     const items = Array.isArray(payload?.items) ? payload.items : [];
     return {
@@ -3852,7 +3864,7 @@
 
   function readySpacedRetry(ids = STUDY_ORDER) {
     const day = todayKey();
-    return ids.find((id) => pendingSpacedRetry(id, day) &&
+    return ids.find((id) => eligibleForStudy(id) && pendingSpacedRetry(id, day) &&
       STUDY_ORDER.filter((other) => other !== id && statsFor(other).lastStep > statsFor(id).lastStep &&
         localDateKey(statsFor(other).lastAnsweredAt) === day).length >= SPACED_REVIEW.RETRY_GAP);
   }
@@ -3891,7 +3903,7 @@
       Object.keys(quotas).map((groupId) => [
         groupId,
         CURRICULUM_ORDER
-          .filter((id) => masteryGroupId(id) === groupId)
+          .filter((id) => eligibleForStudy(id) && masteryGroupId(id) === groupId)
           .sort(compareMasteryPriority)
       ])
     );
@@ -3904,7 +3916,7 @@
       .filter(Boolean);
     if (ids.length < DAILY_TARGET) {
       const remainder = CURRICULUM_ORDER
-        .filter((id) => !ids.includes(id))
+        .filter((id) => eligibleForStudy(id) && !ids.includes(id))
         .sort(compareMasteryPriority);
       ids.push(...remainder.slice(0, DAILY_TARGET - ids.length));
     }
@@ -3917,7 +3929,7 @@
       state.daily.planVersion === STUDY_PLAN_VERSION &&
       state.daily.planScope === state.studyScope
     )
-      ? state.daily.planIds.filter((id) => STUDY_ORDER.includes(id) && QUESTIONS[id])
+      ? state.daily.planIds.filter((id) => STUDY_ORDER.includes(id) && QUESTIONS[id] && eligibleForStudy(id))
       : [];
     const unitPlan = state.daily.planMode === "unit" &&
       Boolean(state.daily.planUnitId) &&
@@ -4735,13 +4747,25 @@
     )];
   }
 
+  function eligibleForStudy(id, profile = state.examProfile) {
+    return DAILY_COVERAGE.eligible(QUESTIONS[id], profile);
+  }
+
+  function eligiblePlan(plan, profile) {
+    if (profile !== EXAM_PROFILE_FIVE_EXEMPT || !Array.isArray(plan?.planIds)) return plan;
+    const planIds = plan.planIds.filter((id) => eligibleForStudy(id, profile));
+    if (planIds.length === plan.planIds.length) return plan;
+    return { ...plan, planIds, target: planIds.length || DAILY_TARGET,
+      ...(!planIds.length ? { planMode: "coverage", planUnitId: "" } : {}) };
+  }
+
   function scopeNewIds(scopeId = state.studyScope) {
     const scope = studyScopeConfig(scopeId);
     if (scopeId === "rights") {
       const textbookIds = textbookIdsForSections(scope.newSections);
-      if (textbookIds.length) return textbookIds;
+      if (textbookIds.length) return textbookIds.filter((id) => eligibleForStudy(id));
     }
-    return curriculumIdsForSections(scope.newSections);
+    return curriculumIdsForSections(scope.newSections).filter((id) => eligibleForStudy(id));
   }
 
   function scopeReviewIds(scopeId = state.studyScope) {
@@ -4751,7 +4775,7 @@
     return [
       ...coreIds,
       ...textbookIds.filter((id) => !coreIds.includes(id) && isContacted(id))
-    ];
+    ].filter((id) => eligibleForStudy(id));
   }
 
   function isRetained(id) {
@@ -5062,16 +5086,33 @@
   }
 
   // 単元は問題と解答だけを覚え、経験値・正答数などの集計は巻き戻さない。
-  function rememberChapter() {
+  function rememberChapter(onlyChanged = false) {
     const chapter = chapterModeChapter();
     if (!chapter) return;
     if (state.finished) {
       delete state.questBookmarks[chapter.id];
       return;
     }
+    const mark = state.questBookmarks[chapter.id];
+    if (onlyChanged && mark?.id === currentId() && JSON.stringify([mark.answered, mark.cut]) ===
+        JSON.stringify([state.answered, state.activeCutCheck])) return;
     state.questBookmarks[chapter.id] = {
       id: currentId(), answered: state.answered, cut: state.activeCutCheck, at: Date.now()
     };
+  }
+
+  // 選びかけの候補は採点せずに退避。すぐに確定・移動した場合は通常の保存に任せる。
+  function draftChoice(play, text) {
+    const source = state;
+    const key = choiceKey(play);
+    if (text) state.questChoices[key] = text;
+    else delete state.questChoices[key];
+    window.clearTimeout(choiceSaveTimer);
+    choiceSaveTimer = window.setTimeout(() => {
+      if (state === source && document.body.dataset.questPlay === play && choiceKey(play) === key) {
+        saveState({ skipPreviousRotation: true });
+      }
+    }, 100);
   }
 
   function choiceKey(play) {
@@ -5117,6 +5158,23 @@
       id: currentId(), answered: state.answered, cut: state.activeCutCheck, scope: state.studyScope,
       day: state.daily.date, open, plan: slot === "pass" ? null : reviewPlan()
     };
+  }
+
+  // 一周と日課は選んだ範囲ごとに保管。追加復習で一時的に使う範囲では切り替えない。
+  function syncScopedBookmarks(source) {
+    const scope = source.daily.origin?.scope || source.studyScope;
+    const marks = source.questBookmarks;
+    for (const slot of ["pass", "daily"]) {
+      const mark = marks[slot];
+      if (mark && mark.scope !== scope) {
+        marks[slot + "/" + mark.scope] = { ...mark, open: false };
+        delete marks[slot];
+        if (source.questFocus === slot) source.questFocus = "";
+      }
+      const key = slot + "/" + scope;
+      if (!marks[slot] && marks[key]) marks[slot] = marks[key];
+      delete marks[key];
+    }
   }
 
   function syncReviewPosition() {
@@ -7211,7 +7269,20 @@
     const unitId = button?.dataset?.unitId || "";
     if (action === "unit") {
       const chapterIndex = CURRICULUM_CHAPTERS.findIndex((chapter) => chapter.id === unitId);
-      if (chapterIndex >= 0) selectChapter(chapterIndex, { fromPath });
+      if (chapterIndex < 0) return;
+      // 読後セットの結果からは、ボタンに示した未接触分だけを次のセットにする。
+      if (button.id === "chapterNextButton" && document.body.dataset.questView && state.questCompletion?.kind === "unit") {
+        const previous = cloneStateForSync(state);
+        const ids = prepareFoundationUnitPlan(CURRICULUM_CHAPTERS[chapterIndex]);
+        state.questFocus = "daily";
+        Object.assign(todayQuest, savedDailyQuest());
+        if (!goToQuestion(ids.find((id) => !isContacted(id)) || ids[0])) {
+          state = previous;
+          Object.assign(todayQuest, savedDailyQuest());
+        }
+        return;
+      }
+      selectChapter(chapterIndex, { fromPath: fromPath || Boolean(document.body.dataset.questView) });
       elements.quizCard?.scrollIntoView({ block: "start", behavior: "smooth" });
       return;
     }
@@ -7735,6 +7806,8 @@
       return notice("保存できなかったため、変更を取り消しました。");
     }
     elements.examProfileNotice.textContent = "";
+    if (PUBLIC_STATIC_MODE) Object.assign(todayQuest, state.daily.planIds.length ? savedDailyQuest() : publicTodayQuest(false));
+    renderQuestPanel();
     renderPassPlan();
     renderBusinessKnock();
     setTodayCommandStatus(
@@ -8732,7 +8805,7 @@
 
   function weakIds() {
     return STUDY_ORDER
-      .filter((id) => weaknessScore(id) > 0)
+      .filter((id) => eligibleForStudy(id) && weaknessScore(id) > 0)
       .sort((a, b) => {
         const scoreDiff = weaknessScore(b) - weaknessScore(a);
         if (scoreDiff !== 0) return scoreDiff;
@@ -12715,6 +12788,7 @@
       return;
     }
     if (isChapterMode() && state.finished) {
+      render();
       showChapterFinished(null, { persist: false });
       return;
     }
@@ -15403,7 +15477,8 @@
     if (!isChapterMode()) {
       const chapter = idToChapter.get(question.id);
       const mark = chapter && state.questBookmarks[chapter.id];
-      if (mark?.id === question.id && !mark.answered && chapter.ids.every(isContacted)) {
+      if (mark && !mark.answered && effectiveAttempts(previous) === 0 && chapter.ids.every(isContacted)) {
+        delete state.questChoices[chapter.id + "/" + mark.id];
         delete state.questBookmarks[chapter.id];
       }
     }
@@ -16472,7 +16547,15 @@
   }
 
   function handleStorageSync(event) {
-    if (event.storageArea !== localStorage || event.key !== STORAGE_ID || !event.newValue) return;
+    if (event.storageArea !== localStorage) return;
+    const leaseKey = `${STORAGE_ID}-save-lease`;
+    // データの変更通知は、書き手が保存ロックを解放する前に届くことがある。
+    if (event.key === leaseKey && !event.newValue) {
+      const play = document.body.dataset.questPlay;
+      if (play && !document.hidden && !localStorage.getItem(leaseKey)) updateTrainingVisibility(play);
+      return;
+    }
+    if (event.key !== STORAGE_ID || !event.newValue) return;
     try {
       const rawRemote = JSON.parse(event.newValue);
       if (!rawRemote || typeof rawRemote !== "object" || Array.isArray(rawRemote)) {
@@ -16509,7 +16592,7 @@
         $("#questSaveRecovery").hidden = true;
         warning.querySelector("span").textContent = "別タブで学習が進みました。続きはホームから再開できます。";
         warning.hidden = false;
-      } else if (play && !document.hidden) {
+      } else if (play && !document.hidden && !localStorage.getItem(leaseKey)) {
         updateTrainingVisibility(play);
       }
       renderCurrentView();

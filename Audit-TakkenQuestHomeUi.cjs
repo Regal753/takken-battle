@@ -265,6 +265,21 @@ async function auditResumeFlows(browser, base) {
     await time(0);
     await page.goto(base, { waitUntil: "networkidle" });
     await launch("exam", "#questExamStart", "chapter");
+    const second = await context.newPage();
+    await second.goto(base, { waitUntil: "networkidle" });
+    await second.locator("#questHomeStart").tap();
+    await second.locator("#questPlayClose").waitFor();
+    await second.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForFunction((key) => {
+      const mock = JSON.parse(localStorage.getItem(key)).mock;
+      return !mock.hiddenAt && !mock.pausedAt;
+    }, key);
+    assert.equal(await page.locator("#questSaveWarning").isVisible(), false);
+    await second.close({ runBeforeUnload: false });
+    if ((await screen(page)).view === "home") await tap("#questHomeStart");
     await tap("#choices .choice-button");
     await tap("[data-qcheck=check]");
     await page.locator('.qcheck[data-state="recorded"]').waitFor();
@@ -534,6 +549,83 @@ async function auditReviewPlans(browser, base) {
   }
 }
 
+async function auditScopedReview(browser, base) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true,
+    serviceWorkers: "block", reducedMotion: "reduce", timezoneId: "Asia/Tokyo" });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    const key = "takken-battle-study-clean-v2-hard";
+    const tap = (s) => page.locator(s).first().tap();
+    const question = () => page.locator("#quizCard").getAttribute("data-question-id");
+    const load = async (state) => {
+      await page.evaluate(([key, state]) => localStorage.setItem(key, JSON.stringify(state)), [key, state]);
+      await page.reload({ waitUntil: "networkidle" });
+    };
+    const openReview = async (selector) => {
+      await tap('#questHome [data-home-nav="review"]');
+      await tap(selector);
+    };
+    await page.clock.setFixedTime(new Date("2027-01-12T05:00:00Z"));
+    await page.goto(base, { waitUntil: "networkidle" });
+    const initial = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+    await openReview("#passQuestButton");
+    const business = await question();
+    await tap("#choices .choice-button");
+    await tap("#questPlayClose");
+    for (const scope of ["rights", "business"]) {
+      await page.locator("#studyScopeSelect").evaluate((node, scope) => {
+        node.value = scope;
+        node.dispatchEvent(new Event("change", { bubbles: true }));
+      }, scope);
+      await page.reload({ waitUntil: "networkidle" });
+      await openReview("#passQuestButton");
+      if (scope === "rights") assert.match(await question(), /^r/);
+      else {
+        assert.equal(await question(), business);
+        assert.equal(await page.locator("[data-previous-choice]:visible").count(), 1);
+      }
+      await tap("#questPlayClose");
+      assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).studyScope, key), scope);
+    }
+
+    const wrong = { attempts: 1, correct: 0, wrong: 1, lastAnsweredAt: "2027-01-11T04:00:00Z", lastStep: 1 };
+    await load({ ...initial, studyScope: "all", examProfile: "fiveExempt", questionStats: { o003: wrong } });
+    await tap('#questHome [data-home-nav="review"]');
+    assert.ok(await page.locator("#weakQuestButton").isDisabled(), "弱点が免除問題だけなら自動出題しない");
+    await tap("#questPageBack");
+
+    const stats = {};
+    for (const i of [...Array.from({ length: 17 }, (_, n) => n + 1), 101, 102]) {
+      stats["b" + String(i).padStart(3, "0")] = { attempts: 1, correct: 1, wrong: 0, lastStep: 1,
+        lastAnsweredAt: "2027-01-11T04:00:00Z", lastCorrectAt: "2027-01-11T04:00:00Z" };
+    }
+    await load({ ...initial, studyScope: "business", questionStats: stats, daily: {
+      ...initial.daily, planMode: "unit", planScope: "business", planUnitId: "business-book-07",
+      planIds: ["b019", "b020", "b021", "b022"], target: 4
+    } });
+    await openReview("#dailyQuestButton");
+    for (const id of ["b019", "b020", "b021", "b022"]) {
+      await page.locator(`#quizCard[data-question-id="${id}"]`).waitFor();
+      const index = await page.evaluate((id) => window.TAKKEN_EXAM_QUESTIONS[id].answer, id);
+      await tap(`#choices [data-index="${index}"]`);
+      await tap("[data-qcheck=check]");
+      await page.locator(".qcheck-guard").waitFor({ state: "detached" });
+      await tap(".qcheck-primary");
+    }
+    await page.locator("#chapterNextButton").waitFor();
+    if (await page.locator(".feel-result-continue").isVisible()) await tap(".feel-result-continue");
+    assert.match(await page.locator("#chapterNextButton").innerText(), /読後4問/);
+    await tap("#chapterNextButton");
+    assert.equal(await question(), "b023");
+    await page.waitForFunction(() => document.querySelector("#questPlayCount").textContent === "1/4");
+    const next = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).daily.planIds, key);
+    assert.deepEqual(next, ["b023", "b024", "b025", "b026"]);
+  } finally {
+    await context.close();
+  }
+}
+
 async function auditPathLabels(browser, base) {
   const page = await browser.newPage({ serviceWorkers: "block", reducedMotion: "reduce" });
   await page.goto(`${base}?review=path-labels&view=home`, { waitUntil: "networkidle" });
@@ -607,9 +699,13 @@ async function auditUnitPath(browser, base) {
     assert.match(next, /^01-07 /);
     assert.match(await page.locator(".chapter-upcoming small").textContent(), /残り15問/);
     await page.click("#chapterDailyButton");
+    const earned = await page.locator("#questHomeXp").innerText();
+    const level = await page.locator("#questHomeLevel").innerText();
     await page.clock.fastForward(24 * 60 * 60 * 1000);
     await page.reload({ waitUntil: "networkidle" });
     await here.waitFor();
+    assert.equal(await page.locator("#questHomeXp").innerText(), earned, "単元完了から再読込しても経験値を表示");
+    assert.equal(await page.locator("#questHomeLevel").innerText(), level);
     assert.ok(next.endsWith(await here.locator(".quest-home-step-label").textContent()));
     await page.click("#questHomeMap");
     const target = panel.locator('[aria-current="step"]');
@@ -631,6 +727,12 @@ async function auditChapter(browser, base) {
   await page.waitForFunction(() => document.body.dataset.questPlay === "chapter");
   assert.equal(await page.locator(".choice-button:visible").count() > 1, true);
   await page.locator(".choice-button").first().click();
+  await page.waitForFunction(() => {
+    const save = JSON.parse(localStorage.getItem("takken-battle-study-clean-v2-hard"));
+    const mark = save.questBookmarks[save.chapterModeId];
+    return mark?.id === document.querySelector("#quizCard").dataset.questionId &&
+      Boolean(save.questChoices[save.chapterModeId + "/" + mark.id]) && !mark.answered;
+  });
   await page.locator('[data-qcheck="check"]').click();
   await page.locator('.qcheck:is([data-state="wrong"],[data-state="correct"])').waitFor();
   const dock = await page.$$eval(".qcheck button:not([hidden])", (buttons) => buttons.map((button) => {
@@ -686,7 +788,7 @@ async function auditChapter(browser, base) {
     await Promise.all([...viewports.map((viewport) => auditViewport(browser, server.url, viewport)), auditChapter(browser, server.url), auditUnitPath(browser, server.url),
       auditSilentStart(browser, server.url, "exam", /令和実戦50問/), auditSilentStart(browser, server.url, "review", /事例実戦A/), auditSilentStart(browser, server.url, "review", /読後残り/)]);
     await Promise.all([auditPathLabels(browser, server.url), auditSubjectSwitch(browser, server.url),
-      auditResumeFlows(browser, server.url), auditReviewPlans(browser, server.url)]);
+      auditResumeFlows(browser, server.url), auditReviewPlans(browser, server.url), auditScopedReview(browser, server.url)]);
     console.log(JSON.stringify({ status: "ok", audit: "quest-home-ui", viewports: viewports.length, pages: PAGES.length, pathUnits: 45 }));
   } finally {
     await browser.close();
