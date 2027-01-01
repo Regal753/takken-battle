@@ -190,6 +190,66 @@ async function auditPathLabels(browser, base) {
   await page.close();
 }
 
+async function auditUnitPath(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce", timezoneId: "Asia/Tokyo" });
+  try {
+    await page.clock.install({ time: new Date("2027-01-01T14:58:00Z") });
+    await page.goto(base, { waitUntil: "networkidle" });
+    await page.click("#questHomeMap");
+    const panel = page.locator(".quest-map-panel");
+    const sections = panel.locator("section");
+    const jumps = panel.locator("nav button");
+    assert.equal(await jumps.count(), 5);
+    for (const i of [3, 1, 4, 2, 0]) {
+      await jumps.nth(i).click();
+      const visible = await sections.nth(i).evaluate((section) => {
+        const header = document.querySelector(".quest-map-header").getBoundingClientRect();
+        const heading = section.querySelector("h3").getBoundingClientRect();
+        return heading.top >= header.bottom - 1 && heading.bottom <= innerHeight;
+      });
+      assert.ok(visible, "section heading visible after jumping to " + i);
+    }
+    await panel.locator(".quest-node-label").nth(5).click();
+    const check = async () => {
+      await page.locator("#choices .choice-button").first().click();
+      await page.click('[data-qcheck="check"]');
+      await page.waitForSelector('.qcheck:is([data-state="wrong"],[data-state="correct"])');
+    };
+    await check();
+    const answer = await page.locator(".qcheck").getAttribute("data-state");
+    await page.click("#questPlayClose");
+    await page.clock.fastForward("03:00");
+    await page.reload({ waitUntil: "networkidle" });
+    const here = page.locator('#questHomePath [aria-current="step"]');
+    assert.match(await here.getAttribute("data-hint"), /つづき 1\/2問/);
+    await here.click();
+    await page.waitForSelector('.qcheck[data-state="' + answer + '"]');
+    assert.equal(await page.locator("#questPlayCount").textContent(), "1/2");
+    await page.click(".qcheck-primary");
+    await page.waitForSelector('.qcheck[data-state="idle"]');
+    await check();
+    await page.click(".qcheck-primary");
+    await page.waitForSelector(".chapter-upcoming");
+    const next = await page.locator(".chapter-upcoming strong").textContent();
+    assert.match(next, /^01-07 /);
+    assert.match(await page.locator(".chapter-upcoming small").textContent(), /残り15問/);
+    await page.click("#chapterDailyButton");
+    await page.clock.fastForward(24 * 60 * 60 * 1000);
+    await page.reload({ waitUntil: "networkidle" });
+    await here.waitFor();
+    assert.ok(next.endsWith(await here.locator(".quest-home-step-label").textContent()));
+    await page.click("#questHomeMap");
+    const target = panel.locator('[aria-current="step"]');
+    assert.ok((await target.textContent()).includes(next));
+    await target.click();
+    await page.waitForSelector('.qcheck[data-state="idle"]');
+    assert.equal(await page.locator("#questStageLeft").textContent(), next);
+    assert.equal(await page.locator("#questPlayCount").textContent(), "1/15");
+  } finally {
+    await page.close();
+  }
+}
+
 async function auditChapter(browser, base) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce" });
   const page = await context.newPage();
@@ -250,7 +310,7 @@ async function auditChapter(browser, base) {
   const browser = await chromium.launch(process.env.TAKKEN_CHROME_PATH ? { headless: true, executablePath: process.env.TAKKEN_CHROME_PATH } : { headless: true, channel: "chrome" });
   try {
     const viewports = [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 }, { width: 1280, height: 860 }];
-    await Promise.all([...viewports.map((viewport) => auditViewport(browser, server.url, viewport)), auditChapter(browser, server.url),
+    await Promise.all([...viewports.map((viewport) => auditViewport(browser, server.url, viewport)), auditChapter(browser, server.url), auditUnitPath(browser, server.url),
       auditSilentStart(browser, server.url, "exam", /令和実戦50問/), auditSilentStart(browser, server.url, "review", /事例実戦A/), auditSilentStart(browser, server.url, "review", /読後残り/)]);
     await auditPathLabels(browser, server.url);
     console.log(JSON.stringify({ status: "ok", audit: "quest-home-ui", viewports: viewports.length, pages: PAGES.length, pathUnits: 45 }));

@@ -92,10 +92,11 @@
     $("#questHomeRegion").textContent = area.title;
     $("#questRoadMap").dataset.area = area.nav;
     const units = region.units || [];
-    $("#questHomeRegionCount").textContent = `${units.filter(unitDone).length} / ${units.length} 単元`;
+    $("#questHomeRegionCount").textContent = regions.every((r) => r.units.every(unitDone))
+      ? "全単元クリア" : `${units.filter(unitDone).length} / ${units.length} 単元`;
     const canStart = root.TAKKEN_QUEST_PROVIDER.canStart();
     const steps = pathWindow(units, 5);
-    // 今日の予定や時刻の更新で、フォーカス中の単元を作り直さない。
+    // 再描画でフォーカスを外さない。
     const path = JSON.stringify([canStart, steps]);
     if (path === previousPath && list.childElementCount) return;
     previousPath = path;
@@ -111,7 +112,10 @@
       const label = String(unit.label || "").replace(/^\d+-\d+\s*/, "");
       const progress = unit.total ? Math.min(1, unit.contacted / unit.total) : 0;
       node.setAttribute("aria-label", `${number}. ${label}、${unit.active ? "いまここ、" : ""}${unit.total}問中${unit.contacted}問に挑戦済み`);
-      if (unit.active) node.setAttribute("aria-current", "step");
+      if (unit.active) {
+        node.setAttribute("aria-current", "step");
+        node.dataset.hint = `${unit.resume ? "つづき" : "いまここ"} ${unit.contacted}/${unit.total}問`;
+      }
       const mark = el("span", "quest-node-mark");
       mark.style.setProperty("--progress", `${Math.round(progress * 100)}%`);
       if (unit.active || state === "retained") {
@@ -183,8 +187,9 @@
     const stage = $("#questStage");
     stage.hidden = !progress || mock;
     const retry = drill && /再出題/.test(text("#practicalDrillStage"));
-    $("#questStageLeft").textContent = complete ? "おつかれさま！" : answered ? "答えを確認しよう" :
-      retry ? "もう一度、解いてみよう" : "答えを選んでね";
+    const unit = !drill && $("#roundLabel").dataset.unit;
+    $("#questStageLeft").textContent = complete ? "おつかれさま！" : unit || (answered
+      ? "答えを確認しよう" : retry ? "もう一度、解いてみよう" : "答えを選んでね");
   }
 
   function render() {

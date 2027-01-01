@@ -55,7 +55,7 @@ requireText(app, "function showChapterFinished", "manual chapter completion view
 requireText(app, "function showQuizResult", "completion views must preserve the live question DOM");
 requireText(app, "resetQuizCardView();", "question rendering does not restore the live question DOM");
 requireText(app, "id: \"chapterNextButton\"", "chapter completion has no next-route action");
-requireText(app, "runFoundationRouteAction(chapterNextButton)", "chapter completion bypasses the shared foundation route");
+requireText(app, "runFoundationRouteAction(chapterNextButton, onPath)", "chapter completion must pass its stage context to the shared foundation route");
 requireText(app, "if (isChapterMode())", "manual chapter navigation branch is missing");
 requireText(app, "function startPracticalDrillForUnit", "unit-specific practical session is missing");
 requireText(app, "function foundationCoverageComplete", "foundation coverage gate is missing");
@@ -88,7 +88,7 @@ if (app.includes("JULY_GATE_DEADLINE") || html.includes("7/31学習ゲート")) 
 requireText(html, "本文＋読後問題", "foundation-first mission label is missing");
 requireText(html, "8/31まで高速一周", "8/31 fast-first-pass copy is missing");
 requireText(html, "事例実戦は弱点診断として今すぐ利用可", "profile-aware case diagnostic availability copy is missing");
-requireText(html, "20270101-quest-feel-97dab6b0905b", "pass readiness cache version is missing");
+requireText(html, "20270101-quest-stages-480f498d1255", "pass readiness cache version is missing");
 requireText(html, '<details class="quest-card"', "review-10 menu must be collapsed by default");
 requireText(html, 'id="nextButton"', "inline next-question button is missing");
 requireText(css, ".quest-card:not([open]) > .quest-card-body", "collapsed review menu rule is missing");

@@ -1,8 +1,6 @@
 "use strict";
 
-// 冒険マップ（4分冊・45単元を道のりで見せる）と実績（バッジ）。
-// 学習の判定はアプリ本体の数え方（読後・定着）をそのまま読むだけで、主セーブには書かない。
-// 実績の解除記録は手触りの記録と同じく別キーに置く。
+// 進捗は本体から取得し、実績だけを別保存。
 (function exposeQuestMap(root) {
   const STORAGE_KEY = "takken-battle-achievements-v1";
   const ACHIEVEMENTS = [
@@ -128,7 +126,6 @@
     returnFocus = null;
   }
 
-  // 開いている間はキーボードの移動をマップの中だけで回し、後ろの学習画面を操作させない。
   function onMapKey(event) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -150,7 +147,6 @@
     }
   }
 
-  // 後ろの学習画面を読み上げ・操作の対象から外す（マップを閉じると戻す）。
   function setBackgroundInert(inert) {
     [...document.body.children].forEach((child) => {
       if (child === mapCard || child.classList?.contains("quest-achievement-toast")) return;
@@ -172,11 +168,11 @@
 
   function renderRegion(region, canStart) {
     const units = region.units || [];
-    const read = units.filter((unit) => unitState(unit) !== "new" && unitState(unit) !== "started").length;
+    const read = units.filter((u) => u.total && u.contacted >= u.total).length;
     const section = el("section", "quest-region");
     section.dataset.area = window.TAKKEN_QUEST_HOME?.areaOf(region.label).nav || "";
     const head = el("div", "quest-region-head");
-    head.append(el("h3", "", regionTitle(region.label)), el("span", "", `読後 ${read}/${units.length}`));
+    head.append(el("h3", "", regionTitle(region.label)), el("span", "", `完了 ${read}/${units.length}`));
     const bar = el("div", "quest-region-bar");
     bar.setAttribute("aria-hidden", "true");
     const fill = el("div");
@@ -186,23 +182,23 @@
     units.forEach((unit, index) => {
       const state = unitState(unit);
       const item = el("li", "quest-node-wrap");
-      item.dataset.side = String(index % 4);
       const node = el("button", "quest-node");
       node.type = "button";
       node.dataset.state = state;
       node.dataset.here = String(Boolean(unit.active));
       node.disabled = !canStart;
-      const stateLabel = { retained: "定着", read: "読後完了", started: "途中", new: "未挑戦" }[state];
-      node.setAttribute("aria-label", `${index + 1}. ${unit.label}　${stateLabel}　読後${unit.contacted}/${unit.total}${unit.active ? "　いまここ" : ""}`);
+      if (unit.active) node.setAttribute("aria-current", "step");
       node.append(el("span", "quest-node-mark", state === "retained" ? "★" : state === "read" ? "✓" : String(index + 1)));
       node.addEventListener("click", () => {
         if (!provider()?.start(unit.chapterIndex)) return;
         closeMap();
       });
       const label = el("span", "quest-node-label", unit.label);
-      label.setAttribute("aria-hidden", "true");
-      item.append(node, label);
-      if (unit.active) item.append(el("span", "quest-node-here", "いまここ"));
+      const status = { new: "未挑戦", started: "途中", read: "完了", retained: "定着" }[state];
+      label.append(el("small", "", `${status}　${unit.contacted} / ${unit.total}問`));
+      node.append(label);
+      if (unit.active) node.append(el("span", "quest-node-here", unit.resume ? "つづき" : "いまここ"));
+      item.append(node);
       path.append(item);
     });
     section.append(head, bar, path);
@@ -236,27 +232,25 @@
     }
     const canStart = source.canStart();
     const summary = summarize(regions, {}, {});
-    const card = el("div", "quest-map");
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-modal", "true");
-    card.setAttribute("aria-labelledby", "questMapTitle");
-    const panel = el("div", "quest-map-panel");
-    const header = el("div", "quest-map-header");
-    const title = el("h2", "", "冒険マップ");
-    title.id = "questMapTitle";
-    const close = el("button", "quest-map-close", "閉じる");
-    close.type = "button";
+    const card = document.querySelector("#questMapTemplate").content.firstElementChild.cloneNode(true);
+    const panel = card.firstElementChild;
+    const close = panel.querySelector(".quest-map-close");
     close.addEventListener("click", closeMap);
-    header.append(title, close);
-    const lead = el("p", "quest-map-lead", canStart
-      ? `45単元のうち読後 ${summary.unitsContacted}・定着 ${summary.unitsRetained}。単元を押すと、そこから挑戦できます。`
-      : "時間演習中は単元を移れません。演習が終わると、ここから挑戦できます。");
-    panel.append(header, lead);
+    panel.querySelector(".quest-map-lead").textContent = canStart
+      ? `全${summary.unitsTotal}単元　完了 ${summary.unitsContacted}　定着 ${summary.unitsRetained}`
+      : "時間演習中は単元を移れません。";
     regions.forEach((region) => panel.append(renderRegion(region, canStart)));
-    const legend = el("p", "quest-map-legend", "★ 定着　✓ 読後完了　数字 未完了");
-    legend.setAttribute("aria-hidden", "true");
-    panel.append(legend, renderAchievements());
-    card.append(panel);
+    panel.append(renderAchievements());
+    const sections = panel.querySelectorAll("section");
+    panel.querySelectorAll("nav button").forEach((button, i) => {
+      button.onclick = () => {
+        const target = sections[i];
+        if (!target) return;
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start" });
+      };
+    });
     card.addEventListener("click", (event) => { if (event.target === card) closeMap(); });
     returnFocus = document.activeElement;
     document.body.append(card);
@@ -264,12 +258,10 @@
     setBackgroundInert(true);
     document.addEventListener("keydown", onMapKey, true);
     close.focus({ preventScroll: true });
-    // 「いまここ」が見える位置までパネルの中だけを送る（後ろのページは動かさない）。
     const here = panel.querySelector('.quest-node[data-here="true"]');
-    // offsetTop は各行（position: relative）からの距離なので、パネルからの位置は画面上の座標の差で求める。
     if (here) {
       const offset = here.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
-      panel.scrollTop = Math.max(0, offset - panel.clientHeight / 2);
+      panel.scrollTop = Math.max(0, offset - (panel.clientHeight + panel.firstElementChild.offsetHeight - here.offsetHeight) / 2);
     }
   }
 

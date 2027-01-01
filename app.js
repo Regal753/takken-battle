@@ -1042,10 +1042,18 @@
     chapter,
     chapterIndex: CURRICULUM_CHAPTERS.length + legacyIndex
   }));
-  // Read-only view for the adventure map and achievements (quest-map.js). Starting a unit
-  // goes through the same selectChapter() as the chapter list, with the same exam guard.
+  // 単元の結果と地図で同じ順番を使い、途中の単元は先に終える。
+  function nextPathUnit(chapter) {
+    const i = Math.max(0, CURRICULUM_CHAPTERS.indexOf(chapter));
+    return [...CURRICULUM_CHAPTERS.slice(i), ...CURRICULUM_CHAPTERS.slice(0, i)]
+      .find((unit) => unit.ids.some((id) => !isContacted(id)));
+  }
+
   function adventureRegions() {
-    const regions = STUDY_GROUPS.map((group) => ({
+    const current = chapterModeChapter();
+    const unit = current?.textbookPart && state.finished ? nextPathUnit(current)
+      : CURRICULUM_CHAPTERS.find((item) => item.ids.includes(currentId())) || nextPathUnit();
+    return STUDY_GROUPS.map((group) => ({
       id: group.id,
       label: group.label,
       units: group.entries.map(({ chapter, chapterIndex }) => {
@@ -1056,23 +1064,11 @@
           total: snapshot.baseIds.length,
           contacted: snapshot.baseContacted,
           retained: snapshot.baseRetained,
-          active: chapter.ids.includes(currentId())
+          active: chapter === unit,
+          resume: chapter === current && !state.finished && snapshot.baseContacted > 0
         };
       })
     }));
-    // Move the suggestion, never the saved position. A partially studied unit stays current.
-    if (isChapterMode() && state.finished) {
-      const units = regions.flatMap((group) => group.units);
-      const here = units.findIndex((unit) => unit.active);
-      if (here >= 0 && units[here].contacted >= units[here].total) {
-        const next = units.slice(here + 1).concat(units.slice(0, here)).find((unit) => unit.contacted < unit.total);
-        if (next) {
-          units[here].active = false;
-          next.active = true;
-        }
-      }
-    }
-    return regions;
   }
   window.TAKKEN_QUEST_PROVIDER = Object.freeze({
     regions: adventureRegions,
@@ -1085,7 +1081,7 @@
     canStart: () => !isMockMode(),
     start: (chapterIndex) => {
       if (isMockMode() || !CHAPTERS[chapterIndex]) return false;
-      selectChapter(chapterIndex);
+      selectChapter(chapterIndex, { fromPath: true });
       return true;
     }
   });
@@ -4426,9 +4422,11 @@
     state.daily = createDailyState();
     state.dailyFinishedDate = "";
     state.questCompletion = null;
-    state.finished = false;
-    state.answered = null;
-    state.activeCutCheck = null;
+    if (!isChapterMode()) {
+      state.finished = false;
+      state.answered = null;
+      state.activeCutCheck = null;
+    }
     Object.assign(todayQuest, {
       status: "loading",
       date: currentDay,
@@ -7057,12 +7055,12 @@
     }
   }
 
-  function runFoundationRouteAction(button) {
+  function runFoundationRouteAction(button, fromPath = false) {
     const action = button?.dataset?.routeAction;
     const unitId = button?.dataset?.unitId || "";
     if (action === "unit") {
       const chapterIndex = CURRICULUM_CHAPTERS.findIndex((chapter) => chapter.id === unitId);
-      if (chapterIndex >= 0) selectChapter(chapterIndex);
+      if (chapterIndex >= 0) selectChapter(chapterIndex, { fromPath });
       elements.quizCard?.scrollIntoView({ block: "start", behavior: "smooth" });
       return;
     }
@@ -12662,6 +12660,7 @@
     const scopeIndex = scopeNewIds().indexOf(question.id);
     const activeChapter = chapterModeChapter();
     const chapterIndex = activeChapter?.ids.indexOf(question.id) ?? -1;
+    elements.roundLabel.dataset.unit = activeChapter?.topicLabel || "";
     elements.roundLabel.textContent = isMockMode()
       ? `${state.mock.position + 1} / ${mockQuestionIds().length}`
       : chapterIndex >= 0
@@ -14467,9 +14466,10 @@
     return batchIds;
   }
 
-  function selectChapter(chapterIndex) {
+  function selectChapter(chapterIndex, { fromPath = false } = {}) {
     const chapter = CHAPTERS[chapterIndex];
     if (!chapter) return;
+    if (fromPath && !state.finished && chapterModeChapter() === chapter) return;
     selectedTextbookChapterId = chapter.textbookPart ? chapter.id : "";
     state.runMode = RUN_MODE_CHAPTER;
     state.chapterModeId = chapter.id;
@@ -14481,7 +14481,7 @@
           weaknessScore(b) - weaknessScore(a) ||
           (Number(statsFor(a).lastStep) || 0) - (Number(statsFor(b).lastStep) || 0)
         )[0]
-      : chapter.ids.find((id) => !answeredToday(id) && !isRetained(id)) || chapter.ids[0];
+      : chapter.ids.find((id) => fromPath ? !isContacted(id) : !answeredToday(id) && !isRetained(id)) || chapter.ids[0];
     goToQuestion(nextId);
   }
 
@@ -15881,13 +15881,14 @@
     const resultIds = isUnitPlanResult
       ? dailyQuestIds().filter((id) => chapter.ids.includes(id))
       : chapter.ids;
-    const nextRoute = chapter.textbookPart
-      ? foundationLearningRoute(studyScopeIdForChapter(chapter))
-      : null;
+    const nextUnit = chapter.textbookPart && isChapterMode() && nextPathUnit(chapter);
+    const nextRoute = nextUnit ? { kind: "unit", snapshot: unitLearningSnapshot(nextUnit) }
+      : chapter.textbookPart ? foundationLearningRoute(studyScopeIdForChapter(chapter)) : null;
+    const onPath = isChapterMode() && chapter.textbookPart && document.body.dataset.questPlay === "chapter";
     const nextDescriptor = nextRoute ? foundationRouteDescriptor(nextRoute) : null;
     const continuesSameUnit = nextRoute?.kind === "unit" &&
       nextRoute.snapshot?.chapter?.id === chapter.id;
-    const nextActionLabel = continuesSameUnit
+    const nextActionLabel = onPath && nextUnit && !continuesSameUnit ? "次の単元へ" : continuesSameUnit
       ? nextDescriptor.button
       : nextRoute?.kind === "unit"
       ? `次の単元「${nextDescriptor.title}」へ`
@@ -15915,8 +15916,8 @@
     showQuizResult((view) => {
       appendQuizMeta(
         view,
-        `${answeredCount} / ${resultIds.length}`,
-        isUnitPlanResult ? "読後セット完了" : "テーマ完了"
+        `${onPath ? chapterContactedCount : answeredCount} / ${resultIds.length}`,
+        isUnitPlanResult ? "読後セット完了" : onPath ? (chapterRemainingCount ? "単元の途中" : "単元クリア") : "テーマ完了"
       );
       const feedback = resultElement("section", { className: "feedback" });
       feedback.dataset.chapterResult = chapter.id;
@@ -15930,7 +15931,7 @@
         );
       } else {
         grid.append(
-          resultDefinition("テーマ問題", `${chapter.ids.length}問`),
+          resultDefinition(onPath ? "単元の問題" : "テーマ問題", `${chapter.ids.length}問`),
           resultDefinition("本日解答", `${answeredCount}問`),
           resultDefinition("本日正解", `${correctCount}問`),
           resultDefinition("定着", `${retainedForResult}問`)
@@ -15944,11 +15945,17 @@
             ? chapterRemainingCount
               ? `今回の読後${resultIds.length}問を完了。この単元は残り${chapterRemainingCount}問です。`
               : "この単元の読後問題へすべて接触しました。次の未接触単元へ進めます。"
-            : "選択テーマの問題だけを完了。固定10問は変更していません。"
+            : onPath ? `この単元で${chapterContactedCount} / ${chapter.ids.length}問に挑戦しました。` : "選択テーマの問題だけを完了。固定10問は変更していません。"
         }),
         grid
       );
-      if (nextDescriptor) {
+      if (onPath && nextUnit) {
+        const card = resultElement("div", { className: "chapter-upcoming" });
+        const remaining = nextUnit.ids.filter((id) => !isContacted(id)).length;
+        card.append(resultElement("strong", { text: nextUnit.topicLabel }),
+          resultElement("small", { text: `${nextUnit.textbookLabel} p.${nextUnit.page}〜　残り${remaining}問` }));
+        feedback.append(card);
+      } else if (nextDescriptor) {
         const nextText = resultElement("p", { className: "explain-text" });
         nextText.append(resultElement("strong", { text: `${nextDescriptor.stage}：` }), document.createTextNode(`${nextDescriptor.title}。${nextDescriptor.text}`));
         feedback.append(nextText);
@@ -15960,8 +15967,8 @@
         actions.append(nextButton);
       }
       const secondaryActions = [
-        ["chapterRetryButton", nextDescriptor ? "ghost-button" : "next-button", "このテーマをもう一度"],
-        ["chapterDailyButton", "ghost-button", isUnitPlanResult ? "学習トップへ" : "固定10問へ戻る"]
+        ["chapterRetryButton", nextDescriptor ? "ghost-button" : "next-button", onPath ? "この単元をもう一度" : "このテーマをもう一度"],
+        ["chapterDailyButton", "ghost-button", onPath ? "ホームへ戻る" : isUnitPlanResult ? "学習トップへ" : "固定10問へ戻る"]
       ];
       secondaryActions.forEach(([id, className, text]) => {
         const button = resultElement("button", { id, className, text });
@@ -15974,15 +15981,13 @@
     const chapterNextButton = $("#chapterNextButton");
     if (chapterNextButton && nextDescriptor) {
       setRouteAction(chapterNextButton, nextDescriptor, nextActionLabel);
-      chapterNextButton.addEventListener("click", () => runFoundationRouteAction(chapterNextButton));
+      chapterNextButton.addEventListener("click", () => runFoundationRouteAction(chapterNextButton, onPath));
     }
     $("#chapterRetryButton")?.addEventListener("click", () => {
-      state.finished = false;
-      state.answered = null;
-      state.activeCutCheck = null;
-      selectChapter(CHAPTERS.indexOf(chapter));
+      selectChapter(CHAPTERS.indexOf(chapter), { fromPath: onPath });
     });
     $("#chapterDailyButton")?.addEventListener("click", () => {
+      if (onPath) return window.TAKKEN_QUEST_HOME.open();
       state.runMode = "quest";
       state.chapterModeId = "";
       state.finished = false;

@@ -126,10 +126,10 @@ body[data-quest-view="home"] .brand h1 {
 #questHomePath [data-here="true"] .quest-node-mark { --surface: var(--q-green); --edge: var(--q-green-base); color: white; }
 #questHomePath [data-here="true"] .quest-home-step-label { color: #338411; font-weight: 900; }
 #questHomePath [data-here="true"] .quest-node { gap: 20px; }
-#questHomePath .quest-home-step:first-child[data-here="true"] .quest-node::after {
-  content: "いまここ"; position: absolute; left: calc(50% + 57px); top: 20px; padding: 7px 10px;
-  color: #398b1e; background: #fff; border: 2px solid var(--q-line); border-radius: 12px;
-  box-shadow: 0 2px var(--q-line); white-space: nowrap; font-size: 13px; letter-spacing: .03em;
+#questHomePath .quest-node[data-hint]::after {
+  content: attr(data-hint); position: absolute; top: 55px; padding: 3px 9px;
+  color: #286619; background: #efffda; border: 2px solid #b9e68c; border-radius: 12px;
+  white-space: nowrap; font-size: 12px; line-height: 1.2; font-variant-numeric: tabular-nums;
 }
 #questHomePath [data-here="true"] .quest-node-mark::after {
   content: ""; position: absolute; z-index: -1; inset: -10px -11px -17px; border-radius: 50%;
@@ -202,7 +202,6 @@ body[data-quest-view="home"] .brand h1 {
 }
 @media (max-width: 359px) {
   .quest-hero-stats { padding-left: 114px; }
-  #questHomePath .quest-home-step:first-child[data-here="true"] .quest-node::after { padding-inline: 7px; }
 }
 @media (min-width: 940px) {
   body[data-quest-view="home"] { --q-rail: clamp(182px, 19vw, 248px); --q-inset: max(22px, (100vw - 1340px)/2); }
@@ -407,6 +406,12 @@ body[data-quest-play="chapter"] [data-chapter-result] dt { color: var(--q-soft);
 body[data-quest-play="chapter"] [data-chapter-result] dd { margin: 2px 0; color: #087eba; font: 900 22px/1.3 var(--q-round); }
 body[data-quest-play="chapter"] [data-chapter-result] .answer-grid > :nth-child(3) dd { color: #3c910f; }
 body[data-quest-play="chapter"] [data-chapter-result] .answer-grid > :nth-child(4) dd { color: #b87800; }
+.chapter-upcoming {
+  display: grid; gap: 4px; margin: 16px 0 0; padding: 13px 16px; text-align: left;
+  background: #f1fbe7; border: 2px solid #d1eeb0; border-radius: 16px;
+}
+.chapter-upcoming strong { color: #2c6d1b; font: 900 18px/1.45 var(--q-round); }
+.chapter-upcoming small { color: #4b6c44; font: 700 14px/1.5 var(--q-round); }
 body[data-quest-play="chapter"] .chapter-finish-actions { display: grid; grid-template-columns: 1fr; gap: 13px; margin-top: 18px; }
 body[data-quest-play="chapter"] .chapter-finish-actions button {
   width: 100%; min-height: 49px; padding: 10px 12px; color: #0c84c6; background: #fff; border: 2px solid var(--q-line);
@@ -598,12 +603,23 @@ body[data-quest-view="page"] .calculation-drill-choices button { min-height: 54p
 .quest-map { background: rgba(25,46,64,.54); }
 .quest-map-panel {
   padding: 0 0 22px; color: var(--q-ink); background: #fff; border: 0; border-radius: 23px;
-  overscroll-behavior: contain; scroll-padding-top: 78px;
+  overscroll-behavior: contain; scroll-padding-top: 128px;
 }
-.quest-map-header { position: sticky; top: 0; z-index: 3; padding: 10px 14px 12px 18px; background: #fff; border-bottom: 2px solid var(--q-line); }
+.quest-map-header { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; gap: 10px; padding: 10px 12px 9px; background: #fff; border-bottom: 2px solid var(--q-line); }
 .quest-map-header h2, .quest-achievements h3 { color: var(--q-ink); font: 900 21px/1.3 var(--q-round); }
 .quest-map-close { color: #1377ad; background: #fff; border: 2px solid var(--q-line); border-radius: 14px; box-shadow: 0 3px var(--q-line); }
-.quest-map-lead, .quest-map-legend { padding: 2px 18px; color: var(--q-soft); font-size: 14px; }
+.quest-map-header nav { flex: 0 0 100%; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 5px; }
+.quest-map-header nav button {
+  min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 11px;
+  background: #e1f8ec; color: #08734b; cursor: pointer; font: 900 14px/1.2 var(--q-round);
+}
+.quest-map-header nav button:nth-child(2) { background: #efeaff; color: #6840bc; }
+.quest-map-header nav button:nth-child(3) { background: #e2f4ff; color: #126ba9; }
+.quest-map-header nav button:nth-child(4) { background: #fff0df; color: #a84e0a; }
+.quest-map-header nav button:last-child { background: #fff6c9; color: #8d6300; }
+.quest-map-header nav button:active { transform: translateY(2px); }
+.quest-map-lead, .quest-map-legend { text-align: center; margin: 12px 0 0; color: var(--q-soft); font: 800 14px/1.45 var(--q-round); }
+.quest-map-legend { margin: 2px 0 0; font-size: 12px; }
 .quest-region { --section: #159966; margin: 16px 14px 0; padding: 0 0 6px; border: 0; }
 .quest-region[data-area="rights"] { --section: #7e60d9; }
 .quest-region[data-area="restrictions"] { --section: #127fc2; }
@@ -614,19 +630,27 @@ body[data-quest-view="page"] .calculation-drill-choices button { min-height: 54p
 .quest-region-bar { height: 8px; margin: 0; border-radius: 0 0 9px 9px; background: var(--q-line); }
 .quest-region-bar > div { background: #ffc537; }
 .quest-map .quest-path { gap: 0; margin: 7px 0 0; }
-.quest-map .quest-node-wrap { gap: 12px; min-height: 62px; padding: 5px; }
-.quest-map .quest-node-wrap:not(:last-child)::after { content: ""; position: absolute; pointer-events: none; left: 27px; top: 56px; height: 14px; border-left: 3px dotted #cddae5; }
+.quest-map .quest-node-wrap { min-height: 68px; padding: 0; }
+.quest-map .quest-node-wrap:not(:last-child)::after { content: ""; position: absolute; pointer-events: none; left: 29px; top: calc(50% + 26px); height: calc(50% - 17px); border-left: 3px dotted #cddae5; }
 .quest-map .quest-node {
-  width: 46px; height: 44px; color: #63798d; background: #e9eef2; border: 0;
+  width: 100%; height: auto; min-height: 68px; padding: 10px 7px 12px;
+  display: flex; align-items: center; gap: 12px; border-radius: 16px;
+  background: transparent; border: 0; box-shadow: none; transform: none; text-align: left;
+}
+.quest-map .quest-node-mark {
+  display: grid; flex: none; place-items: center; border-radius: 50%;
+  width: 46px; height: 44px; color: #536b7f; background: #e9eef2;
   box-shadow: inset 0 4px #ffffff42, 0 4px #cdd9e1; font: 900 18px/1 var(--q-round);
 }
-.quest-map .quest-node[data-state="started"] { color: #fff; background: #28b7f4; box-shadow: 0 4px #1194d5; }
-.quest-map .quest-node:is([data-state="read"], [data-state="retained"]) { color: #fff; background: #ffc522; box-shadow: 0 4px #f1a40f; }
-.quest-map .quest-node[data-here="true"] { color: #fff; background: var(--q-green); box-shadow: 0 4px var(--q-green-base); outline: none; }
-.quest-map .quest-node:enabled::after { content: ""; position: absolute; inset: 0; border-radius: 15px; }
-.quest-map .quest-node:enabled:active, .quest-map-close:active { box-shadow: none; }
+.quest-map .quest-node[data-state="started"] .quest-node-mark { color: white; background: #1484ba; box-shadow: 0 4px #106c98; }
+.quest-map .quest-node:is([data-state="read"], [data-state="retained"]) .quest-node-mark { color: #804900; background: #ffd24a; box-shadow: 0 4px #eaab00; }
+.quest-map .quest-node[data-here="true"] { background: #f0ffdd; }
+.quest-map .quest-node[data-here="true"] .quest-node-mark { color: #fff; background: var(--q-green); box-shadow: 0 4px var(--q-green-base); }
+.quest-map .quest-node:enabled:active .quest-node-mark { transform: translateY(3px); box-shadow: none; }
+.quest-map-close:active { box-shadow: none; }
 .quest-map .quest-node:focus-visible { outline: 3px solid #1676c2; outline-offset: 3px; }
-.quest-map .quest-node-label { color: var(--q-ink); font-size: 15px; font-weight: 700; line-height: 1.5; }
+.quest-map .quest-node-label { flex: 1; min-width: 0; color: var(--q-ink); font-size: 15px; font-weight: 800; line-height: 1.5; }
+.quest-map .quest-node-label small { display: block; color: var(--q-soft); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .quest-map .quest-node-here { padding: 4px 7px; color: #388514; background: #dcffc4; border-radius: 9px; font-size: 12px; font-weight: 800; }
 .quest-achievements { padding: 12px 18px 0; border-top: 0; }
 .quest-badge { background: #fff8df; border-color: #ffdb75; border-radius: 14px; }
