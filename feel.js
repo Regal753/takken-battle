@@ -613,6 +613,7 @@
   function recordMock(day) {
     store = readStore();
     lastToday = day;
+    if (store.streakDays.includes(day)) return;
     settleStreak(day);
     store.streakDays = [...new Set([...store.streakDays, day])].sort().slice(-STREAK_DAY_LIMIT);
     writeStore();

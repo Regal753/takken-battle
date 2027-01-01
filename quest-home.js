@@ -75,6 +75,7 @@
   function primaryAction() {
     const resume = $('#studyModeNav [data-study-nav="today"]');
     if (resume && /再開/.test(resume.textContent)) return { button: resume, label: "つづきから再開" };
+    if (shown($("#todayCommandMinutesActions"))) return { button: $("#questHomeToday"), label: "学習時間を記録" };
     const review = $("#todaySpacedReviewButton");
     if (shown(review)) return { button: review, label: review.textContent.trim() };
     const start = $("#todayCommandStartButton");
@@ -146,6 +147,9 @@
 
   function renderHome() {
     const { label } = primaryAction();
+    $("#questTodayHint").textContent = shown($("#todayCommandMinutesActions")) ? "学習時間を記録"
+      : shown($("#todayCommandPracticalButton")) ? "メニューを選ぶ"
+      : $("#todayCommandPanel").classList.contains("is-complete") ? "本日分クリア" : "課題を確認";
     const title = text("#todayCommandTitle");
     const daily = /^残り\d+問をノック開始$/.test(label) && title.includes("残り");
     const nextUnit = title === label && title.endsWith("の未接触単元へ");
@@ -377,6 +381,7 @@
     if (!$("#questHome")) return;
     $("#questSaveWarning button").onclick = () => { $("#questSaveWarning").hidden = true; };
     $("#questHomeStart").addEventListener("click", start);
+    $("#questHomeToday").addEventListener("click", () => openPage($("#todayCommandPanel")));
     $("#questAreaToggle").onclick = () => showAreas($("#questAreaPicker").hidden);
     $("#questHomeTop").addEventListener("click", () => {
       root.scrollTo(0, 0);

@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20270102-quest-review-c3242ca82175";
+  const VERSION = "20270102-quest-review-dc7f85b06962";
   const scope = document.currentScript?.dataset.scope || "./";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;

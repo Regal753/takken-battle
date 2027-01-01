@@ -249,6 +249,9 @@ async function runOfficialExamScenario(browser, baseUrl) {
   await page.waitForFunction(() =>
     (document.querySelector("#officialExamStatus")?.textContent || "").includes("参考記録")
   );
+  const manual = page.locator(".official-history-row").filter({ hasText: "自己申告" }).first();
+  assert.match(await manual.textContent(), /37/);
+  assert.equal(await manual.locator(".official-repair-plans").count(), 0, "no per-question verdicts for a paper score");
 
   await page.evaluate(() => {
     Object.defineProperty(navigator, "canShare", {

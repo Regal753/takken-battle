@@ -38,7 +38,9 @@ async function main() {
       page.on("pageerror", e => errors.push(String(e)));
       page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
       await page.goto(`http://127.0.0.1:${server.address().port}/?review=final53-${name}&today=1`, { waitUntil: "networkidle" });
-      await page.waitForFunction(() => window.TAKKEN_SUBJECT_SPRINT_BANK && document.querySelector("#todayCommandStartButton")?.dataset.commandAction);
+      await page.waitForFunction(after => window.TAKKEN_SUBJECT_SPRINT_BANK &&
+        document.querySelector(after ? "#questExamStart" : "#todayCommandStartButton")?.dataset.commandAction,
+        day >= "2027-10-17");
       return { page, context };
     }
     async function seed(page, { tax = 0, other = 0, price = 0, minutes = 0 } = {}) {
@@ -102,6 +104,8 @@ async function main() {
     await time.page.locator("#missionMinutesInput").fill("75");
     await time.page.locator("#missionMinutesButton").click();
     assert.equal(await time.page.locator("#todayCommandPanel").evaluate(n => n.classList.contains("is-complete")), true);
+    assert.equal(await time.page.locator("#dailyMissionStatus").textContent(), "4 / 4");
+    assert.match(await time.page.locator("#dailyMissionSummary").textContent(), /75分/);
     await time.page.reload({ waitUntil: "networkidle" });
     assert.equal(await time.page.locator("#todayCommandPanel").evaluate(n => n.classList.contains("is-complete")), true);
 
@@ -111,10 +115,19 @@ async function main() {
     assert.deepEqual(before.officialExamExposure || {}, {});
     assert.equal(before.officialExamSession, null);
     await sunday.page.screenshot({ path: path.join(out, "sunday-390.png") });
+    await sunday.page.locator("#todayCommandStartButton").click();
+    const launched = await stored(sunday.page);
+    assert.equal(launched.officialExamSession?.attemptType, "initial", "the prescribed Sunday measurement can actually start");
+    assert.equal(Object.keys(launched.officialExamExposure).length, 1);
 
     const eve = await open("2027-10-16", "eve");
     assert.match(await eve.page.locator("#todayCommandKicker").textContent(), /本試験（暫定）まで1日/);
     assert.match(await eve.page.locator("#todayCommandText").textContent(), /前日は軽い復習/);
+    for (const date of ["2027-10-17", "2027-10-18"]) {
+      const after = await open(date, "exam-" + date);
+      await after.page.locator("#questExamStart").evaluate(button => button.click());
+      assert.equal((await stored(after.page)).runMode, "mock", "exam practice remains available when the planning window closes");
+    }
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ status: "ok", widths: [320, 390, 1440], scenarios: ["38-day-route", "official-before-textbook", "tax-not-skipped", "active-session-resume", "minutes-after-questions", "reload-preserved", "sunday", "exam-eve"], pageErrors: errors.length, screenshots: out }));
   } finally {

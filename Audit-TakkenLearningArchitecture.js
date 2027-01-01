@@ -68,7 +68,9 @@ requireText(app, "localDateKey(completedAt) === dayKey", "mock evidence does not
 requireText(app, "examProfileQuestionCount(state.examProfile)", "mock-day progress does not honor the selected 45/50-question profile");
 requireText(app, "function startMock(formId)", "internal 50-question diagnostic is missing");
 requireText(app, "事例実戦${examProfileSummary()}は弱点診断に使い、RETIO公式未見は保全する。", "profile-aware case diagnostic / official-reserve policy is missing");
-requireText(app, "!foundationComplete && !businessUnlocked", "official full-exam protection gate is missing");
+requireText(app, "snapshot?.finalStretch?.active || foundationCoverageComplete() || businessFullScoreOfficialUnlocked()", "official full-exam protection gate is missing");
+requireText(app, "if (!officialExamUnlocked(passReadinessSnapshot()))", "official measurement must validate the gate on start");
+requireText(app, "const unlocked = officialExamUnlocked(readinessSnapshot)", "the exam button must use the same gate");
 if (/function startMock\(formId\)[\s\S]{0,900}foundationCoverageComplete\(\)/.test(app)) {
   issues.push("internal 50-question diagnostic must remain available before full foundation coverage");
 }
@@ -88,7 +90,7 @@ if (app.includes("JULY_GATE_DEADLINE") || html.includes("7/31学習ゲート")) 
 requireText(html, "本文＋読後問題", "foundation-first mission label is missing");
 requireText(html, "8/31まで高速一周", "8/31 fast-first-pass copy is missing");
 requireText(html, "事例実戦は弱点診断として今すぐ利用可", "profile-aware case diagnostic availability copy is missing");
-requireText(html, "20270102-quest-review-c3242ca82175", "pass readiness cache version is missing");
+requireText(html, "20270102-quest-review-dc7f85b06962", "pass readiness cache version is missing");
 requireText(html, '<details class="quest-card"', "review-10 menu must be collapsed by default");
 requireText(html, 'id="nextButton"', "inline next-question button is missing");
 requireText(css, ".quest-card:not([open]) > .quest-card-body", "collapsed review menu rule is missing");

@@ -5937,7 +5937,8 @@
             ? "参考記録・自己申告"
             : "参考記録・測定条件未達";
       row.append(heading, sections, evidence);
-      const wrongNumbers = definition && item.answers
+      const wrongNumbers = definition && item.sourceMode === "timed-answer-sheet" &&
+        officialExamAnswerObjectValid(item.examId, item.answers, true, questionCount)
         ? definition.answers.slice(0, questionCount)
           .map((unused, index) => index + 1)
           .filter((number) => !OFFICIAL_EXAM_DATA.acceptedAnswer(
@@ -6112,6 +6113,7 @@
     }
     if (Object.entries(next.answers).some(([id, value]) => value && value !== previous?.answers?.[id])) {
       window.TAKKEN_USAGE_COUNTS?.firstAnswer();
+      FEEL?.recordMock(todayKey());
     }
     if (elements.officialExamProgress) {
       const questionCount = officialExamQuestionCountFor(next);
@@ -6132,6 +6134,30 @@
     if (saveOfficialExamDraft(nextPosition)) renderOfficialExamSession();
   }
 
+  function officialInitialDoneToday() {
+    return officialReadinessStats().initial.some(attempt =>
+      normalizeExamProfile(attempt.examProfile) === state.examProfile &&
+      (attempt.startedDayKey || localDateKey(attempt.completedAt)) === todayKey()
+    );
+  }
+
+  function officialInitialHold(readiness) {
+    const reserve = businessOfficialReserve();
+    if (reserve?.valid && !reserve.canStartInitial && !businessFullScoreSummary().transferReady) {
+      return `現行法変形${BUSINESS_FULLSCORE_EXPECTED_QUESTIONS}問を長期定着させるまで、満点証拠に必要な未見${reserve.minimumReserve}回を保留します。`;
+    }
+    if (readiness.initial.length >= OFFICIAL_INITIAL_TARGET && businessOfficialProof().ready) {
+      return "初見10回は達成済みです。再試験へ進んでください。";
+    }
+    const touched = officialDrillExamIdsTouched();
+    return OFFICIAL_EXAMS.some(exam => !state.officialExamExposure?.[exam.id] && !touched.has(exam.id))
+      ? "" : "未接触の試験回がありません。";
+  }
+
+  function officialExamUnlocked(snapshot) {
+    return snapshot?.finalStretch?.active || foundationCoverageComplete() || businessFullScoreOfficialUnlocked();
+  }
+
   function startOfficialExam() {
     const active = activeLearningSession();
     if (active?.kind === "practical") {
@@ -6139,7 +6165,7 @@
       return;
     }
     if (active && resumeActiveLearningSession()) return;
-    if (!foundationCoverageComplete() && !businessFullScoreOfficialUnlocked()) {
+    if (!officialExamUnlocked(passReadinessSnapshot())) {
       const progress = foundationProgress();
       setOfficialExamStatus(
         `公式${examProfileQuestionCount(normalizeExamProfile(state.examProfile))}問は全体基礎一周、または業法の基礎44問定着＋変形${BUSINESS_FULLSCORE_EXPECTED_QUESTIONS}問初回走査後に解放します。現在は単元${progress.completedUnits}/${progress.totalUnits}です。`,
@@ -6161,21 +6187,9 @@
     }
     const readiness = officialReadinessStats();
     if (attemptType === "initial") {
-      const businessSummary = businessFullScoreSummary();
-      const reserve = businessOfficialReserve();
-      if (
-        !businessSummary.transferReady &&
-        reserve?.valid &&
-        !reserve.canStartInitial
-      ) {
-        setOfficialExamStatus(
-          `現行法変形${BUSINESS_FULLSCORE_EXPECTED_QUESTIONS}問を長期定着させるまで、満点証拠に必要な未見${reserve.minimumReserve}回を保留します。`,
-          true
-        );
-        return;
-      }
-      if (readiness.initial.length >= OFFICIAL_INITIAL_TARGET && businessOfficialProof().ready) {
-        setOfficialExamStatus("初見10回は達成済みです。再試験へ進んでください。", true);
+      const hold = officialInitialHold(readiness);
+      if (hold) {
+        setOfficialExamStatus(hold, true);
         return;
       }
       if (state.officialExamExposure?.[examId] || officialDrillExamIdsTouched().has(examId)) {
@@ -6194,6 +6208,9 @@
         setOfficialExamStatus("この試験回の初見測定は記録済みです。", true);
         return;
       }
+      const measured = state.officialExamHistory.some(item => item.attemptType === "initial" &&
+        item.sourceMode === "timed-answer-sheet" && (item.startedDayKey || localDateKey(item.completedAt)) === todayKey());
+      if (measured && !window.confirm(`今日はすでに初見測定を行いました。同じ日に追加しても別日の記録にはなりません。\n${definition.label}は開始すると未見に戻せません。追加で測定しますか？`)) return;
     } else {
       if (readiness.retests.length >= OFFICIAL_RETEST_TARGET) {
         setOfficialExamStatus("再試験3回は達成済みです。弱点補修へ進んでください。", true);
@@ -6330,6 +6347,7 @@
       renderOfficialExamSession();
       return;
     }
+    FEEL?.recordMock(todayKey());
     logStudyEvent("official-past-exam", {
       action: "submit",
       examId: entry.examId,
@@ -6340,6 +6358,7 @@
       scoringBasis: OFFICIAL_HISTORICAL_SCORING_BASIS
     });
     renderPassPlan();
+    renderBusinessMastery();
     setOfficialExamStatus(
       `${definition.label} ${entry.score}/${questionCount}を自動採点しました。` +
       `${entry.timed120 ? "安定度へ算入します。" : `${durationMinutes}分超過のため参考記録です。`}`
@@ -6399,7 +6418,7 @@
     if (state.missionLog?.[today]?.officialDrill?.startedAt) return today;
     return Object.keys(state.missionLog || {}).reverse().find(day => {
       const drill = state.missionLog[day].officialDrill;
-      return drill?.startedAt && !drill.completed;
+      return drill?.startedAt && (!drill.completed || !state.missionLog[day].reviewed);
     }) || today;
   }
 
@@ -6657,7 +6676,8 @@
     const show = step === 2 || Boolean(drill?.startedAt || drill?.completed);
     elements.questExamDrill.hidden = Boolean(state.officialExamSession) || (!drill?.startedAt &&
       (!foundationCoverageComplete() || !dailyQuestIsComplete() || Boolean(pendingOfficialReview())));
-    elements.questExamDrill.textContent = drill?.completed ? "公式20問の結果を見る"
+    elements.questExamDrill.textContent = drill?.completed
+      ? missionForDate(day).reviewed ? "公式20問の結果を見る" : "公式20問の誤答を復習する"
       : drill?.startedAt ? "公式20問の続きへ" : "公式20問シートを開く";
     elements.officialDrillPanel.hidden = !show;
     if (!show) return;
@@ -6686,10 +6706,13 @@
 
   function renderMissionReviewInputs(mission, step) {
     if (!elements.todayReviewTargets || !elements.todayReviewInput) return;
-    elements.todayReviewTargets.replaceChildren();
     const drill = mission.officialDrill;
     const targets = drill?.completed ? drill.reviewTargets : [];
     const multipleTargets = step === 3 && targets.length > 0;
+    const draft = multipleTargets ? [drill.startedAt, drill.setId, ...targets].join("/") : "";
+    if (draft && draft === elements.todayReviewTargets.dataset.draft) return;
+    elements.todayReviewTargets.dataset.draft = draft;
+    elements.todayReviewTargets.replaceChildren();
     elements.todayReviewTargets.hidden = !multipleTargets;
     elements.todayReviewLabel.hidden = multipleTargets;
     elements.todayReviewInput.hidden = multipleTargets;
@@ -6741,6 +6764,10 @@
 
   function openOfficialDrill() {
     const mission = missionForDate(officialDrillDay());
+    if (mission.officialDrill?.completed && !mission.reviewed && !elements.todayCommandReviewActions.hidden) {
+      elements.todayCommandReviewActions.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
     const existing = mission.officialDrill?.startedAt;
     if (!existing && !foundationCoverageComplete()) {
       const progress = foundationProgress();
@@ -6888,6 +6915,7 @@
     }
     if (Object.entries(form.answers).some(([id, value]) => value && value !== mission.officialDrill?.answers?.[id])) {
       window.TAKKEN_USAGE_COUNTS?.firstAnswer();
+      FEEL?.recordMock(todayKey());
     }
     elements.officialDrillSummary.textContent =
       `解答${Object.keys(form.answers).length}/${definition.questions.length}・` +
@@ -6979,6 +7007,7 @@
       reviewTargets: completedDrill.reviewTargets
     });
     renderPassPlan();
+    FEEL?.recordMock(todayKey());
     if (day !== todayKey()) renderOfficialDrillPanel(missionForDate(day), 3, day);
     setOfficialDrillStatus(
       reviewComplete
@@ -7345,6 +7374,7 @@
       chapter.ids.every(isContacted)
     ).length;
     return PASS_READINESS.calculatePassReadiness({
+      officialInitialAvailable: !officialInitialHold(officialReadiness),
       todayKey: todayKey(),
       examProfile: state.examProfile,
       dailyAvailableMinutes: DAILY_STUDY_MINUTES,
@@ -7569,8 +7599,10 @@
       }
       startMock(nextMockFormId());
     } else if (action === "official-exam") {
-      setMissionForDate(todayKey(), { sundayMode: "full-mock" });
-      if (!saveState()) return false;
+      if (!state.officialExamSession) {
+        elements.officialExamAttemptType.value = "initial";
+        renderOfficialExamYearOptions();
+      }
       if (elements.passPlanPanel) elements.passPlanPanel.open = true;
       const ledger = document.querySelector(".official-ledger");
       if (ledger) ledger.open = true;
@@ -7636,7 +7668,7 @@
       return;
     }
     const theme = snapshot.dailyPlan.theme;
-    const active = activeLearningSession();
+    const session = activeLearningSession();
     const businessDoneCount = businessAnswersToday();
     const businessDone = businessDoneCount >= 20;
     const themeCount = themeAnswersToday(theme.key);
@@ -7650,21 +7682,21 @@
     const nextChapter = snapshot.finalStretch?.active ? null : nextPassThemeChapter(theme.key);
     const sundayDay = ["choice", "required-full-mock"].includes(snapshot.dailyPlan.mode);
     const fullMeasurementRequired = snapshot.dailyPlan.mode === "required-full-mock";
-    const officialMeasurementRequired = fullMeasurementRequired &&
-      snapshot.dailyPlan.requiredMeasurement === "official-transfer";
-    const officialInitialDoneToday = officialReadinessStats().initial.some((attempt) =>
-      String(attempt.startedDayKey || localDateKey(attempt.completedAt) || "") === todayKey()
-    );
+    const measured = sundayDay && officialInitialDoneToday();
+    const officialMeasurementRequired = measured ||
+      (fullMeasurementRequired && snapshot.dailyPlan.requiredMeasurement === "official-transfer");
     // New evidence gaps override saved Sunday shortcuts.
     const sundayMode = sundayDay
-      ? fullMeasurementRequired ? "full-mock" : mission.sundayMode
+      ? fullMeasurementRequired || measured || themeDone ? "full-mock" : mission.sundayMode
       : "";
     const shortCount = sundayDay ? shortSundayAnswersToday() : 0;
-    const shortDone = businessDone && shortCount >= 8 && minutesDone;
-    const mockDone = sundayDay && (officialMeasurementRequired ? officialInitialDoneToday : themeDone);
-    const completed = !active && (sundayDay
-      ? sundayMode === "full-mock" ? mockDone : sundayMode === "short-review" ? shortDone : false
-      : businessDone && themeDone && minutesDone);
+    const mockDone = sundayDay && (officialMeasurementRequired ? measured : themeDone);
+    const taskWorkDone = sundayDay
+      ? sundayMode === "full-mock" ? mockDone : sundayMode === "short-review" && businessDone && shortCount >= 8
+      : businessDone && themeDone;
+    const completed = taskWorkDone && (sundayMode === "full-mock" || minutesDone);
+    // 別の練習を中断しても、日曜の選択肢や時間入力を置き換えない。
+    const active = session?.kind === "practical" && (taskWorkDone || (sundayDay && !sundayMode)) ? null : session;
     let primary;
     let secondary = null;
     if (active) {
@@ -7713,12 +7745,13 @@
         ? `今日の宅建業法 残り${20 - businessDoneCount}問`
       : completed
         ? sundayDay && sundayMode === "full-mock" ? "本試験形式を完了" : "最低75分ライン完了"
-        : !sundayDay && businessDone && themeDone ? "問題は完了。今日の学習時間を記録"
+        : taskWorkDone ? "問題は完了。今日の学習時間を記録"
         : primary.label;
     elements.todayCommandText.textContent = active
       ? "途中セットを上書きせず、保存位置から終わらせて次へ進みます。"
       : sundayDay
-        ? fullMeasurementRequired
+        ? measured ? "今日の公式初見は採点済みです。誤答と迷った問題を確認しましょう。"
+          : fullMeasurementRequired
           ? officialMeasurementRequired
             ? `公式未見3試験回の転移証拠が未達です。今日は公式${snapshot.examProfile.questions}問を本試験時間で測り、短縮復習では完了にしません。`
             : `全45単元の一周が未完了です。今日は事例実戦Aを本試験時間で解き、誤答と未測定の論点を確認します。`
@@ -7733,19 +7766,16 @@
     elements.todayCommandPanel.classList.toggle("is-complete", completed);
     setPassCommandAction(elements.todayCommandStartButton, primary.action, primary.label, primary);
     elements.todayCommandStartButton.hidden = !active && (completed || (!sundayDay && businessDone && themeDone) || (sundayDay && sundayMode === "short-review" && businessDone && shortCount >= 8));
-    elements.todayCommandPracticalButton.hidden = !secondary || Boolean(active);
+    elements.todayCommandPracticalButton.hidden = !secondary;
     if (secondary) setPassCommandAction(elements.todayCommandPracticalButton, secondary.action, secondary.label, secondary);
     elements.todayCommandCalculationButton.hidden = true;
     // Keep the historical 20-question ledger separate from current-law scoring.
     elements.todayCommandOfficialActions.hidden = !foundationCoverageComplete() || Boolean(active);
-    elements.todayCommandReviewActions.hidden = true;
-    const taskWorkDone = !active && (sundayDay
-      ? sundayMode === "full-mock"
-        ? mockDone
-        : sundayMode === "short-review" && businessDone && shortCount >= 8
-      : businessDone && themeDone);
+    const reviewNow = !state.officialExamSession && mission.officialQuestions && !mission.reviewed;
+    elements.todayCommandReviewActions.hidden = !reviewNow;
+    if (reviewNow) renderMissionReviewInputs(mission, 3);
     elements.todayCommandMinutesActions.hidden = completed || !taskWorkDone || minutesDone || sundayMode === "full-mock";
-    if (elements.missionMinutesButton) elements.missionMinutesButton.textContent = "75分以上を記録";
+    if (elements.missionMinutesButton) elements.missionMinutesButton.textContent = "学習時間を保存";
     if (elements.missionMinutesInput && document.activeElement !== elements.missionMinutesInput) {
       elements.missionMinutesInput.value = String(mission.minutes);
     }
@@ -7763,7 +7793,7 @@
     elements.missionOfficialStatus.textContent = sundayDay
       ? sundayMode === "full-mock"
         ? officialMeasurementRequired
-          ? officialInitialDoneToday ? "本日分を採点済み" : "未測定"
+          ? measured ? "本日分を採点済み" : "未測定"
           : `解答済 ${Math.min(themeTarget, themeCount)} / ${themeTarget}`
         : `業法 ${Math.min(20, businessDoneCount)} / 20・弱点 ${Math.min(8, shortCount)} / 8`
       : `解答済 ${Math.min(themeTarget, themeCount)} / ${themeTarget}`;
@@ -7774,19 +7804,26 @@
     elements.missionMinutesLabel.textContent = "最低75分 / 標準90分";
     elements.missionMinutesStatus.textContent = sundayMode === "full-mock"
       ? `${mission.minutes}分・模試完了で日課完了`
-      : `${Math.min(90, mission.minutes)}分 / 最低${PASS_MIN_DAILY_MINUTES}分`;
+      : `${mission.minutes}分 / 最低${PASS_MIN_DAILY_MINUTES}分`;
     elements.missionMinutesStep.disabled = !taskWorkDone || minutesDone || sundayMode === "full-mock";
     elements.missionMinutesStep.dataset.action = taskWorkDone && !minutesDone && sundayMode !== "full-mock" ? "minutes" : "";
     elements.missionMinutesStep.setAttribute("aria-label", "今日の合計学習時間を入力する");
     const currentIndex = sundayDay
       ? !sundayMode ? 0 : !taskWorkDone ? 1 : sundayMode !== "full-mock" && !minutesDone ? 3 : -1
       : !businessDone ? 0 : !themeDone ? 1 : !minutesDone ? 3 : -1;
-    [
+    const steps = [
       [elements.missionBattleStep, sundayDay ? Boolean(sundayMode) : businessDone, 0],
       [elements.missionOfficialStep, sundayDay ? taskWorkDone : themeDone, 1],
       [elements.missionReviewStep, taskWorkDone, 2],
       [elements.missionMinutesStep, sundayMode === "full-mock" ? mockDone : minutesDone, 3]
-    ].forEach(([item, done, index]) => {
+    ];
+    elements.dailyMissionStatus.textContent = sundayDay && sundayMode !== "short-review"
+      ? `${mockDone ? 1 : 0} / 1`
+      : `${steps.filter(([, done]) => done).length} / ${steps.length}`;
+    elements.dailyMissionSummary.textContent = completed
+      ? mockDone ? "本試験形式を完了" : `本日完了・${mission.minutes}分`
+      : taskWorkDone ? "学習時間を記録" : elements.todayCommandTitle.textContent;
+    steps.forEach(([item, done, index]) => {
       item?.classList.toggle("is-done", done);
       item?.classList.toggle("is-current", currentIndex === index);
       item?.classList.toggle("is-locked", currentIndex >= 0 && index > currentIndex);
@@ -7816,14 +7853,14 @@
       renderFoundationTodayCommand(mission);
       return;
     }
-    const reviewDebt = battleDone && pendingReview?.date < todayKey()
+    const reviewDebt = (battleDone || pendingReview?.mission.officialDrill?.completed) && pendingReview?.date < todayKey()
       ? pendingReview
       : null;
     const commandMission = reviewDebt?.mission || mission;
-    const step = !battleDone
-      ? 1
-      : reviewDebt
-        ? 3
+    const step = reviewDebt
+      ? 3
+      : !battleDone
+        ? 1
         : !officialDone
         ? 2
         : !reviewDone
@@ -7946,7 +7983,6 @@
       elements.passReadinessPace.textContent = "科目別目標は参考";
       elements.passReadinessNote.textContent = "科目別の演習や本番形式で引き続き弱点を確認できます。";
     }
-    if (!snapshot.valid) return;
     const metrics = passSubjectMetrics();
     const latestMock = latestMockAttempt();
     const targetByKey = Object.fromEntries(snapshot.targets.subjects.map((subject) => [subject.key, subject]));
@@ -7975,6 +8011,12 @@
       }
     });
 
+    if (!snapshot.valid) {
+      elements.passReadinessStatus.textContent = "合格準備の判定期間外です。模試の結果は引き続き記録できます。";
+      elements.passReadinessStatus.classList.remove("is-urgent");
+      renderPlanActions(snapshot);
+      return;
+    }
     const textbookPlan = snapshot.firstPass.textbook;
     const remainingUnits = textbookPlan.remainingUnits ??
       TEXTBOOK_CHAPTERS.filter((chapter) => chapter.ids.some((id) => !isContacted(id))).length;
@@ -8026,23 +8068,32 @@
     const excludedMockNote = mockEvidence.excludedTimedCount > 0
       ? `・旧フォーム履歴 ${mockEvidence.excludedTimedCount}回は安定判定外`
       : "";
+    const capacity = snapshot.capacity;
+    const timeEvidence = capacity.verified ? "確認済" : capacity.observedDays >= capacity.requiredObservedDays
+      ? `直近7日で${capacity.observedDays}日・中央値${capacity.medianMinutes}分（目標${capacity.minimumMedianMinutes}分）`
+      : `${capacity.observedDays}/${capacity.requiredObservedDays}日`;
     elements.passReadinessStatus.textContent = snapshot.timed50.stable && snapshot.currentYearFreshness.passed && snapshot.capacity.verified
       ? "公式初見の別3試験回・別3日、改正確認2日、当年資料、直近7日の学習時間を確認済み。合格を保証する表示ではありません。"
-      : `内部演習 ${formEvidenceLabel}${excludedMockNote}・公式初見 ${officialEvidenceLabel}・改正確認 ${lawEvidenceLabel}・当年資料 ${snapshot.currentYearFreshness.passed ? "確認済" : "要再確認"}・学習時間 ${snapshot.capacity.verified ? "確認済" : `${snapshot.capacity.observedDays}/4日`}`;
+      : `内部演習 ${formEvidenceLabel}${excludedMockNote}・公式初見 ${officialEvidenceLabel}・改正確認 ${lawEvidenceLabel}・当年資料 ${snapshot.currentYearFreshness.passed ? "確認済" : "要再確認"}・学習時間 ${timeEvidence}`;
     elements.passReadinessStatus.classList.toggle("is-urgent", snapshot.urgent || remainingUnits > 0);
+    renderPlanActions(snapshot, remainingUnits);
+  }
 
+  function renderPlanActions(snapshot, remainingUnits) {
     const active = activeLearningSession("business");
     const locked = !window.TAKKEN_QUEST_PROVIDER.canStart();
-    const theme = snapshot.dailyPlan.theme;
+    const theme = snapshot.dailyPlan?.theme;
+    const measured = officialInitialDoneToday();
     const remainingBusiness = 20 - businessAnswersToday();
-    const nextChapter = snapshot.finalStretch?.active ? null : nextPassThemeChapter(theme.key);
+    const nextChapter = !theme || snapshot.finalStretch?.active ? null : nextPassThemeChapter(theme.key);
     setPassCommandAction(
       elements.passBusinessAction,
       active ? "resume" : "business-knock",
       active ? activeResumeLabel(active) : remainingBusiness <= 0 ? "宅建業法を追加で20問"
         : remainingBusiness === 20 ? "宅建業法を20問ノック" : `宅建業法・残り${remainingBusiness}問`
     );
-    if (elements.passThemeAction) {
+    if (elements.passThemeAction) elements.passThemeAction.hidden = !theme;
+    if (theme && elements.passThemeAction) {
       const themeAction = theme.key === "mock"
         ? snapshot.dailyPlan.requiredMeasurement === "official-transfer" ? "official-exam" : "mock"
         : nextChapter ? "foundation-theme" : "subject-sprint";
@@ -8058,9 +8109,13 @@
           unitId: nextChapter?.id || "",
           ...(theme.key === "mock" ? { size: 0 } : {})
         });
-      elements.passThemeAction.disabled = locked;
+      const completed = theme.key === "mock" && (measured ||
+        (themeAction === "mock" && themeAnswersToday("mock") >= snapshot.examProfile.questions));
+      if (completed) setPassCommandAction(elements.passThemeAction, "", "今日の測定は完了");
+      elements.passThemeAction.disabled = locked || completed;
     }
-    const officialActionNeeded = (snapshot.finalStretch?.active || remainingUnits === 0) && !officialEvidence.passed;
+    const officialActionNeeded = !measured && snapshot.valid && (snapshot.finalStretch?.active || remainingUnits === 0) &&
+      !snapshot.timed50.officialTransfer.passed && !officialInitialHold(officialReadinessStats());
     setPassCommandAction(
       elements.passMockAction,
       officialActionNeeded ? "official-exam" : "mock",
@@ -8076,12 +8131,12 @@
     setPassCommandAction(
       elements.passLawGateAction,
       "law-gate",
-      snapshot.currentLawGate.passed
+      !snapshot.valid ? "2026改正2問を復習" : snapshot.currentLawGate.passed
         ? "2026改正確認 2日通過"
         : `2026改正2問 ${snapshot.currentLawGate.validAttemptCount}/2日`
     );
     if (elements.passLawGateAction) {
-      elements.passLawGateAction.disabled = locked || snapshot.currentLawGate.passed;
+      elements.passLawGateAction.disabled = locked || Boolean(snapshot.currentLawGate?.passed);
     }
   }
 
@@ -8112,6 +8167,7 @@
   }
 
   function renderPassPlan() {
+    renderStudyModeNavigation();
     renderVocabulary();
     renderReform();
     renderRightsMastery();
@@ -8225,15 +8281,16 @@
     renderOfficialExamSession();
     renderOfficialExamHistory();
     if (elements.officialExamStartButton) {
-      const businessUnlocked = businessFullScoreOfficialUnlocked();
+      const unlocked = officialExamUnlocked(readinessSnapshot);
+      const hold = elements.officialExamAttemptType.value === "initial" ? officialInitialHold(readiness) : "";
       const selectedDisabled = Boolean(elements.officialExamId?.selectedOptions?.[0]?.disabled);
       elements.officialExamStartButton.disabled =
-        (!foundationComplete && !businessUnlocked) ||
+        !unlocked || Boolean(hold) ||
         Boolean(activeLearningSession()) ||
         selectedDisabled;
       const active = activeLearningSession();
-      elements.officialExamStartButton.title = foundationComplete || businessUnlocked
-        ? active ? `${active.label}が終了すると計測できます。` : selectedDisabled ? "別の試験回を選んでください。" : ""
+      elements.officialExamStartButton.title = unlocked
+        ? active ? `${active.label}が終了すると計測できます。` : hold || (selectedDisabled ? "別の試験回を選んでください。" : "")
         : `全${foundation.totalUnits}単元の読後問題を終えると計測できます（現在${completedTextbookUnits}単元）。業法の基礎44問を定着させ、変形${BUSINESS_FULLSCORE_EXPECTED_QUESTIONS}問をひと通り解いた場合も利用できます。`;
     }
     const gate = $("#questExamGate");
@@ -8248,12 +8305,20 @@
     const pendingReview = pendingOfficialReview();
     const reviewDate = pendingReview?.date || todayKey();
     const mission = missionForDate(reviewDate);
-    if (!dailyQuestIsComplete() || !mission.officialQuestions) {
+    if (!mission.officialQuestions || (!mission.officialDrill?.completed && !dailyQuestIsComplete())) {
       setTodayCommandStatus("先に公式20問まで完了してください。", true);
       return;
     }
 
     const drill = mission.officialDrill;
+    const commitReview = changes => {
+      const previous = cloneStateForSync(state);
+      setMissionForDate(reviewDate, changes);
+      if (saveState()) return true;
+      state = previous;
+      setTodayCommandStatus("復習メモを保存できませんでした。入力を残しています。保存管理を確認してください。", true);
+      return false;
+    };
     if (drill?.completed && drill.reviewTargets.length) {
       const reviewNotes = {};
       const reviewCauses = {};
@@ -8293,12 +8358,7 @@
       const reviewNote = cleanMissionText(
         `問${drill.reviewTargets[0]}: ${reviewNotes[drill.reviewTargets[0]]}`
       );
-      setMissionForDate(reviewDate, {
-        reviewed: true,
-        reviewNote,
-        officialDrill
-      });
-      saveState();
+      if (!commitReview({ reviewed: true, reviewNote, officialDrill })) return;
       logStudyEvent("pass-mission", {
         field: "reviewed",
         missionDate: reviewDate,
@@ -8320,8 +8380,7 @@
       elements.todayReviewInput?.focus();
       return;
     }
-    setMissionForDate(reviewDate, { reviewed: true, reviewNote });
-    saveState();
+    if (!commitReview({ reviewed: true, reviewNote })) return;
     logStudyEvent("pass-mission", {
       field: "reviewed",
       missionDate: reviewDate,
@@ -8342,8 +8401,13 @@
       setOfficialExamStatus("学習時間は0〜600分で入力してください。", true);
       return;
     }
+    const previous = cloneStateForSync(state);
     setMissionForDate(todayKey(), { minutes: value });
-    saveState();
+    if (!saveState()) {
+      state = previous;
+      setTodayCommandStatus("時間を保存できませんでした。入力値を確認し、保存管理を開いてください。", true);
+      return;
+    }
     logStudyEvent("pass-mission", {
       field: "minutes",
       minutes: boundedInteger(value, 600),
@@ -14946,6 +15010,7 @@
       return;
     }
     window.TAKKEN_USAGE_COUNTS?.firstAnswer();
+    FEEL?.recordMock(todayKey());
     // Saving may normalize state. Keep the clicked choice at the same viewport
     // position while feedback, the fixed answer dock and native anchoring settle.
     const answeredMock = state.mock;
@@ -15709,7 +15774,7 @@
       render();
       return;
     }
-    if (score > 0) FEEL?.recordMock(todayKey());
+    FEEL?.recordMock(todayKey());
     logStudyEvent("mock-complete", {
       formId: form.id,
       score,

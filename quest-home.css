@@ -80,6 +80,28 @@ body[data-quest-view="home"] .brand h1 {
   border-radius: 20px; box-shadow: 0 5px 0 #108258;
 }
 .quest-home-today > div { flex: 1 1 162px; }
+.quest-home-plan {
+  display: flex; flex: 1 0 100%; align-items: center; gap: 7px; min-height: 46px;
+  margin: 0 0 -12px; padding: 4px 0 0; border: 0; border-top: 1px solid #ffffff59;
+  color: white; background: transparent; box-shadow: none; border-radius: 0;
+  font: 800 14px/1.35 var(--q-round); cursor: pointer;
+}
+.quest-home-plan svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.quest-home-plan span { margin-left: auto; font-size: 13px; }
+.quest-home-plan:is(:hover,:focus-visible) span { text-decoration: underline; }
+body[data-quest-page="todayCommandPanel"] .today-command-action-group:not([hidden]) { margin-block: 10px; }
+body[data-quest-page="todayCommandPanel"] .today-minutes-actions label { font-size: 14px; }
+body[data-quest-page="todayCommandPanel"] .daily-mission {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px;
+}
+body[data-quest-page="todayCommandPanel"] .mission-step {
+  grid-template-columns: 24px minmax(0, 1fr); min-height: 64px; gap: 8px; padding: 10px 8px; border-radius: 14px;
+}
+body[data-quest-page="todayCommandPanel"] .mission-step > span { width: 24px; height: 24px; font-size: 12px; }
+body[data-quest-page="todayCommandPanel"] .mission-step.is-done > span { font-size: 0; }
+body[data-quest-page="todayCommandPanel"] .mission-step.is-done > span::after { color: white; font: 900 15px/1 var(--q-round); }
+body[data-quest-page="todayCommandPanel"] .mission-step strong { font-size: 13px; line-height: 1.45; }
+body[data-quest-page="todayCommandPanel"] .mission-step small { font-size: 12px; line-height: 1.4; }
 .quest-home-kicker { display: block; margin: 0 0 3px; color: #e2fff1; font-size: 13px; font-weight: 800; letter-spacing: .05em; }
 .quest-home-today h2 { margin: 0; color: inherit; font: 900 clamp(18px, 4.95vw, 23px)/1.4 var(--q-round); letter-spacing: .01em; text-wrap: pretty; }
 .quest-home-start {

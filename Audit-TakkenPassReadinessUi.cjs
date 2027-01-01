@@ -136,7 +136,8 @@ async function main() {
   // weekday fixture.
   // Do not dump the entire 600KB runtime into an assertion failure.
   const runtimeHas = (pattern) => assert.ok(pattern.test(runtimeSource), `runtime guard: ${pattern}`);
-  runtimeHas(/sundayMode === "full-mock" \? mockDone : sundayMode === "short-review" \? shortDone : false/);
+  runtimeHas(/sundayMode === "full-mock" \? mockDone : sundayMode === "short-review" && businessDone && shortCount >= 8/);
+  runtimeHas(/const completed = taskWorkDone && \(sundayMode === "full-mock" \|\| minutesDone\)/);
   runtimeHas(/公式(?:初見|未見)3試験回/);
   runtimeHas(/required-full-mock/);
   runtimeHas(/official-exam/);

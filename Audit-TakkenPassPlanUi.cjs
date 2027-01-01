@@ -97,7 +97,7 @@ async function main() {
       initial.phase !== "8/31まで高速一周" ||
       !/^D-\d+$/.test(initial.countdown) ||
       initial.gate !== "単元 0 / 45" ||
-      initial.mission !== "0 / 45単元" ||
+      initial.mission !== "0 / 1" ||
       initial.official !== "測定中・初見0/10・再0/3" ||
       initial.currentRoadmap !== 1 ||
       !initial.commandTitle.includes("事例実戦A 50問・120分") ||
@@ -163,7 +163,7 @@ async function main() {
     if (
       recorded.readiness !== "測定中・初見0/10・再0/3" ||
       recorded.gate !== "単元 0 / 45" ||
-      recorded.mission !== "0 / 45単元" ||
+      recorded.mission !== "0 / 1" ||
       recorded.ledger !== "初見 0 / 10・再試験 0 / 3" ||
       !recorded.historyText.includes("令和7年度") ||
       !recorded.historyText.includes("37 / 50") ||
@@ -212,7 +212,7 @@ async function main() {
       history: document.querySelectorAll(".official-history-row").length,
       errors: document.querySelectorAll(":invalid").length
     }));
-    if (mobile.overflow || mobile.mission !== "0 / 45単元" || mobile.history !== 1) {
+    if (mobile.overflow || mobile.mission !== "0 / 1" || mobile.history !== 1) {
       throw new Error(`Mobile pass plan mismatch: ${JSON.stringify(mobile)}`);
     }
 
