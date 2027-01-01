@@ -670,7 +670,7 @@
       durationMinutes: 35,
       targetScore: 15,
       safeScore: 16,
-      questionUrl: "https://goukaku.retio.or.jp/exam/pdf_2025_1_UWbaZCx6hm/2025question.pdf",
+      questionUrl: "https://www.retio.or.jp/wp-content/uploads/2025/12/R7_question_answer.pdf",
       answerSourceUrl: "https://www.retio.or.jp/wp-content/uploads/2025/12/R7_question_answer.pdf",
       questions: officialDrillQuestions([
         { number: 1, answer: 3, section: "rights" },
@@ -704,7 +704,7 @@
       durationMinutes: 35,
       targetScore: 15,
       safeScore: 16,
-      questionUrl: "https://goukaku.retio.or.jp/exam/pdf_2025_1_UWbaZCx6hm/2025question.pdf",
+      questionUrl: "https://www.retio.or.jp/wp-content/uploads/2025/12/R7_question_answer.pdf",
       answerSourceUrl: "https://www.retio.or.jp/wp-content/uploads/2025/12/R7_question_answer.pdf",
       questions: officialDrillQuestions([
         { number: 7, answer: 1, section: "rights" },
@@ -738,7 +738,7 @@
       durationMinutes: 35,
       targetScore: 15,
       safeScore: 16,
-      questionUrl: "https://goukaku.retio.or.jp/exam/pdf_2025_1_UWbaZCx6hm/2025question.pdf",
+      questionUrl: "https://www.retio.or.jp/wp-content/uploads/2025/12/R7_question_answer.pdf",
       answerSourceUrl: "https://www.retio.or.jp/wp-content/uploads/2025/12/R7_question_answer.pdf",
       questions: officialDrillQuestions([
         { number: 1, answer: 3, section: "rights" },
@@ -2897,6 +2897,8 @@
         schemaVersionOfState(input) < GUARANTEE_RECOVERY_REQUIRED_BEFORE_SCHEMA
       )
     );
+    const currentDrill = next.practicalDrill;
+    if (drillSlot(currentDrill) && next.questFocus === currentDrill.scope) next.questFocus = drillSlot(currentDrill);
     const paused = input?.practicalDrill?.paused;
     if (paused && typeof paused === "object") {
       const drill = next.practicalDrill;
@@ -3830,7 +3832,7 @@
     const day = todayKey();
     if (day > EXAM_DATE) return [];
     return ids.flatMap((id) => {
-      if (state.examProfile === EXAM_PROFILE_FIVE_EXEMPT && QUESTIONS[id]?.sectionId === "other") return [];
+      if (!DAILY_COVERAGE.eligible(QUESTIONS[id], state.examProfile)) return [];
       const stats = statsFor(id);
       if (!effectiveAttempts(stats) || localDateKey(latestAt(stats.lastAnsweredAt, stats.centralLastAnsweredAt)) === day) return [];
       const due = SPACED_REVIEW.dueDay(spacedSchedule(id, day), EXAM_DATE, id);
@@ -3853,7 +3855,7 @@
   }
 
   function focusedQuestPlan(scopeId = state.studyScope, globalReview = false) {
-    const eligible = (id) => state.examProfile !== EXAM_PROFILE_FIVE_EXEMPT || QUESTIONS[id]?.sectionId !== "other";
+    const eligible = (id) => DAILY_COVERAGE.eligible(QUESTIONS[id], state.examProfile);
     const reviewIds = globalReview ? STUDY_ORDER.filter(eligible) : scopeReviewIds(scopeId).filter(eligible);
     const dueIds = spacedReviewIds(reviewIds);
     const dueSet = new Set(dueIds);
@@ -5019,7 +5021,8 @@
     const list = [state.practicalDrill, ...Object.values(state.practicalDrill.paused || {})]
       .filter(drillSlot).map((drill) => ({
         slot: drillSlot(drill),
-        title: (drillSlot(drill).includes("/") && subjectSprintSessionTopic(drill)?.label) ||
+        title: (isRestrictionExamDrill(drill) && "法令上の制限・8問診断") ||
+          (drillSlot(drill).includes("/") && subjectSprintSessionTopic(drill)?.label) ||
           ({ taxOther: "税", reform2026: "2026法改正", vocabulary: "用語4択" })[drillSlot(drill)] ||
           activeLearningSession(drillSlot(drill)).label.replace(/^進行中の/, ""),
         count: `${drill.position + 1} / ${drill.queue.length}問`
@@ -5205,7 +5208,7 @@
   }
 
   function sprintSlot(scope, topic) {
-    return scope === "restrictions" && topic && !["exam", "precision", "authored"].includes(topic.id)
+    return ["restrictions", "other", "taxOther"].includes(scope) && topic
       ? `${scope}/${topic.id}` : scope;
   }
 
@@ -5263,7 +5266,7 @@
           : drill.bankId === GUARANTEE_SPECIAL_BANK_ID
             ? "進行中の保証協会特訓"
           : drill.bankId === SUBJECT_SPRINT_BANK_ID
-            ? "進行中の" + practicalScopeLabel(drill.scope)
+            ? "進行中の" + (subjectSprintSessionTopic(drill)?.label || practicalScopeLabel(drill.scope))
           : drill.bankId === VOCABULARY_BANK_ID
             ? "進行中の語彙4択"
           : drill.bankId === REFORM_2026_BANK_ID
@@ -5865,7 +5868,7 @@
       elements.officialExamQuestionLink.setAttribute("aria-disabled", String(!canOpen));
       elements.officialExamQuestionLink.classList.toggle("is-disabled", !canOpen);
       elements.officialExamQuestionLink.textContent = canOpen
-        ? "公式問題PDFを開く"
+        ? "公式問題PDFを開く（巻末に解答）"
         : "計測開始後にPDFを開く";
     }
     if (elements.officialExamStartButton) {
@@ -5971,7 +5974,7 @@
               }
               startBusinessKnockSession(0, { preset });
             } else {
-              startSubjectSprint(plan.primary.taxonomyId);
+              startSubjectSprint(plan.primary.taxonomyId, 0, plan.primary.practiceTopic);
             }
           });
           li.append(label, button);
@@ -7454,8 +7457,10 @@
 
   function nextThemeSprintPlan(themeKey) {
     const lane = themeKey === "tax-other" ? nextTaxPriceLane() : null;
-    return lane ? { scope: lane.scope, topic: lane.topic, size: Math.max(1, lane.target - answeredTodaySourceIds(lane.category).size), categoryLabel: lane.label }
-      : { scope: passThemeScope(themeKey), topic: "", size: Math.max(1, 8 - themeAnswersToday(themeKey)) };
+    if (lane) return { scope: lane.scope, topic: lane.topic, size: lane.target - answeredTodaySourceIds(lane.category).size, categoryLabel: lane.label };
+    const left = themeKey === "tax-other" ? 0 : 8 - themeAnswersToday(themeKey);
+    return { scope: passThemeScope(themeKey), topic: "", size: left > 0 ? left : 8,
+      additional: left <= 0, categoryLabel: themeKey === "tax-other" ? "税" : "" };
   }
 
   function nextMockFormId() {
@@ -7547,7 +7552,7 @@
       if (remaining > 0) startBusinessKnockSession(remaining, { daily: true });
       else startPostTrainingBusinessKnock();
     } else if (action === "subject-sprint") {
-      startSubjectSprint(button.dataset.scopeId, Number(button.dataset.sessionSize) || 0, button.dataset.topicId || "");
+      startSubjectSprint(button.dataset.scopeId, Number(button.dataset.sessionSize) || 0, button.dataset.topicId || "", true);
     } else if (action === "foundation-theme") {
       startPassFoundationChapter(button.dataset.unitId);
     } else if (action === "law-gate") {
@@ -7586,7 +7591,7 @@
       } else {
         startSubjectSprint(
           button.dataset.scopeId || shortSundayScope(passReadinessSnapshot()),
-          Number(button.dataset.sessionSize) || Math.max(1, 8 - shortSundayAnswersToday())
+          Number(button.dataset.sessionSize) || Math.max(1, 8 - shortSundayAnswersToday()), "", true
         );
       }
     }
@@ -7685,14 +7690,15 @@
         ? { action: "sunday-short", label: `残り${20 - businessDoneCount}問をノック開始`, scope: shortSundayScope(snapshot) }
         : { action: "sunday-short", label: `弱点補強 残り${Math.max(0, 8 - shortCount)}問`, scope: shortSundayScope(snapshot) };
     } else {
+      const plan = nextThemeSprintPlan(theme.key);
       primary = !businessDone
         ? { action: "business-knock", label: `残り${20 - businessDoneCount}問をノック開始` }
         : nextChapter
           ? { action: "foundation-theme", label: `${theme.label}の未接触単元へ`, unitId: nextChapter.id }
           : {
               action: "subject-sprint",
-              label: `${nextThemeSprintPlan(theme.key).categoryLabel || theme.label}を${nextThemeSprintPlan(theme.key).size}問補強`,
-              ...nextThemeSprintPlan(theme.key)
+              label: `${plan.categoryLabel || theme.label}を${plan.additional ? "追加で" : ""}${plan.size}問補強`,
+              ...plan
             };
       // Only the weekday plan requires business law before the daily subject.
       secondary = null;
@@ -8040,11 +8046,15 @@
       const themeAction = theme.key === "mock"
         ? snapshot.dailyPlan.requiredMeasurement === "official-transfer" ? "official-exam" : "mock"
         : nextChapter ? "foundation-theme" : "subject-sprint";
+      const plan = nextThemeSprintPlan(theme.key);
+      const saved = themeAction === "subject-sprint" && drillFor(sprintSlot(plan.scope, subjectSprintTopicDefinition(plan.scope, plan.topic)));
       setPassCommandAction(elements.passThemeAction, themeAction,
         theme.key === "mock" ? `今日の${snapshot.examProfile.questions}問・${snapshot.examProfile.minutes}分へ`
-          : nextChapter ? `${theme.label}の未接触単元へ` : `${theme.label}を高速補強`,
+          : nextChapter ? `${theme.label}の未接触単元へ`
+          : saved ? `${subjectSprintSessionTopic(saved)?.label || theme.label}を再開`
+          : `${plan.categoryLabel || theme.label}を${plan.additional ? "追加で" : ""}${plan.size}問補強`,
         {
-          ...nextThemeSprintPlan(theme.key),
+          ...plan,
           unitId: nextChapter?.id || "",
           ...(theme.key === "mock" ? { size: 0 } : {})
         });
@@ -9468,7 +9478,12 @@
     return true;
   }
 
+  function sprintRankingState() {
+    return { ...state.practicalDrill, bankId: SUBJECT_SPRINT_BANK_ID, retryIds: practicalRetryIdsForBank(SUBJECT_SPRINT_BANK_ID) };
+  }
+
   function buildRestrictionExamQueue() {
+    const ranking = sprintRankingState();
     const units = SUBJECT_SPRINT_UNIT_DEFINITIONS.filter((unit) => unit.scopeId === "restrictions");
     const selected = RESTRICTION_EXAM_TOPIC_PLAN.flatMap(({ topicId, count }) => {
       const topic = subjectSprintTopicDefinition("restrictions", topicId);
@@ -9479,13 +9494,13 @@
         eligible,
         eligible.length,
         units,
-        { ...state.practicalDrill, bankId: SUBJECT_SPRINT_BANK_ID }
+        ranking
       ).slice(0, count);
     });
     return [...SUBJECT_SPRINT_BANK.diversify(selected)].slice(0, RESTRICTION_EXAM_SESSION_SIZE);
   }
 
-  function buildSubjectSprintQueue(scope, requestedSize, topicId = "") {
+  function buildSubjectSprintQueue(scope, requestedSize, topicId = "", daily = false) {
     const topic = subjectSprintTopicDefinition(scope, topicId);
     if (scope === "restrictions" && topic?.id === "exam") {
       return buildRestrictionExamQueue();
@@ -9501,8 +9516,15 @@
       eligible,
       eligible.length,
       units,
-      { ...state.practicalDrill, bankId: SUBJECT_SPRINT_BANK_ID }
+      sprintRankingState()
     );
+    if (daily) {
+      // 日課は元問題ごとに集計する。通常の弱点演習は従来どおり再戦を優先する。
+      const seen = new Set([...new Set(eligible.map(DAILY_COVERAGE.category))].flatMap(category => [...answeredTodaySourceIds(category)]));
+      const pool = scope === "restrictions" ? SUBJECT_SPRINT_BANK.diversify(rankedIds) : rankedIds;
+      const rank = id => Number(seen.has(SUBJECT_SPRINT_QUESTION_BY_ID[id].sourceQuestionId));
+      return [...pool].sort((a, b) => rank(a) - rank(b)).slice(0, target);
+    }
     if (["restrictions", "taxOther"].includes(scope) && topic?.id === "authored") {
       // Balance topics without changing the unseen/retry order within each.
       const pools = new Map();
@@ -9710,8 +9732,10 @@
     elements.restrictionMasteryRetained.textContent = `${summary.retained} / ${summary.total}`;
     elements.restrictionMasteryGuesses.textContent = String(summary.guesses);
 
-    const legalDrill = drillFor("restrictions");
-    const active = activeLearningSession("restrictions");
+    const legalSlot = ["restrictions/exam", "restrictions/precision", "restrictions/authored", "restrictions"]
+      .find(slot => drillFor(slot)) || "restrictions";
+    const legalDrill = drillFor(legalSlot);
+    const active = activeLearningSession(legalSlot);
     const legalSessionActive = active?.kind === "practical";
     const legalSessionTopic = legalSessionActive ? subjectSprintSessionTopic(legalDrill) : null;
     const anotherSessionActive = Boolean(active) && !legalSessionActive;
@@ -9745,23 +9769,24 @@
     }
 
     const controlsDisabled = !SUBJECT_SPRINT_READY || anotherSessionActive;
-    elements.restrictionExamStart.disabled = controlsDisabled;
-    elements.restrictionPrecisionStart.disabled = controlsDisabled || legalSessionActive;
-    elements.restrictionMasteryTwenty.disabled = controlsDisabled || legalSessionActive;
-    elements.restrictionAuthoredTwenty.disabled = controlsDisabled || legalSessionActive;
-    elements.restrictionTopicOpen.disabled = controlsDisabled || legalSessionActive;
-    elements.restrictionExamStart.textContent = legalSessionActive
-      ? "進行中の法令セットを再開"
-      : `法令${RESTRICTION_EXAM_SESSION_SIZE}問・${RESTRICTION_EXAM_TARGET_MINUTES}分 根拠診断`;
-    elements.restrictionMasteryTwenty.textContent = legalSessionActive
-      ? "20問ノックはセット完了後"
-      : "弱点・未接触を20問ノック";
-    elements.restrictionPrecisionStart.textContent = legalSessionActive
-      ? "境界8問はセット完了後"
-      : "境界・主体8問を特訓";
-    elements.restrictionAuthoredTwenty.textContent = legalSessionActive
-      ? "新作20問はセット完了後"
-      : "新作72問から20問";
+    elements.restrictionTopicOpen.disabled = controlsDisabled;
+    for (const [button, slot, label, resume] of [
+      [elements.restrictionExamStart, "restrictions/exam", `法令${RESTRICTION_EXAM_SESSION_SIZE}問・${RESTRICTION_EXAM_TARGET_MINUTES}分 根拠診断`, "法令8問診断"],
+      [elements.restrictionMasteryTwenty, "restrictions", "弱点・未接触を20問ノック", "法令ノック"],
+      [elements.restrictionPrecisionStart, "restrictions/precision", "境界・主体8問を特訓", "境界・主体8問"],
+      [elements.restrictionAuthoredTwenty, "restrictions/authored", "新作72問から20問", "法令の新作"]
+    ]) {
+      button.disabled = controlsDisabled;
+      button.textContent = drillFor(slot) ? `${resume}を再開` : label;
+    }
+    for (const button of document.querySelectorAll("[data-subject-sprint]")) {
+      const scope = button.dataset.subjectSprint;
+      const topic = subjectSprintTopicDefinition(scope, button.dataset.subjectSprintTopic);
+      const saved = drillFor(sprintSlot(scope, topic));
+      button.dataset.startLabel ||= button.textContent;
+      button.textContent = saved ? `${subjectSprintSessionTopic(saved)?.label || practicalScopeLabel(scope)}を再開` : button.dataset.startLabel;
+      button.disabled = controlsDisabled;
+    }
 
     elements.restrictionMasteryTopics.replaceChildren(...RESTRICTION_MASTERY_TOPIC_IDS.map((topicId) => {
       const topic = subjectSprintTopicDefinition("restrictions", topicId);
@@ -11896,7 +11921,7 @@
     focusCurrentPracticalContext({ force: true });
   }
 
-  function startSubjectSprint(scope = "rights", requestedSize = 0, topicId = "") {
+  function startSubjectSprint(scope = "rights", requestedSize = 0, topicId = "", daily = false) {
     const normalizedScope = ["rights", "restrictions", "taxOther", "other"].includes(scope)
       ? scope
       : "rights";
@@ -11915,7 +11940,7 @@
     const sessionSize = Number.isInteger(Number(requestedSize)) && Number(requestedSize) > 0
       ? Math.min(eligibleCount, Number(requestedSize))
       : defaultSessionSize;
-    const queue = buildSubjectSprintQueue(normalizedScope, sessionSize, topic?.id || "");
+    const queue = buildSubjectSprintQueue(normalizedScope, sessionSize, topic?.id || "", daily);
     if (!queue.length) {
       setTodayCommandStatus("科目補強問題を読み込めませんでした。", true);
       return;
@@ -12260,7 +12285,9 @@
     renderPracticalDrill();
     renderBusinessMastery();
     renderPassPlan();
-    FEEL?.onAnswer({ correct, today: todayKey() });
+    const timed = isRestrictionExamDrill(answeredDrill) && answeredDrill.stage === "active" &&
+      answeredDrill.restrictionExamSession?.elapsedMs == null;
+    FEEL?.onAnswer({ correct, today: todayKey(), timed });
     const keepSelectedChoiceInPlace = () => {
       if (state.practicalDrill !== answeredDrill || answeredDrill.currentAttempt !== answeredAttempt ||
           answeredAttempt?.id !== question.id || !Number.isFinite(selectedChoiceTop)) return;
@@ -14157,6 +14184,7 @@
   }
 
   function grantQuestCompletionIfEarned() {
+    if (state.daily.origin || !dailyQuestIsComplete()) return false;
     const completion = REWARD_SYSTEM.QUEST_REWARDS.find((reward) => reward.id === "complete");
     if (
       !completion ||
@@ -15033,7 +15061,7 @@
     const advancesQuestContact = isQuestQuestion && !answeredToday(question.id);
     const questDoneAfter = questDoneBefore + (advancesQuest ? 1 : 0);
     const questContactDoneAfter = questContactDoneBefore + (advancesQuestContact ? 1 : 0);
-    const questRewards = isQuestQuestion
+    const questRewards = isQuestQuestion && !state.daily.origin
       ? REWARD_SYSTEM.questRewardsForProgress(
           questDoneAfter,
           questClaimsForToday(),
@@ -15302,12 +15330,11 @@
       xp: xpReward,
       levelUp,
       chestOpened,
-      questComplete: questRewards.some((item) => item.id === "complete"),
+      questComplete: !state.daily.origin && dailyQuestIsComplete() && questRewards.some((item) => item.id === "complete"),
       progression: nextProgression,
       adventureDays: Object.keys(state.adventureDays || {}),
       today: todayKey(),
-      anchor: elements.choices?.querySelectorAll(".choice-button")[index],
-      combo: nextStreak
+      anchor: elements.choices?.querySelectorAll(".choice-button")[index]
     });
     window.requestAnimationFrame(() => {
       elements.feedbackBox?.focus({ preventScroll: true });

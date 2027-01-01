@@ -110,6 +110,11 @@ assert.match(backupBody, /feel \? \{ \.\.\.savePackage, feel \} : savePackage/, 
 const importBody = app.slice(app.indexOf("  function importSavePackage("), app.indexOf("  let pendingSaveBackupDownload"));
 assert.ok(importBody.indexOf("saveState({ replace: true, preserveExposure: true })") < importBody.indexOf("FEEL?.importData?.(input?.feel)"),
   "the feel record is merged only after the imported study save is written");
-assert.match(app, /combo: nextStreak/, "main answers use the on-screen COMBO for pitch and callouts");
+assert.doesNotMatch(app, /combo: nextStreak/, "feedback shares the saved combo across subjects");
+assert.equal(feel.normalizeStore({ combo: 49 }).combo, 49);
+assert.equal(feel.normalizeStore({ combo: 51 }).combo, 51);
+const freezeUsed = { day: "2027-01-10", count: 1 };
+assert.deepEqual(feel.normalizeStore(feel.normalizeStore({ freezeUsed })).freezeUsed, freezeUsed);
+assert.equal(feel.shouldShowResult({ sessionAnswers: 13 }), true, "show deferred results after a timed set");
 
 console.log("Audit-TakkenFeel: OK");

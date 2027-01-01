@@ -22,7 +22,9 @@
     rights: Object.freeze({ label: "権利関係", route: "subject-sprint", taxonomyId: "rights" }),
     restrictions: Object.freeze({ label: "法令上の制限", route: "subject-sprint", taxonomyId: "restrictions" }),
     business: Object.freeze({ label: "宅建業法", route: "business-knock", taxonomyId: "business" }),
-    taxOther: Object.freeze({ label: "税・その他", route: "subject-sprint", taxonomyId: "taxOther" })
+    taxOther: Object.freeze({ label: "税", route: "subject-sprint", taxonomyId: "taxOther" }),
+    price: Object.freeze({ label: "価格", route: "subject-sprint", taxonomyId: "other", practiceTopic: "price" }),
+    exempt: Object.freeze({ label: "問46〜50", route: "subject-sprint", taxonomyId: "other", practiceTopic: "exempt" })
   });
   const freeze = (value) => {
     if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
@@ -37,7 +39,8 @@
     if (!exam || exam.answers.length !== 50) throw new Error(`${examId}: official 50-question paper required`);
     for (let questionNo = 1; questionNo <= 50; questionNo += 1) {
       const sectionId = examData.SECTION_BY_NUMBER(questionNo);
-      const fallback = FALLBACKS[sectionId];
+      // Keep the official section and the historical-law gate. Only narrow the practice pool.
+      const fallback = FALLBACKS[questionNo === 25 ? "price" : questionNo >= 46 ? "exempt" : sectionId];
       if (!fallback) throw new Error(`${examId} Q${questionNo}: unsupported official section`);
       records.push(freeze({
         id: `${examId}-q${String(questionNo).padStart(2, "0")}`,
@@ -59,6 +62,7 @@
           kind: "section-fallback",
           sectionId,
           taxonomyId: fallback.taxonomyId,
+          practiceTopic: fallback.practiceTopic || "",
           route: fallback.route,
           label: `${fallback.label}の弱点演習へ`,
           requiresOfficialTextRead: true,

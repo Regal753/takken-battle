@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20270102-quest-review-e08b17360e14",
-  "digest": "sha256:e08b17360e14e1e8b7f25c81ae28aa63eeb664f0188f7aff23deb3f280ab221f",
+  "version": "20270102-quest-review-c3242ca82175",
+  "digest": "sha256:c3242ca821758b13833d7e51878a2aaf03771565d62184c13fad6ea0b848846b",
   "assetCount": 99,
   "assets": [
     {
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "55a5aaecee34cf68154cd7990667512ee7318642a9cc5f91975a4208cc66785e"
+      "sha256": "cc8d7fafe316db2de10c9dd53b4be67467bb8b7fe7db863d2ed2c6008ebbd4fe"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -202,7 +202,7 @@
     },
     {
       "path": "feel.js",
-      "sha256": "251de2f36148c1d00c1a033145bf8eaaf25d7723dcaf7f308fb3dc105bc610a0"
+      "sha256": "24e0af46121a07d2e317d65d937d81cfdab32323e8e3cc8221a4478b64b5d98a"
     },
     {
       "path": "guarantee-association-drill.js",
@@ -210,7 +210,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "6ddc907b99862c980095c298c4516335591e122ce85632e57c5d9878eeb23cb9"
+      "sha256": "4bc9f1720413e752afc9dd32629cebdcf97e5aa9b8eaa3842fd02a64cc383b6a"
     },
     {
       "path": "manifest.webmanifest",
@@ -218,7 +218,7 @@
     },
     {
       "path": "official-exam-data.js",
-      "sha256": "46b3667bc3c26b977d0c3bca46c22ee77272eef2eeaf0570a727f13da76a02ff"
+      "sha256": "d52d927ca839a8fc3d5bb65e0bc9bbe1489851391c2741d82d17f9f6809ec491"
     },
     {
       "path": "official-law-baseline.js",
@@ -226,7 +226,7 @@
     },
     {
       "path": "official-topic-map.js",
-      "sha256": "63f0ebe55f4955bbe926c514a9a1d28c319beb94f82f943e94d80354f89c3708"
+      "sha256": "8b43003fdad24db02e4810137af13e2b742c47c8cf38fb3e22fafd81d6490c43"
     },
     {
       "path": "pass-readiness.js",

@@ -146,7 +146,7 @@ async function auditLesson(browser, url) {
     await page.waitForSelector(".feel-streak-panel");
     await page.waitForTimeout(850);
     assert.equal(await page.locator(".feel-streak-number").innerText(), "1");
-    await page.click(".feel-result-continue");
+    await page.keyboard.press("Escape");
     await page.waitForSelector(".feel-result-stats");
     await page.waitForTimeout(850);
     assert.deepEqual(await page.locator(".feel-result-stat.is-xp strong, .feel-result-stat.is-accuracy strong").allTextContents(),

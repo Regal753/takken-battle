@@ -155,6 +155,20 @@ async function main() {
     await seed(dedup.page, "fiveExempt", { price: 1, exempt: 8, duplicatePrice: true });
     assert.equal(await dedup.page.locator("#todayCommandStartButton").getAttribute("data-topic-id"), "price");
     assert.equal(await dedup.page.locator("#todayCommandStartButton").getAttribute("data-session-size"), "1", "same base/sprint source cannot count twice");
+    const answered = await dedup.page.evaluate(k => {
+      const state = JSON.parse(localStorage.getItem(k));
+      const first = window.TAKKEN_SUBJECT_SPRINT_BANK.QUESTIONS.find(q => window.TAKKEN_EXAM_DAILY_COVERAGE.category(q) === "price");
+      Object.assign(state.practicalDrill.history[first.id], { correct: 0, wrong: 1, lastCorrect: false, lastConfidence: "wrong" });
+      localStorage.setItem(k, JSON.stringify(state));
+      return first.id;
+    }, key(dedup.page));
+    await dedup.page.reload({ waitUntil: "networkidle" });
+    await dedup.page.locator("#todayCommandStartButton").click();
+    const lastPrice = (await saved(dedup.page)).practicalDrill.queue;
+    assert.equal(lastPrice.length, 1);
+    assert.notEqual(lastPrice[0], answered, "the final price item must count toward today's coverage");
+    await finishSprint(dedup.page);
+    assert.equal(await dedup.page.locator("#todayCommandPanel").evaluate(n => n.classList.contains("is-complete")), true);
     await dedup.context.close();
     for (const [date, scope] of [["2027-09-07", "restrictions"], ["2027-09-08", "rights"]]) {
       for (const profile of ["general", "fiveExempt"]) {

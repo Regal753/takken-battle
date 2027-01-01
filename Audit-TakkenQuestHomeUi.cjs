@@ -280,6 +280,14 @@ async function auditResumeFlows(browser, base) {
     await launch("tax", "#taxAuthoredTen", "drill");
     assert.equal((await saved()).practicalDrill.scope, "taxOther");
     await leave();
+    for (const [button, topic, size] of [["#restrictionPrecisionStart", "precision", 8], ["#restrictionAuthoredTwenty", "authored", 20]]) {
+      await launch("restrictions", button, "drill");
+      const drill = (await saved()).practicalDrill;
+      assert.ok(drill.presentationKey.includes(`:topic-${topic}:`));
+      assert.equal(drill.queue.length, size);
+      assert.ok(drill.paused["restrictions/exam"].pausedAt, "法令診断の時計は他のセットで進まない");
+      await leave();
+    }
     await time(995);
     await page.reload({ waitUntil: "networkidle" });
     await launch("restrictions", "#restrictionExamStart", "drill");

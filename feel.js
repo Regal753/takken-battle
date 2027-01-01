@@ -58,12 +58,12 @@
   }
 
   function shouldShowResult({ sessionAnswers = 0, questComplete = false } = {}) {
-    return Boolean(questComplete) || (sessionAnswers > 0 && sessionAnswers % RESULT_EVERY === 0);
+    return Boolean(questComplete) || sessionAnswers >= RESULT_EVERY;
   }
 
   const STREAK_MILESTONES = [[365, "1年連続！合格まで走り切る習慣になりました。"], [100, "100日連続！ここまで続けた人はそう多くありません。"],
     [50, "50日連続！宅建の範囲を一周できるだけの積み重ねです。"], [30, "30日連続！1か月、毎日解き続けました。"],
-    [14, "2週間連続！勉強が生活の一部になってきました。"], [7, "1週間連続！フリーズを1個もらえます。"], [3, "3日連続！三日坊主を越えました。"]];
+    [14, "2週間連続！勉強が生活の一部になってきました。"], [7, "1週間連続！毎日の積み重ねが形になりました。"], [3, "3日連続！三日坊主を越えました。"]];
   function streakMilestone(count) {
     const hit = STREAK_MILESTONES.find(([day]) => day === count);
     return hit ? hit[1] : "";
@@ -84,7 +84,10 @@
     const store = { version: VERSION, muted: false, days: {}, streakDays: [], freezes: 0, frozen: [], freezeEarnedDay: "", streakShownDay: "" };
     if (!raw || typeof raw !== "object") return store;
     store.muted = raw.muted === true;
-    if (raw.combo > 0) store.combo = Math.min(10, Math.floor(raw.combo));
+    if (raw.combo > 0) store.combo = Math.min(COMBO_CALLS.at(-1) + 1, Math.floor(raw.combo));
+    if (isDay(raw.freezeUsed?.day) && raw.freezeUsed.count > 0) {
+      store.freezeUsed = { day: raw.freezeUsed.day, count: Math.min(FREEZE_MAX, Math.floor(raw.freezeUsed.count)) };
+    }
     Object.entries(raw.days && typeof raw.days === "object" ? raw.days : {})
       .filter(([day]) => isDay(day))
       .sort(([left], [right]) => left.localeCompare(right))
@@ -154,6 +157,7 @@
   let returnFocus = null;
   let lessonMark = Date.now();
   let pausedAt = 0;
+  let studying = false;
   const FIRST_QUESTION_CAP_MS = 180000;
 
   function freshLesson() {
@@ -357,15 +361,13 @@
     if (bridge.bridged.length) {
       store.frozen = [...store.frozen, ...bridge.bridged];
       store.freezes = bridge.freezesLeft;
+      store.freezeUsed = { day: today, count: bridge.bridged.length };
     }
     const streak = streakFromDays([...coveredDays(), today], today);
-    let earned = false;
     if (streak.count > 0 && streak.count % FREEZE_EVERY === 0 && store.freezeEarnedDay !== today && store.freezes < FREEZE_MAX) {
       store.freezes += 1;
       store.freezeEarnedDay = today;
-      earned = true;
     }
-    return { usedFreezes: bridge.bridged.length, earned };
   }
 
   function renderSoundToggle() {
@@ -396,9 +398,11 @@
   }
 
   function onResultKey(event) {
-    if (event.key === "Escape") {
+    if (event.repeat && ["Enter", " ", "Escape"].includes(event.key)) {
       event.preventDefault();
-      closeResult();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      resultCard?.querySelector(".feel-result-continue")?.click();
     } else if (event.key === "Tab" && resultCard) {
       event.preventDefault();
       resultCard.querySelector(".feel-result-continue")?.focus();
@@ -525,7 +529,7 @@
     next.focus({ preventScroll: true });
   }
 
-  function showResult({ questComplete, progression, settle }) {
+  function showResult({ questComplete, progression }) {
     store = readStore();
     closeResult();
     const card = el("dialog", "feel-result");
@@ -534,7 +538,11 @@
     card.setAttribute("aria-labelledby", "feelResultTitle");
     const opened = performance.now();
     card.addEventListener("click", (event) => {
-      if (event.target === card && performance.now() - opened >= 400) closeResult();
+      if (event.target === card && performance.now() - opened >= 400) card.querySelector(".feel-result-continue")?.click();
+    });
+    card.addEventListener("cancel", event => {
+      event.preventDefault();
+      card.querySelector(".feel-result-continue")?.click();
     });
     returnFocus = document.activeElement;
     document.body.append(card);
@@ -556,22 +564,31 @@
     if (streak.activeToday && store.streakShownDay !== lastToday) {
       store.streakShownDay = lastToday;
       writeStore();
-      mountPanel(card, streakPanel(streak, settle), showStats);
+      mountPanel(card, streakPanel(streak, {
+        usedFreezes: store.freezeUsed?.day === lastToday ? store.freezeUsed.count : 0,
+        earned: store.freezeEarnedDay === lastToday
+      }), showStats);
       play("streak");
     } else {
       showStats();
     }
   }
 
-  function study(active) {
+  function syncLessonClock() {
     const now = Date.now();
-    if (active) {
+    if (studying && !document.hidden) {
       if (pausedAt && lesson.startedAt) lesson.startedAt += Math.max(0, now - pausedAt);
       if (pausedAt) lessonMark = now;
       pausedAt = 0;
       return;
     }
     if (!pausedAt) pausedAt = now;
+  }
+
+  function study(active) {
+    studying = active;
+    syncLessonClock();
+    if (active) return;
     root.clearTimeout(rewardTimer);
     fade();
     if (pendingResult) {
@@ -604,7 +621,7 @@
 
   // 保存成功時のみ。模試は対象外。
   function onAnswer({ correct, xp = 0, levelUp = false, chestOpened = false, questComplete = false,
-    progression = null, adventureDays = null, today = "", anchor = null, combo = null, deferResult = false } = {}) {
+    progression = null, adventureDays = null, today = "", anchor = null, timed = false, deferResult = false } = {}) {
     store = readStore();
     const isCorrect = correct === true;
     const gained = Math.max(0, Number(xp) || 0);
@@ -614,7 +631,7 @@
       lessonMark = Date.now();
     }
     root.clearTimeout(rewardTimer);
-    sessionCombo = Number.isInteger(combo) && combo >= 0 ? combo : (isCorrect ? sessionCombo + 1 : 0);
+    sessionCombo = isCorrect ? (store.combo || 0) + 1 : 0;
     if (!lesson.startedAt) lesson.startedAt = Date.now() - Math.min(FIRST_QUESTION_CAP_MS, Date.now() - lessonMark);
     lesson.answers += 1;
     lesson.correct += isCorrect ? 1 : 0;
@@ -622,10 +639,9 @@
     lesson.chest = lesson.chest || Boolean(chestOpened);
     if (adventureDays) lastDays = adventureDays;
     if (isDay(today)) lastToday = today;
-    let settle = { usedFreezes: 0, earned: false };
     if (isDay(today)) {
-      if (!store.days[today]?.answers) settle = settleStreak(today);
-      store.combo = isCorrect ? (store.combo || 0) + 1 : 0;
+      if (!store.days[today]?.answers) settleStreak(today);
+      store.combo = sessionCombo;
       const entry = store.days[today] || { answers: 0, correct: 0, xp: 0 };
       entry.answers += 1;
       entry.correct += isCorrect ? 1 : 0;
@@ -637,7 +653,7 @@
     renderStreak();
     renderLessonBar();
     const inLesson = root.TAKKEN_ANSWER_CHECK?.isOn();
-    const resultDue = (inLesson || !automated()) && shouldShowResult({ sessionAnswers: lesson.answers, questComplete });
+    const resultDue = !timed && (inLesson || !automated()) && shouldShowResult({ sessionAnswers: lesson.answers, questComplete });
     pulse(isCorrect);
     play(isCorrect ? "correct" : "wrong", sessionCombo);
     const call = isCorrect ? comboCall(sessionCombo) : "";
@@ -663,7 +679,7 @@
       streak: streakNow.count, frozenDays: store.frozen.length, today
     });
     if (resultDue) {
-      pendingResult = { questComplete, progression, settle };
+      pendingResult = { questComplete, progression };
       // 解説を読み終えるまで待つ。
       if (!inLesson && !deferResult) rewardTimer = root.setTimeout(finishResult, reducedMotion() ? 0 : 650);
     }
@@ -707,6 +723,7 @@
   }
 
   function bind() {
+    document.addEventListener("visibilitychange", syncLessonClock);
     root.addEventListener("storage", (event) => {
       if (event.key !== STORAGE_KEY) return;
       store = readStore();

@@ -14,7 +14,7 @@
       id: "2025",
       year: 2025,
       label: "令和7年度（2025）",
-      questionUrl: "https://goukaku.retio.or.jp/exam/pdf_2025_1_UWbaZCx6hm/2025question.pdf",
+      questionUrl: "https://www.retio.or.jp/wp-content/uploads/2025/12/R7_question_answer.pdf",
       answerSourceUrl: "https://www.retio.or.jp/wp-content/uploads/2025/12/R7_question_answer.pdf",
       answers: [
         3, 3, 3, 4, 4, 1, 1, 2, 1, 3,

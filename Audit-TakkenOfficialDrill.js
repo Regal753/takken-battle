@@ -22,6 +22,9 @@ const definitions = vm.runInNewContext(`
   })()
 `);
 assert.equal(definitions.length, 3);
+for (const set of definitions) {
+  assert.equal(set.questionUrl, require("./official-exam-data.js").EXAM_BY_ID[set.year].questionUrl);
+}
 
 const officialAnswerKey = [
   3, 3, 3, 4, 4, 1, 1, 2, 1, 3,
@@ -43,7 +46,7 @@ for (const definition of definitions) {
   assert.equal(definition.safeScore, 16);
   assert.equal(definition.year, 2025);
   assert.equal(definition.lawAsOf, "2025-04-01");
-  assert.match(definition.questionUrl, /^https:\/\/goukaku\.retio\.or\.jp\//);
+  assert.match(definition.questionUrl, /^https:\/\/www\.retio\.or\.jp\/wp-content\/uploads\/2025\/12\/R7_question_answer\.pdf$/);
   assert.match(definition.answerSourceUrl, /^https:\/\/www\.retio\.or\.jp\//);
 
   const sections = definition.questions.reduce((counts, item) => {

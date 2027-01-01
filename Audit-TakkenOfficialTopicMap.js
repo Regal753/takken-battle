@@ -32,6 +32,9 @@ for (const examId of map.COVERED_EXAM_IDS) {
     assert.match(record.answerSourceUrl, /^https:\/\/www\.retio\.or\.jp\//, `${record.id}: RETIO answer source`);
     assert.equal(record.repairTarget.kind, "section-fallback", `${record.id}: explicit safe fallback`);
     assert.equal(record.repairTarget.sectionId, record.sectionId, `${record.id}: fallback section`);
+    const topic = record.questionNo === 25 ? "price" : record.questionNo >= 46 ? "exempt" : "";
+    assert.equal(record.repairTarget.practiceTopic, topic, `${record.id}: practice pool`);
+    assert.equal(record.repairTarget.taxonomyId, topic ? "other" : record.sectionId, `${record.id}: exercise route`);
     assert.ok(["subject-sprint", "business-knock"].includes(record.repairTarget.route), `${record.id}: existing repair route`);
     assert.equal(record.repairTarget.requiresCurrentLawCheck, true, `${record.id}: current-law gate`);
     const plan = map.repairPlan(examId, record.questionNo);
