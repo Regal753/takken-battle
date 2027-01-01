@@ -49,6 +49,22 @@ async function measure(browser, sampleRate) {
       for (let i = 1; i <= 3; i++) await render(null, answer({ combo: i, questComplete: i === 3 }));
       await render("perfect", () => feel.finishResult());
       next();
+      // 最初の2打を聴いてすぐ進む。未再生の連続音・宝箱が次問に残らないこと。
+      for (const options of [{ combo: 10 }, { chestOpened: true }, { correct: false, combo: 0 }]) {
+        answer(options)();
+        const ctx = current;
+        const paused = ctx.suspend(.14);
+        const rendering = ctx.startRendering();
+        await paused;
+        const at = Math.round(ctx.currentTime * rate);
+        feel.finishResult(false);
+        await ctx.resume();
+        const pcm = (await rendering).getChannelData(0);
+        if (!pcm.subarray(at - 512, at).some(v => Math.abs(v) > .001)) throw new Error("no sound before advance");
+        const silentAt = at + Math.ceil(rate * .03);
+        if (!pcm.subarray(at, silentAt).some(v => Math.abs(v) > .0001)) throw new Error("hard cut");
+        if (!pcm.subarray(silentAt).every(v => v === 0)) throw new Error("sound leaked into next question");
+      }
       current = null;
       feel.toggleSound();
       feel.onSelect();

@@ -51,8 +51,11 @@ async function answerWithCheck(page, scope, label) {
   await choices.first().click();
   assert.equal(await page.locator(".is-qcheck-pending").count(), 1, `${label}: a tap only selects`);
   assert.equal(await page.locator(feedback).evaluate((node) => node.hidden), true, `${label}: selecting alone does not answer`);
-  await page.locator('[data-qcheck="check"]').click();
-  await page.waitForFunction(() => ["correct", "wrong"].includes(document.querySelector(".qcheck")?.dataset.state));
+  // 同じ場所を続けて押しても、自己評価や次問に二度目のクリックを渡さない。
+  const check = await page.locator('[data-qcheck="check"]').boundingBox();
+  await page.mouse.dblclick(check.x + check.width / 2, check.y + check.height / 2, { delay: 35 });
+  await page.waitForFunction(() => ["correct", "wrong"].includes(document.querySelector(".qcheck")?.dataset.state),
+    null, { timeout: 3000 });
   const result = await page.locator(".qcheck").getAttribute("data-state");
   assert.equal(await page.locator(feedback).evaluate((node) => node.hidden), false, `${label}: チェック records the answer`);
   assert.equal(await page.locator(feedback).isVisible(), false, `${label}: the long explanation waits behind くわしく見る`);

@@ -303,7 +303,7 @@ body[data-quest-view="play"] .app-root { display: block; min-height: calc(100svh
   content: ""; position: absolute; width: 11px; height: 11px; top: calc(50% - 7px); left: -8px;
   background: #fff; border-bottom: inherit; border-left: inherit; transform: rotate(45deg);
 }
-body:has(.qcheck[data-state="correct"]:not([hidden])) .quest-coach { --guide-cheer: 1; --guide-open: 0; animation: q-bounce .52s var(--q-ease); }
+body:has(.qcheck[data-state="correct"]:not([hidden])) .quest-coach { --guide-cheer: 1; --guide-open: 0; animation: q-bounce .30s var(--q-ease); }
 body:has(.qcheck[data-state="wrong"]:not([hidden])) .quest-coach { --guide-smile: 0; --guide-oops: 1; transform: rotate(-5deg); }
 @keyframes q-bounce { 28% { transform: translateY(-9px) rotate(-5deg); } 57% { transform: translateY(2px) scale(1.08,.9); } 80% { transform: translateY(-2px); } }
 @media (min-width: 740px) {
@@ -703,14 +703,16 @@ body.qcheck-on :is(#practicalDrillFeedback, #feedbackBox) { scroll-margin-top: 6
 .qcheck[data-state="correct"] { --action: #168541; --shadow: #0a6b31; color: #186b31; background: #dafaad; }
 .qcheck[data-state="wrong"] { --action: #de3648; --shadow: #b91d37; color: #bb253a; background: #ffdfdf; }
 .qcheck[data-state="recorded"] { --action: #187ab5; --shadow: #0d6095; color: #176eae; background: #dff4ff; }
-.qcheck:is([data-state="correct"], [data-state="wrong"], [data-state="recorded"]) { border-top-color: transparent; animation: qcheck-rise .22s var(--q-ease); }
-@keyframes qcheck-rise { from { transform: translateY(40px); opacity: .2; } }
+.qcheck:is([data-state="correct"], [data-state="wrong"], [data-state="recorded"]) { border-top-color: transparent; }
+.qcheck:is([data-state="correct"], [data-state="wrong"], [data-state="recorded"]) .qcheck-result { animation: qcheck-rise .18s var(--q-ease); }
+@keyframes qcheck-rise { from { transform: translateY(10px); opacity: .6; } }
 .qcheck-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 6px; margin: 0 0 10px; }
 .qcheck-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .qcheck-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: white; font: 900 24px/1 Arial, sans-serif; }
 .qcheck-verdict { font: 900 22px/1.25 var(--q-round); }
 .qcheck-reward { font-weight: 900; font-size: 15px; }
-.qcheck-reward:not(:empty) { animation: q-bounce .42s var(--q-ease); }
+.qcheck-reward:not(:empty) { animation: qcheck-reward .28s var(--q-ease); }
+@keyframes qcheck-reward { from { opacity: 0; transform: scale(.85); } 45% { transform: scale(1.07); } }
 .qcheck-answer {
   grid-column: 1/-1; margin: 2px 0 5px; font-size: 16px; font-weight: 700; line-height: 1.55; overflow-wrap: anywhere;
   max-height: min(10em, 22vh); max-height: min(10em, 22dvh); overflow: auto; scrollbar-width: thin;
@@ -720,7 +722,8 @@ body.qcheck-on :is(#practicalDrillFeedback, #feedbackBox) { scroll-margin-top: 6
   background: none; color: inherit; font: 900 14px/1.35 var(--q-round); cursor: pointer;
   text-decoration: underline; text-underline-offset: 4px;
 }
-.qcheck-actions { display: flex; gap: 12px; }
+.qcheck-actions { position: relative; display: flex; gap: 12px; }
+.qcheck-guard { position: absolute; z-index: 1; inset: 0; touch-action: manipulation; }
 .qcheck-btn, .feel-result .feel-result-continue {
   flex: 1; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 16px;
   font: 900 17px/1.35 var(--q-round); letter-spacing: .035em; cursor: pointer; transition: transform .07s, box-shadow .07s, filter .1s;

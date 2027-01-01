@@ -1,6 +1,6 @@
 "use strict";
 
-// 選択だけでは記録しない。チェック時に本体の選択肢を押す。
+// チェック時だけ記録。
 (function exposeAnswerCheck(root) {
   const KINDS = {
     drill: {
@@ -72,7 +72,7 @@
 
   function actions(items, disabled = false) {
     const box = $(".qcheck-actions", state.sheet);
-    // 監視による再描画で、フォーカス中のボタンを作り直さない。
+    // 再描画時にフォーカスを維持。
     const key = items.map((item) => item.id + item.label).join();
     if (key !== state.actionKey) {
       state.actionKey = key;
@@ -85,7 +85,7 @@
         return button;
       }));
     }
-    for (const button of box.children) button.disabled = disabled;
+    for (const button of box.querySelectorAll("button")) button.disabled = disabled;
   }
 
   function setSelection(button, selected) {
@@ -124,7 +124,7 @@
       sheet.dataset.state = state.pending ? "ready" : "idle";
       sheet.dataset.reward = "";
       actions([{ id: "check", label: "チェック", primary: true }], !state.pending);
-      // 手応えや全肢チェックが先のときは、本体の案内を優先。
+      // 事前入力を優先。
       sheet.hidden = !choices.some((button) => !button.disabled);
       return;
     }
@@ -173,12 +173,23 @@
       state.pending = null;
       state.bypass = true;
       try { button.click(); } finally { state.bypass = false; }
+      render();
+      if (!answered(kind)) return;
+      // 押した場所だけ二度押しを受け止め、別位置やキー操作は待たせない。
+      if (event.detail || event.pointerType) {
+        const box = $(".qcheck-actions", state.sheet);
+        const { left, top } = box.getBoundingClientRect();
+        const guard = document.createElement("span");
+        guard.className = "qcheck-guard";
+        guard.style.clipPath = `circle(44px at ${event.clientX - left}px ${event.clientY - top}px)`;
+        box.append(guard);
+        root.setTimeout(() => guard.remove(), 400);
+      }
       root.requestAnimationFrame(() => {
-        render();
-        if (!answered(kind)) return;
+        if (currentKind() !== kind || !answered(kind) || state.details) return;
         $(".qcheck-primary", state.sheet)?.focus({ preventScroll: true });
         const selected = choicesOf(kind).find((choice) => choice.matches('[aria-pressed="true"], .is-mock-selected'));
-        // 判定欄の高さと余白を更新した後、選んだ答えが隠れた分だけスクロールする。
+        // 判定欄の高さが確定してから位置を調整。
         root.requestAnimationFrame(() => {
           if (currentKind() === kind && !state.details && selected?.isConnected && !state.sheet.hidden) {
             selected.scrollIntoView({ block: "nearest", behavior: "instant" });

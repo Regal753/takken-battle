@@ -1,6 +1,6 @@
 "use strict";
 
-// 音はローカル合成。ミュートと連続記録は学習の主セーブから分離。
+// 消音と連続記録は別保存。
 (function exposeFeel(root) {
   const VERSION = 2;
   const STORAGE_KEY = "takken-battle-feel-v1";
@@ -142,6 +142,7 @@
   const automated = () => Boolean(root.navigator?.webdriver);
   let store = readStore();
   let audio = null;
+  let output = null;
   let pendingResult = null;
   let rewardTimer = 0;
   let sessionCombo = 0;
@@ -185,8 +186,7 @@
     }
   }
 
-  // 時刻は毎回同じ起点から予約。短い打音と遅く消える丸い音を別々に作る。
-  function sound(ctx, name, combo = 1) {
+  function sound(ctx, name, combo = 1, destination = ctx.destination) {
     const now = ctx.currentTime;
     function voice(hz, offset, length, peak, end = hz, type = "sine") {
       const start = now + offset;
@@ -199,7 +199,7 @@
       env.gain.linearRampToValueAtTime(peak, start + .005);
       env.gain.exponentialRampToValueAtTime(peak * .28, start + length * .31);
       env.gain.exponentialRampToValueAtTime(.0001, start + length);
-      osc.connect(env).connect(ctx.destination);
+      osc.connect(env).connect(destination);
       osc.start(start);
       osc.stop(start + length + .01);
     }
@@ -244,7 +244,7 @@
         voice(419, 0, .29, .095, 1290);
         ping(1660, .41, .24, .085);
         ping(2080, .48, .28, .072);
-        // 満点のときだけ同じ達成音にきらめきを重ねる。
+        // fall through
       case "fanfare":
         ping(554, 0, .28, .14);
         ping(831, .108, .3, .135);
@@ -254,10 +254,26 @@
     }
   }
 
+  // 予約済みの追加音も一緒に消す。
+  function fade() {
+    if (!output) return;
+    const now = output.context.currentTime;
+    output.gain.setValueAtTime(1, now);
+    output.gain.linearRampToValueAtTime(0, now + .025);
+    output = null;
+  }
+
   function play(name, value) {
     const ctx = context();
     if (!ctx) return;
-    try { sound(ctx, name, value); } catch { /* 無音の端末でも学習を続ける。 */ }
+    try {
+      if (name !== "combo" && name !== "chest") fade();
+      if (!output) {
+        output = ctx.createGain();
+        output.connect(ctx.destination);
+      }
+      sound(ctx, name, value, output);
+    } catch { /* 無音でも学習を続ける。 */ }
   }
 
   function pulse(correct) {
@@ -271,10 +287,8 @@
 
   function floatText(className, text, left, top, life) {
     if (reducedMotion()) return;
-    const node = document.createElement("span");
-    node.className = className;
+    const node = el("span", className, text);
     node.setAttribute("aria-hidden", "true");
-    node.textContent = text;
     if (left !== null) node.style.left = `${Math.round(left)}px`;
     if (top !== null) node.style.top = `${Math.round(top)}px`;
     document.body.append(node);
@@ -291,10 +305,9 @@
   function renderLessonBar() {
     let bar = document.querySelector(".feel-lesson-bar");
     if (!bar) {
-      bar = document.createElement("div");
-      bar.className = "feel-lesson-bar";
+      bar = el("div", "feel-lesson-bar");
       bar.setAttribute("aria-hidden", "true");
-      bar.append(document.createElement("div"));
+      bar.append(el("div"));
       document.body.append(bar);
     }
     bar.hidden = lesson.answers === 0;
@@ -370,6 +383,7 @@
 
   function closeResult() {
     if (!resultCard) return;
+    fade();
     lessonMark = Date.now();
     resultCard.close?.();
     resultCard.remove();
@@ -528,7 +542,7 @@
     lesson = freshLesson();
     renderLessonBar();
     if (perfect) root.TAKKEN_QUEST_MAP?.check({ perfect: true, combo: sessionCombo, streak: currentStreak().count, frozenDays: store.frozen.length, today: lastToday });
-    // 数値アニメーションは表示直前に作る。連続記録を読んでいる間に裏で止めない。
+    // 表示後にカウントを開始。
     const showStats = () => {
       mountPanel(card, statsPanel({ questComplete, progression, perfect, lesson: completed, seconds }), closeResult);
       play(perfect ? "perfect" : "fanfare");
@@ -545,11 +559,10 @@
   }
 
   function finishResult(complete = false) {
+    root.clearTimeout(rewardTimer);
+    fade();
     if (!pendingResult) {
-      if (complete) {
-        root.clearTimeout(rewardTimer);
-        play("fanfare");
-      }
+      if (complete) play("fanfare");
       return;
     }
     const result = pendingResult;
@@ -568,7 +581,6 @@
       lessonMark = Date.now();
     }
     root.clearTimeout(rewardTimer);
-    // 単元の連続数は本体に合わせる。
     sessionCombo = Number.isInteger(combo) && combo >= 0 ? combo : (isCorrect ? sessionCombo + 1 : 0);
     if (!lesson.startedAt) lesson.startedAt = Date.now() - Math.min(FIRST_QUESTION_CAP_MS, Date.now() - lessonMark);
     lesson.answers += 1;
@@ -592,6 +604,7 @@
     renderLessonBar();
     const inLesson = root.TAKKEN_ANSWER_CHECK?.isOn();
     const resultDue = (inLesson || !automated()) && shouldShowResult({ sessionAnswers: lesson.answers, questComplete });
+    pulse(isCorrect);
     play(isCorrect ? "correct" : "wrong", sessionCombo);
     const call = isCorrect ? comboCall(sessionCombo) : "";
     if (call) {
@@ -604,7 +617,6 @@
     }
     if (!resultDue && !call && !store.muted && (levelUp || questComplete)) rewardTimer = root.setTimeout(() => play("fanfare"), 350);
     else if (!call && chestOpened) play("chest");
-    pulse(isCorrect);
     if (isCorrect && !inLesson) popXp(gained, anchor);
     const streakNow = currentStreak();
     if (isDay(today)) {
@@ -615,12 +627,11 @@
     root.TAKKEN_QUEST_MAP?.check({ combo: sessionCombo, streak: streakNow.count, frozenDays: store.frozen.length, today });
     if (resultDue) {
       pendingResult = { questComplete, progression, settle };
-      // 解説と手応えの入力を終えるまでは、結果で判定の帯を覆わない。
+      // 解説を読み終えるまで待つ。
       if (!inLesson) rewardTimer = root.setTimeout(finishResult, reducedMotion() ? 0 : 650);
     }
   }
 
-  // 全消去でもミュートを保持。
   function clearHistory() {
     store = normalizeStore({ muted: store.muted });
     writeStore();
@@ -651,6 +662,7 @@
     if (store.muted) {
       if (!pendingResult) root.clearTimeout(rewardTimer);
       const old = audio;
+      output = null;
       audio = null;
       old?.close?.().catch(() => {});
     } else play("select");

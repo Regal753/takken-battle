@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const VERSION = "20270101-quest-ux-8062f219d0f3";
+  const VERSION = "20270101-quest-feel-97dab6b0905b";
   const scope = document.currentScript?.dataset.scope || "./";
   const BANNER_ID = "pwaUpdateNotice";
   const UPDATE_CHECK_INTERVAL_MS = 60_000;

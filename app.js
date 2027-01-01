@@ -15122,18 +15122,6 @@
         ? (chestOpened || levelUp || milestone ? [28, 34, 42] : 24)
         : 58);
     }
-    FEEL?.onAnswer({
-      correct: isCorrect,
-      xp: xpReward,
-      levelUp,
-      chestOpened,
-      questComplete: questRewards.some((item) => item.id === "complete"),
-      progression: nextProgression,
-      adventureDays: Object.keys(state.adventureDays || {}),
-      today: todayKey(),
-      anchor: elements.choices?.querySelectorAll(".choice-button")[index],
-      combo: nextStreak
-    });
     logStudyEvent("answer", {
       question: {
         id: question.id,
@@ -15190,6 +15178,18 @@
       }
     });
     render();
+    FEEL?.onAnswer({
+      correct: isCorrect,
+      xp: xpReward,
+      levelUp,
+      chestOpened,
+      questComplete: questRewards.some((item) => item.id === "complete"),
+      progression: nextProgression,
+      adventureDays: Object.keys(state.adventureDays || {}),
+      today: todayKey(),
+      anchor: elements.choices?.querySelectorAll(".choice-button")[index],
+      combo: nextStreak
+    });
     window.requestAnimationFrame(() => {
       elements.feedbackBox?.focus({ preventScroll: true });
     });
