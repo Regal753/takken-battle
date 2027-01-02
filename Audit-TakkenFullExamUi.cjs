@@ -370,6 +370,7 @@ async function main() {
     }
     const allowedSourceHosts = new Set([
       "laws.e-gov.go.jp",
+      "www.pref.kyoto.jp", "www.flat35.com", "nlftp.mlit.go.jp", "www.ktr.mlit.go.jp",
       "www.jhf.go.jp",
       "www.mlit.go.jp",
       "www.moj.go.jp",

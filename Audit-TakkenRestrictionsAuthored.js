@@ -101,7 +101,9 @@ assert.match(setbackCase.choices[setbackCase.answer], /外壁後退の限度は�
 assert.equal(setbackCase.sourceFacts[setbackCase.answer].truth, true);
 // Additive content must not reset a v57 in-progress answer or change its presentation.
 assert.equal(sprint.VERSION,legacy.version);
+const revised = require("./scripts/material-compat.cjs")(sprint, legacy, digest, "legacy");
 for (const [id, expected] of Object.entries(legacy.questions)) {
+  if (revised.has(id)) continue; // Checked above, with unchanged grading and revised text.
   const current=sprint.QUESTIONS_BY_ID[id];
   assert.ok(current,`${id}: legacy item retained`);
   assert.equal(digest(current),expected.canonical,`${id}: legacy canonical contract`);

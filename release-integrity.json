@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": "20270102-quest-review-70e8f7a71bbe",
-  "digest": "sha256:70e8f7a71bbea0934931dedca4b7679aaea22f8fc2739c39e29e6a556f429210",
+  "version": "20270102-material-fix-3eb929bd7e44",
+  "digest": "sha256:3eb929bd7e44e81eabbaed992b27209b2a5cb6cacefeec8c35efaa9fddf4ca55",
   "assetCount": 99,
   "assets": [
     {
@@ -10,7 +10,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "dc6307dc46b85a82fefa80ce5398ba030b8705698a3b4d22e1cba08291815724"
+      "sha256": "bc4cd2c91ad4d2ca855edef20d45061f0fb34595699709ada5d9854e1a5719eb"
     },
     {
       "path": "assets/battle/grassland-route.webp",
@@ -114,7 +114,7 @@
     },
     {
       "path": "business-fullscore-bank.js",
-      "sha256": "7b12254fbd4d8a0e3479d4ba7525d58ddc4cbd21df9f9fc829df7d49f373ba81"
+      "sha256": "d2ec2d193e055ea325ccaff92d2aa547644fcec6fa16e367aa1a17472cf14126"
     },
     {
       "path": "business-fullscore-supplement.js",
@@ -182,23 +182,23 @@
     },
     {
       "path": "exam-question-core.js",
-      "sha256": "c8c656c578646030286d817237586c90491543fb40dc56db8f1d2534b869c1eb"
+      "sha256": "f2d7b532d9866973087aea37560bbc939c7810d29d0ba4b788e76e00a546bd3a"
     },
     {
       "path": "exam-questions-business.js",
-      "sha256": "a6077f7f407f2888223f3937f2c9cb4bcba159fad15a02d231830c37b4f45269"
+      "sha256": "9d2bb7d967b5acee8f32a7989f48387e5ec4b04f79d7f0be51209529c353438a"
     },
     {
       "path": "exam-questions-restrictions.js",
-      "sha256": "eb993973e07f32818b3b0976ebed84ecb789c12ed61c6b5560e2f96709f37b57"
+      "sha256": "ab2887c72c15cde1e4f62b2c80c4287dcffce32309eaa4b835bb4186574da19a"
     },
     {
       "path": "exam-questions-rights.js",
-      "sha256": "fe1a1069f5dea225462d333067db898b3a0caba03a52f7e0670e403f99658311"
+      "sha256": "d69ae0b5eb0a57375f8b88907e68a06dd0708d7c682bd27099b5682b5cfac42d"
     },
     {
       "path": "exam-questions-tax-other.js",
-      "sha256": "877e52a17df377be040820093264f0ab2fd80b7c747192af164dc5d071982e7f"
+      "sha256": "dc4dd3c4708288ad80ee3c6386b51cfe3a5ba8959c9d2403016e970599129b05"
     },
     {
       "path": "feel.js",

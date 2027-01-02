@@ -1250,6 +1250,7 @@
     examContentVersion: EXAM_CONTENT_VERSION,
     questionBalanceVersion: QUESTION_BALANCE_VERSION,
     questionChoiceOrders: {},
+    coreOrderLocks: [],
     questionBalanceAudit: {},
     totalXp: 0,
     chestProgress: 0,
@@ -1559,7 +1560,7 @@
     };
   }
 
-  function normalizeMockState(input) {
+  function normalizeMockState(input, core) {
     const form = mockFormById(String(input?.formId || ""));
     if (!form) return createMockState("", input?.examProfile);
     const examProfile = normalizeExamProfile(input?.examProfile);
@@ -1571,7 +1572,7 @@
       if (!source || source.id !== id) break;
       const selected = Number(source.selected);
       if (!Number.isInteger(selected) || selected < 0 || selected > 3 || !QUESTIONS[id]) break;
-      const question = QUESTIONS[id];
+      const question = core?.[id] || QUESTIONS[id];
       results.push({
         id,
         selected,
@@ -2825,7 +2826,14 @@
     next.index = Math.min(Math.max(Number(next.index) || 0, 0), ORDER.length - 1);
     next.step = Number(next.step) || next.attempts || 0;
     next.sessionId = next.sessionId || createOpaqueId("session");
-    next.mock = normalizeMockState(input?.mock);
+    // Retain the indexes of previously answered and in-progress items on upgrade.
+    const locks = Array.isArray(input?.coreOrderLocks) ? input.coreOrderLocks : [
+      ...Object.keys(input?.questionStats || {}), input?.answered?.id, input?.activeCutCheck?.id,
+      ...Object.values(input?.questBookmarks || {}).map(mark => mark?.id),
+      ...(mockFormById(input?.mock?.formId)?.ids || [])
+    ];
+    next.coreOrderLocks = [...new Set(locks.filter(id => Object.hasOwn(window.TAKKEN_EXAM_QUESTIONS || {}, id)))];
+    next.mock = normalizeMockState(input?.mock, window.TAKKEN_EXAM_Q?.studyQuestions?.(next.coreOrderLocks));
     next.questBookmarks = {};
     next.questChoices = Object.fromEntries(Object.entries(input?.questChoices || {})
       .filter(([key, value]) => key.length < 200 && typeof value === "string" && value.length <= 1000).slice(-60));
@@ -3660,6 +3668,11 @@
   }
 
   function applyQuestionBalance() {
+    const study = window.TAKKEN_EXAM_Q?.studyQuestions?.(state.coreOrderLocks || []);
+    if (study) {
+      Object.assign(QUESTIONS, study);
+      window.TAKKEN_EXAM_QUESTIONS = study;
+    }
     if (!window.TAKKEN_BALANCE?.rebalanceQuestions) return;
     const lockedIds = Object.entries(state.questionStats || {})
       .filter(([, stats]) => Number(stats?.attempts) > 0)
@@ -13326,8 +13339,9 @@
         const label = sourceUrls.length > 1
           ? sourceLabels[index] || sourceLabels[0] || question.sourceLocator
           : question.sourceLocator || sourceLabels[0];
+        const reviewed = question.materialReviewedAt ? '・教材改訂 ' + question.materialReviewedAt : '';
         const verified = question.verifiedAt ? `・確認 ${question.verifiedAt}` : "";
-        link.textContent = `公式根拠${sourceUrls.length > 1 ? index + 1 : ""}: ${label}（基準日 ${question.legalBaseline}${verified}）`;
+        link.textContent = `公式根拠${sourceUrls.length > 1 ? index + 1 : ""}: ${label}（基準日 ${question.legalBaseline}${verified}${reviewed}）`;
         if (index) elements.bookRef.append(document.createTextNode(" ／ "));
         elements.bookRef.append(link);
       });
@@ -16111,8 +16125,9 @@
       }
     });
     if (!links.childElementCount) return;
+    const reviewed = question.materialReviewedAt ? '・教材改訂 ' + question.materialReviewedAt : '';
     const verified = question.verifiedAt ? `・確認 ${question.verifiedAt}` : "";
-    links.prepend(resultElement("span", { text: `公式根拠（基準日 ${question.legalBaseline || "確認日記載"}${verified}）` }));
+    links.prepend(resultElement("span", { text: `公式根拠（基準日 ${question.legalBaseline || "確認日記載"}${verified}${reviewed}）` }));
     parent.append(links);
   }
 

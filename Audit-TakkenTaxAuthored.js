@@ -78,7 +78,9 @@ assert.equal(facts.size,96);
 assert.equal(sprint.VERSION,5);assert.equal(sprint.QUESTIONS.length,198);
 assert.deepEqual(sprint.COVERAGE.bySection,{taxOther:30,restrictions:112,rights:44,other:12});
 assert.equal(Object.keys(fixture.questions).length,174);
+const revised = require("./scripts/material-compat.cjs")(sprint, fixture, digest, "fixture");
 for(const [id,old] of Object.entries(fixture.questions)){
+  if (revised.has(id)) continue; // Checked above, with unchanged grading and revised text.
   const q=sprint.QUESTIONS_BY_ID[id];assert.ok(q,`${id}: previous ID retained`);
   assert.equal(digest(legacyPremiseProjection(q)),old.canonical,`${id}: canonical grading/presentation preserved apart from the explicit 041 premise clarification`);
   fixture.keys.forEach((key,i)=>assert.equal(digest(legacyPremiseProjection(sprint.presentQuestion(q,key))),old.presented[i],`${id}: stored presentation preserved`));

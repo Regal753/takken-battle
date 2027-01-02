@@ -11,7 +11,7 @@ const { chromium } = require("playwright");
 const { execFileSync } = require("node:child_process");
 
 const ROOT = process.cwd();
-const CURRENT_VERSION = "20270102-quest-review-70e8f7a71bbe";
+const CURRENT_VERSION = "20270102-material-fix-3eb929bd7e44";
 const OLD_VERSION = "20260822-controlled-old-runtime";
 const SAVE_KEY = "takken-battle-study-clean-v2-hard";
 const SENTINEL_KEY = "takken-pwa-upgrade-sentinel";
@@ -112,7 +112,10 @@ async function cacheNames(page) {
   const page = await context.newPage();
   try {
     if (autoReconnect) await page.clock.install();
-    await page.goto(server.baseUrl, { waitUntil: "networkidle", timeout: 20000 });
+    // The save-failure scenario toggles a study mark. The default home screen
+    // hides the quiz, so open the full study view with the same storage key.
+    const entryUrl = saveFailure ? new URL("?view=all", server.baseUrl).href : server.baseUrl;
+    await page.goto(entryUrl, { waitUntil: "networkidle", timeout: 20000 });
     await waitForController(page);
     // Reload once so the original runtime is definitely controlled by its old SW.
     await page.reload({ waitUntil: "networkidle", timeout: 20000 });

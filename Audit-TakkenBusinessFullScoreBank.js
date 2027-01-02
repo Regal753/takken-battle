@@ -380,9 +380,9 @@ const extremeSourceFacts = [...uniqueFactByKey.values()].filter((fact) =>
 );
 const extremeSourcePlacements = bank.QUESTIONS.flatMap((question) => question.sourceFacts)
   .filter((fact) => extremeMatches(fact.statement).length > 0);
-assert.equal(extremeSourceFacts.length, 42, "known absolute-word source facts");
-assert.ok(extremeSourceFacts.every((fact) => fact.truth === false), "source absolute-word facts are false-biased");
-assert.ok(extremeSourcePlacements.length >= 42, "source absolute-word facts remain traceable");
+assert.equal(extremeSourceFacts.length, 0, "absolute-word cues must be removed at source");
+assert.equal(extremeSourcePlacements.length, 0, "no absolute-word cue may leak into derived items");
+
 assert.equal(
   supplement.FACTS.filter((fact) => extremeMatches(`${fact.prompt} ${fact.statement} ${fact.reason}`).length > 0).length,
   0,
@@ -529,22 +529,6 @@ for (const anchor of supplement.ANCHORS) {
   )).size, 4, `${anchor.id}: all four facts are split across applications`);
 }
 
-for (const fact of extremeSourceFacts) {
-  const appearances = bank.QUESTIONS.flatMap((question) => question.sourceFacts)
-    .filter((candidate) => candidate.key === fact.key);
-  appearances.forEach((appearance) => {
-    assert.equal(extremeMatches(appearance.presentedStatement).length, 0, `${fact.key}: neutral presentation`);
-    assert.notEqual(appearance.presentedStatement, appearance.statement, `${fact.key}: proposition rewrite`);
-    const deletionOnly = cleanText(appearance.statement.replace(extremePattern, ""));
-    assert.notEqual(
-      cleanText(appearance.presentedStatement),
-      deletionOnly,
-      `${fact.key}: neutralization must not be a word deletion`
-    );
-    assert.equal(appearance.truth, false, `${fact.key}: truth is preserved`);
-    assert.ok(cleanText(appearance.reason), `${fact.key}: reason is preserved`);
-  });
-}
 const presentedExtremePlacements = bank.QUESTIONS.flatMap((question) => question.sourceFacts)
   .filter((fact) => extremeMatches(fact.presentedStatement).length > 0);
 assert.equal(presentedExtremePlacements.length, 0, "presented statements remove the false-only cue");
